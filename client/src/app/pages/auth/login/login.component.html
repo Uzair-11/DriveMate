@@ -1,0 +1,140 @@
+<div class="auth-page-wrapper">
+  <div class="auth-backdrop-overlay"></div>
+  
+  <div class="auth-card-container animate-fade-in">
+    <!-- Brand Header -->
+    <div class="auth-brand-header text-center">
+      <a routerLink="/" class="auth-logo-link" aria-label="DriveMate Home">
+        <img src="/logo/logo-icon-transparent.svg" alt="DriveMate" class="auth-brand-icon" width="48" height="48">
+        <span class="auth-brand-name">DriveMate</span>
+      </a>
+      <p class="auth-tagline">&ldquo;Rent the drive, own the journey.&rdquo;</p>
+      <h1 class="auth-title">Welcome Back, Explorer</h1>
+      <p class="auth-subtitle">Sign in to manage your self-drive rentals, digital keys, and FASTag passes.</p>
+    </div>
+
+    <!-- Alert Messages -->
+    <div *ngIf="errorMessage()" class="alert-box error-alert">
+      <span>&#9888;</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+
+    <div *ngIf="successMessage()" class="alert-box success-alert">
+      <span>&#10003;</span>
+      <span>{{ successMessage() }}</span>
+    </div>
+
+    <!-- Case A: User is ALREADY Logged In -->
+    <div *ngIf="authService.isLoggedIn()" class="already-signedin-box animate-fade-in">
+      <div class="already-avatar-badge">
+        {{ getUserInitials() }}
+      </div>
+      <h2 class="already-title">You are currently signed in</h2>
+      <p class="already-desc">
+        Active session as <strong>{{ authService.currentUser()?.first_name }} {{ authService.currentUser()?.last_name }}</strong><br>
+        <span class="user-email-dim">({{ authService.currentUser()?.email }})</span>
+      </p>
+
+      <div class="already-actions-stack">
+        <a routerLink="/profile" class="btn btn-primary btn-block">
+          Go to My Profile &amp; KYC
+        </a>
+        <a *ngIf="authService.isOwner()" routerLink="/owner" class="btn btn-gold btn-block">
+          👑 Owner Command Center
+        </a>
+        <a routerLink="/fleet" class="btn btn-secondary btn-block">
+          Explore Self-Drive Fleet
+        </a>
+        <button type="button" class="btn btn-outline-danger btn-block" (click)="handleLogoutAndStay()">
+          Sign Out to Switch Account
+        </button>
+      </div>
+    </div>
+
+    <!-- Case B: User is NOT Logged In (Show Login Form) -->
+    <ng-container *ngIf="!authService.isLoggedIn()">
+      <form class="auth-form" (submit)="handleLogin($event)">
+        <!-- Email Field -->
+        <div class="form-group">
+          <label for="email" class="form-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            Email Address / Registered Phone
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            [(ngModel)]="email"
+            placeholder="name@example.com"
+            required
+            class="form-input"
+            autocomplete="email">
+        </div>
+
+        <!-- Password Field -->
+        <div class="form-group">
+          <div class="label-with-link">
+            <label for="password" class="form-label">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              Password
+            </label>
+            <a routerLink="/forgot-password" class="forgot-link">Forgot Password?</a>
+          </div>
+          <div class="password-input-wrap">
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              id="password"
+              name="password"
+              [(ngModel)]="password"
+              placeholder="Enter your password"
+              required
+              class="form-input password-input"
+              autocomplete="current-password">
+            <button
+              type="button"
+              class="password-toggle-btn"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
+              <!-- SVG Eye (when hidden) -->
+              <svg *ngIf="!showPassword()" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <!-- SVG Eye Off (when visible) -->
+              <svg *ngIf="showPassword()" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Remember Me -->
+        <div class="form-options">
+          <label class="checkbox-label">
+            <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe" class="custom-checkbox">
+            <span>Remember this device</span>
+          </label>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" class="btn btn-primary btn-block submit-btn" [disabled]="isLoading()">
+          <span *ngIf="!isLoading()">Sign In to DriveMate</span>
+          <span *ngIf="isLoading()">Verifying Account...</span>
+        </button>
+      </form>
+
+      <!-- Footer Switch Link -->
+      <div class="auth-switch-footer text-center">
+        <p>Don't have a DriveMate account yet?</p>
+        <a routerLink="/register" class="auth-switch-link">Create Account (Instant Self-Drive KYC)</a>
+      </div>
+    </ng-container>
+  </div>
+</div>

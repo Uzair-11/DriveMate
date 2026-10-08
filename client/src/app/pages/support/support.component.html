@@ -1,0 +1,441 @@
+<!-- ==========================================================================
+     DriveMate India - Help Center, Support Desk & 24/7 Roadside Assistance
+     Brand: DriveMate | "Rent the drive, own the journey."
+     ========================================================================== -->
+
+<div class="support-page-wrapper">
+  <!-- Hero Section with 24/7 SOS Callout -->
+  <section class="support-hero-section">
+    <div class="container support-hero-content animate-fade-in">
+      <div class="hero-badge-pill">
+        <span>🛡️ 24/7 Pan-India Highway Support & Help Desk</span>
+      </div>
+
+      <h1 class="support-hero-title">How Can We Help Your Journey?</h1>
+      <p class="support-hero-subtitle">
+        Find quick answers to rental policies, FASTag toll clearance, and interstate permits, or dispatch immediate highway assistance.
+      </p>
+
+      <!-- Emergency Roadside SOS CTA Banner -->
+      <div class="sos-banner-card">
+        <div class="sos-icon-pulse">&#128680;</div>
+        <div class="sos-info-text">
+          <strong>Stuck on a Highway or Expressway?</strong>
+          <span>Flat tire, engine stall, or battery drain? Mobile mechanic dispatched in under 45 minutes.</span>
+        </div>
+        <button class="btn btn-sos-trigger" (click)="openSosModal()">
+          🚨 Request 24/7 Roadside SOS
+        </button>
+      </div>
+
+      <!-- Main Navigation Tabs -->
+      <div class="support-tab-nav">
+        <button
+          class="tab-btn"
+          [class.active]="activeTab() === 'faq'"
+          (click)="activeTab.set('faq')">
+          📚 FAQ Knowledgebase
+        </button>
+
+        <button
+          class="tab-btn"
+          [class.active]="activeTab() === 'new-ticket'"
+          (click)="activeTab.set('new-ticket')">
+          ✍️ Submit Support Request
+        </button>
+
+        <button
+          *ngIf="authService.isLoggedIn()"
+          class="tab-btn"
+          [class.active]="activeTab() === 'tickets'"
+          (click)="activeTab.set('tickets'); loadMyTickets()">
+          🎫 My Active Tickets ({{ myTickets().length }})
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="container support-main-container">
+    <!-- ====================================================================
+         TAB 1: FAQ KNOWLEDGEBASE
+         ==================================================================== -->
+    <div *ngIf="activeTab() === 'faq'" class="faq-tab-view animate-fade-in">
+      <!-- Search & Category Filters (Strictly Single Line) -->
+      <div class="faq-toolbar">
+        <div class="faq-search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="text"
+            [(ngModel)]="faqSearch"
+            placeholder="Search FAQs (e.g. FASTag, deposit refund, driving licence, permits)..."
+            class="faq-search-input">
+          <button *ngIf="faqSearch()" class="btn-clear-search-inline" (click)="faqSearch.set('')" title="Clear Search">✕</button>
+        </div>
+
+        <div class="faq-cat-filter-wrap">
+          <select [ngModel]="selectedFaqCategory()" (ngModelChange)="selectedFaqCategory.set($event)" class="faq-filter-select" title="Filter by Topic">
+            <option value="all">📚 All Topics</option>
+            <option *ngFor="let cat of faqCategories(); trackBy: trackById" [value]="cat.id">
+              {{ cat.name }}
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <!-- FAQ Accordion List -->
+      <div class="faq-accordion-list" *ngIf="!isLoadingFaqs() && filteredFaqArticles().length > 0">
+        <div
+          class="faq-item-card"
+          *ngFor="let art of filteredFaqArticles(); trackBy: trackById"
+          [class.expanded]="expandedFaqSlug() === art.slug">
+          
+          <div class="faq-header-row" (click)="toggleFaq(art.slug)">
+            <div class="faq-q-block">
+              <span class="faq-cat-tag">{{ art.categoryName }}</span>
+              <h3 class="faq-question">{{ art.question }}</h3>
+            </div>
+            <button class="btn-faq-toggle" aria-label="Toggle answer">
+              {{ expandedFaqSlug() === art.slug ? '−' : '+' }}
+            </button>
+          </div>
+
+          <div class="faq-answer-body animate-fade-in" *ngIf="expandedFaqSlug() === art.slug">
+            <p class="faq-answer-txt">{{ art.answer }}</p>
+            <div class="faq-footer-meta">
+              <span>&#128065; {{ art.view_count }} drivers found this helpful</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty FAQs -->
+      <div *ngIf="!isLoadingFaqs() && filteredFaqArticles().length === 0" class="empty-faq-state">
+        <div class="empty-icon">&#128269;</div>
+        <h3>No FAQs Match Your Search</h3>
+        <p>Try searching for different keywords or submit a ticket directly to our support agents.</p>
+        <button class="btn btn-primary btn-sm" (click)="activeTab.set('new-ticket')">
+          Submit a Ticket Instead
+        </button>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         TAB 2: SUBMIT NEW SUPPORT TICKET
+         ==================================================================== -->
+    <div *ngIf="activeTab() === 'new-ticket'" class="new-ticket-tab-view animate-fade-in">
+      <div class="ticket-form-card">
+        <div class="form-header">
+          <h2 class="form-title">Submit a Support Ticket</h2>
+          <p class="form-sub">Our dedicated highway operations and billing team will respond within 30 minutes.</p>
+        </div>
+
+        <div *ngIf="ticketCreatedSuccess()" class="ticket-success-box animate-fade-in">
+          <div class="success-icon">&#10003;</div>
+          <h3>Support Ticket Logged!</h3>
+          <p>Your ticket reference is <strong class="text-ochre">{{ createdTicketNumber() }}</strong>.</p>
+          <div class="action-row" style="margin-top: 1rem;">
+            <button class="btn btn-primary btn-sm" (click)="ticketCreatedSuccess.set(false); activeTab.set('tickets'); loadMyTickets()">
+              View in My Tickets
+            </button>
+          </div>
+        </div>
+
+        <form *ngIf="!ticketCreatedSuccess()" (submit)="$event.preventDefault(); submitNewTicket()" class="new-ticket-form">
+          <!-- Category Select -->
+          <div class="form-group">
+            <label class="input-lbl">Issue Category</label>
+            <select [(ngModel)]="newCategoryId" name="ticketCat" class="form-input">
+              <option *ngFor="let c of categories(); trackBy: trackById" [value]="c.id">
+                {{ c.name }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Urgent / On-Road Issue Toggle (Select / Unselect) -->
+          <div class="form-group">
+            <label
+              class="urgent-toggle-box"
+              [class.active]="isUrgentOnRoad()"
+              (click)="$event.preventDefault(); isUrgentOnRoad.set(!isUrgentOnRoad())">
+              <div class="urgent-checkbox">
+                <span *ngIf="isUrgentOnRoad()">&#10003;</span>
+              </div>
+              <div class="urgent-text-content">
+                <strong>🚨 Mark as Urgent / On-Road Highway Issue</strong>
+                <span class="urgent-subtext">Select if you are actively driving or stranded on a highway for priority dispatch.</span>
+              </div>
+            </label>
+          </div>
+
+          <!-- Subject -->
+          <div class="form-group">
+            <label class="input-lbl">Subject</label>
+            <input
+              type="text"
+              [(ngModel)]="newSubject"
+              name="subject"
+              placeholder="Brief summary of your query or issue"
+              class="form-input"
+              required>
+          </div>
+
+          <!-- Description -->
+          <div class="form-group">
+            <label class="input-lbl">Detailed Description</label>
+            <textarea
+              [(ngModel)]="newDescription"
+              name="description"
+              rows="5"
+              placeholder="Please provide full details (vehicle plate, booking reference, toll plaza location, or problem description)..."
+              class="form-input textarea-input"
+              required></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" [disabled]="isSubmittingTicket()">
+            <span *ngIf="!isSubmittingTicket()">Submit Support Ticket</span>
+            <span *ngIf="isSubmittingTicket()">Logging Ticket...</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         TAB 3: MY ACTIVE TICKETS
+         ==================================================================== -->
+    <div *ngIf="activeTab() === 'tickets'" class="tickets-tab-view animate-fade-in">
+      <div class="tickets-header-row">
+        <h2>My Support Tickets</h2>
+        <button class="btn btn-primary btn-sm" (click)="activeTab.set('new-ticket')">
+          + New Ticket
+        </button>
+      </div>
+
+      <!-- Single-Line Search & Filter Toolbar -->
+      <div class="tickets-toolbar">
+        <div class="tickets-search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="text"
+            [ngModel]="ticketSearch()"
+            (ngModelChange)="ticketSearch.set($event)"
+            placeholder="Search tickets by Ticket #, Subject, Description..."
+            class="tickets-search-input">
+          <button *ngIf="ticketSearch()" class="btn-clear-search-inline" (click)="ticketSearch.set('')" title="Clear Search">✕</button>
+        </div>
+
+        <div class="tickets-filter-controls">
+          <select
+            [ngModel]="ticketStatusFilter()"
+            (ngModelChange)="ticketStatusFilter.set($event)"
+            class="tickets-filter-select"
+            title="Filter by Ticket Status">
+            <option value="all">🎫 All Statuses</option>
+            <option value="open">Open</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Tickets Grid -->
+      <div *ngIf="filteredTickets().length > 0" class="tickets-list-grid">
+        <div class="ticket-card" *ngFor="let t of filteredTickets(); trackBy: trackById" (click)="openTicketDetails(t)">
+          <div class="t-top-row">
+            <span class="t-number">{{ t.ticket_number }}</span>
+            <span class="t-status-badge" [ngClass]="t.status">
+              {{ t.status | uppercase }}
+            </span>
+          </div>
+
+          <h3 class="t-subject">{{ t.subject }}</h3>
+          <p class="t-desc-snippet">{{ t.description }}</p>
+
+          <div class="t-footer-row">
+            <span class="t-prio-tag" [ngClass]="t.priority">Priority: {{ t.priority | uppercase }}</span>
+            <span class="t-date">{{ t.created_at | date:'short' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty Tickets -->
+      <div *ngIf="myTickets().length === 0 && !isLoadingTickets()" class="empty-tickets-box text-center">
+        <p>You have no active support tickets.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 1: 24/7 ROADSIDE EMERGENCY SOS DISPATCHER
+       ==================================================================== -->
+  <div class="modal-backdrop" *ngIf="showSosModal()" (click)="closeSosModal()">
+    <div class="modal-card sos-modal" (click)="$event.stopPropagation()">
+      <div class="sos-modal-header">
+        <div class="sos-badge-red">🚨 24/7 Highway Emergency SOS</div>
+        <h2>Dispatch Mobile Roadside Unit</h2>
+        <p>Certified mobile mechanic convoy dispatched from nearest yard within 45 minutes.</p>
+      </div>
+
+      <!-- Success State -->
+      <div *ngIf="sosDispatchSuccess()" class="sos-success-view animate-fade-in">
+        <div class="sos-check-circle">&#10003;</div>
+        <h3>Convoy Dispatched!</h3>
+        <p>Emergency Ticket: <strong class="text-ochre">{{ dispatchedSosTicket() }}</strong></p>
+
+        <div class="sos-eta-box">
+          <span class="eta-lbl">ESTIMATED TECHNICIAN ARRIVAL</span>
+          <strong class="eta-val">⚡ ~35 - 45 Minutes</strong>
+          <span class="eta-sub">Highway Mobile Unit assigned with puncture kit & battery pack</span>
+        </div>
+
+        <button class="btn btn-primary" (click)="closeSosModal()">
+          Acknowledge & Close
+        </button>
+      </div>
+
+      <!-- Form State -->
+      <form *ngIf="!sosDispatchSuccess()" (submit)="$event.preventDefault(); dispatchRoadsideSos()" class="sos-form">
+        <!-- Incident Type -->
+        <div class="form-group">
+          <label class="input-lbl">Type of Highway Emergency</label>
+          <div class="sos-types-grid">
+            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'flat_tire'">
+              <input type="radio" name="incType" value="flat_tire" [checked]="sosIncidentType() === 'flat_tire'" (change)="sosIncidentType.set('flat_tire')">
+              <span>🛞 Flat Tire / Puncture</span>
+            </label>
+            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'battery_failure'">
+              <input type="radio" name="incType" value="battery_failure" [checked]="sosIncidentType() === 'battery_failure'" (change)="sosIncidentType.set('battery_failure')">
+              <span>🔋 Battery Drain / Jumpstart</span>
+            </label>
+            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'breakdown'">
+              <input type="radio" name="incType" value="breakdown" [checked]="sosIncidentType() === 'breakdown'" (change)="sosIncidentType.set('breakdown')">
+              <span>⚠️ Engine Breakdown / Stall</span>
+            </label>
+            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'accident'">
+              <input type="radio" name="incType" value="accident" [checked]="sosIncidentType() === 'accident'" (change)="sosIncidentType.set('accident')">
+              <span>💥 Collision / Accident</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Location with GPS detection -->
+        <div class="form-group">
+          <div class="lbl-gps-row">
+            <label class="input-lbl">Current Location / Highway Milestone</label>
+            <button type="button" class="btn-gps-detect" (click)="detectGpsLocation()" [disabled]="isDetectingGps()">
+              📍 {{ isDetectingGps() ? 'Detecting GPS...' : 'Auto-Detect GPS' }}
+            </button>
+          </div>
+          <input
+            type="text"
+            [(ngModel)]="sosLocation"
+            name="location"
+            placeholder="e.g. Mumbai-Pune Expressway KM 42 / Near Lonavala Ghat"
+            class="form-input"
+            required>
+        </div>
+
+        <!-- Additional Notes -->
+        <div class="form-group">
+          <label class="input-lbl">Notes for Mechanic (Vehicle Plate or Symptoms)</label>
+          <input
+            type="text"
+            [(ngModel)]="sosNotes"
+            name="notes"
+            placeholder="e.g. White Thar 4x4 MH 14 XX 1234, smoke from radiator"
+            class="form-input">
+        </div>
+
+        <button type="submit" class="btn btn-sos-submit btn-block" [disabled]="isDispatchingSos()">
+          <span *ngIf="!isDispatchingSos()">🚨 CONFIRM & DISPATCH MECHANIC NOW</span>
+          <span *ngIf="isDispatchingSos()">Dispatching Nearest Mobile Unit...</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 2: TICKET CONVERSATION THREAD & FEEDBACK DRAWER
+       ==================================================================== -->
+  <div class="modal-backdrop" *ngIf="selectedTicket()" (click)="closeTicketDrawer()">
+    <div class="modal-card ticket-thread-modal" (click)="$event.stopPropagation()">
+      <div class="thread-header">
+        <div>
+          <span class="thread-num">{{ selectedTicket()?.ticket_number }}</span>
+          <h2 class="thread-subject">{{ selectedTicket()?.subject }}</h2>
+        </div>
+        <button class="modal-close-btn" (click)="closeTicketDrawer()">&times;</button>
+      </div>
+
+      <!-- Roadside Dispatch Status Card if present -->
+      <div class="dispatch-alert-banner" *ngIf="selectedTicket()?.roadside_dispatch">
+        <strong>🚨 Active Highway Emergency Dispatch:</strong>
+        <span>Status: <strong>{{ selectedTicket()?.roadside_dispatch?.dispatch_status | uppercase }}</strong> &bull; Location: {{ selectedTicket()?.roadside_dispatch?.location_description }}</span>
+      </div>
+
+      <!-- Conversation Chat Bubbles -->
+      <div class="conversation-scroll-box">
+        <div
+          class="chat-bubble-row"
+          *ngFor="let msg of selectedTicket()?.messages; trackBy: trackById"
+          [class.customer]="msg.sender_type === 'customer'"
+          [class.agent]="msg.sender_type === 'agent' || msg.sender_type === 'admin'"
+          [class.system]="msg.sender_type === 'system'">
+          
+          <div class="bubble-sender-tag">
+            {{ msg.sender_type === 'customer' ? 'You' : (msg.sender_type === 'system' ? '🚨 DriveMate System' : '👨‍💼 Support Agent') }} &bull; {{ msg.created_at | date:'shortTime' }}
+          </div>
+          <div class="bubble-body">
+            {{ msg.message_body }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Reply Box -->
+      <div class="thread-reply-box" *ngIf="selectedTicket()?.status !== 'closed'">
+        <textarea
+          [(ngModel)]="replyMessageText"
+          rows="2"
+          placeholder="Type your message reply to support staff..."
+          class="form-input reply-input"></textarea>
+        <button class="btn btn-primary btn-sm" (click)="sendTicketReply()" [disabled]="isSendingReply()">
+          {{ isSendingReply() ? 'Sending...' : 'Send Reply' }}
+        </button>
+      </div>
+
+      <!-- Feedback Widget for Resolved/Closed Tickets -->
+      <div class="thread-feedback-box" *ngIf="selectedTicket()?.status === 'resolved' || selectedTicket()?.status === 'closed'">
+        <div *ngIf="!feedbackSubmitted()">
+          <h4>Rate Your Support Experience</h4>
+          <div class="star-rating-row">
+            <button
+              *ngFor="let star of [1,2,3,4,5]; trackBy: trackByIndex"
+              class="star-btn"
+              [class.active]="feedbackRating() >= star"
+              (click)="feedbackRating.set(star)">
+              &#9733;
+            </button>
+          </div>
+          <input
+            type="text"
+            [(ngModel)]="feedbackComment"
+            placeholder="Optional comments for agent..."
+            class="form-input"
+            style="margin: 0.5rem 0;">
+          <button class="btn btn-primary btn-sm" (click)="submitRating()">
+            Submit Rating
+          </button>
+        </div>
+        <div *ngIf="feedbackSubmitted()" class="text-center">
+          <p class="text-ochre">&#10003; Thank you for rating our support team!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

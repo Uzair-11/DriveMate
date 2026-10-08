@@ -1,0 +1,163 @@
+<!-- ==========================================================================
+     DriveMate India - Curated Road-Trip Packages Catalog
+     Brand: DriveMate | "Rent the drive, own the journey."
+     ========================================================================== -->
+
+<div class="packages-page-wrapper">
+  <!-- Expedition Hero Banner -->
+  <section class="packages-hero-section">
+    <div class="container packages-hero-content animate-fade-in">
+      <div class="hero-badge-pill">
+        <span>🗺️ Curated Self-Drive Road Trips in India</span>
+      </div>
+      <h1 class="packages-hero-title">Iconic Indian Road Trips</h1>
+      <p class="packages-hero-subtitle">
+        Drive the most breathtaking highways in India with handpicked luxury camps, mountain passes, local permits, boutique stays, and 24x7 expedition convoy backup.
+      </p>
+
+      <!-- Region Filter Pills -->
+      <div class="regions-pill-row">
+        <button
+          class="region-pill-btn"
+          [class.active]="selectedRegion() === 'all'"
+          (click)="setRegion('all')">
+          <span>✨ All Expeditions ({{ packageList().length }})</span>
+        </button>
+
+        <button
+          *ngFor="let reg of regions(); trackBy: trackByValue"
+          class="region-pill-btn"
+          [class.active]="selectedRegion() === reg"
+          (click)="setRegion(reg)">
+          <span>📍 {{ reg }}</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Packages Catalog Layout -->
+  <div class="container packages-main-container">
+    <!-- Filter Toolbar (Strictly Single Line) -->
+    <div class="packages-toolbar">
+      <div class="toolbar-search-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          placeholder="Search by destination (e.g. Leh, Goa, Coorg, Manali)..."
+          class="search-pkg-input">
+        <button *ngIf="searchQuery()" class="btn-clear-search-inline" (click)="searchQuery.set('')" title="Clear Search">✕</button>
+      </div>
+
+      <div class="toolbar-filters-group">
+        <select [ngModel]="selectedRegion()" (ngModelChange)="setRegion($event)" class="toolbar-filter-select" title="Filter by Region">
+          <option value="all">📍 All Destinations ({{ packageList().length }})</option>
+          <option *ngFor="let reg of regions(); trackBy: trackByValue" [value]="reg">
+            📍 {{ reg }}
+          </option>
+        </select>
+
+        <select [ngModel]="selectedDifficulty()" (ngModelChange)="selectedDifficulty.set($event)" class="toolbar-filter-select" title="Filter by Difficulty">
+          <option value="all">⚡ All Difficulties</option>
+          <option value="easy">Easy Trail</option>
+          <option value="moderate">Moderate</option>
+          <option value="challenging">Challenging 4x4</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Loading Skeleton State (Good UX Rules 5 & 6) -->
+    <div *ngIf="isLoading()" class="packages-cards-grid">
+      <div class="pkg-skeleton-card animate-fade-in" *ngFor="let s of [1, 2, 3]; trackBy: trackByIndex">
+        <div class="skeleton-shimmer pkg-skeleton-media"></div>
+        <div class="pkg-skeleton-body">
+          <div class="skeleton-shimmer skeleton-line pkg-skeleton-title"></div>
+          <div class="skeleton-shimmer skeleton-line pkg-skeleton-desc"></div>
+          <div class="skeleton-shimmer skeleton-line pkg-skeleton-desc-2"></div>
+          <div class="pkg-skeleton-footer">
+            <div class="skeleton-shimmer skeleton-line pkg-skeleton-price"></div>
+            <div class="skeleton-shimmer pkg-skeleton-btn"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Packages Cards Grid -->
+    <div *ngIf="!isLoading() && filteredPackages().length > 0" class="packages-cards-grid">
+      <div class="package-card animate-fade-in" *ngFor="let pkg of filteredPackages(); trackBy: trackById">
+        <!-- Media & Badges -->
+        <div class="pkg-media-container">
+          <img [src]="pkg.cover_image_url || '/images/placeholder-expedition.svg'" [alt]="pkg.title" class="pkg-img" loading="lazy" decoding="async" width="600" height="375">
+          
+          <div class="pkg-floating-top">
+            <span class="duration-badge">
+              &#9203; {{ pkg.duration_days }}D / {{ pkg.duration_nights }}N
+            </span>
+            <span class="difficulty-badge" [ngClass]="pkg.difficulty_level">
+              {{ pkg.difficulty_level | uppercase }}
+            </span>
+          </div>
+
+          <span class="region-badge-bottom">{{ pkg.destination_region }}</span>
+        </div>
+
+        <!-- Body -->
+        <div class="pkg-body">
+          <h3 class="pkg-title">{{ pkg.title }}</h3>
+          <p class="pkg-overview">{{ pkg.overview }}</p>
+
+          <!-- Starting Hubs -->
+          <div class="pkg-origins-row">
+            <span class="origins-lbl">Starting Hubs:</span>
+            <span class="origin-tag" *ngFor="let hub of pkg.available_origins; trackBy: trackByValue">
+              📍 {{ hub }}
+            </span>
+          </div>
+
+          <!-- Inclusions Snippet -->
+          <div class="pkg-highlights-list">
+            <div class="highlight-item" *ngFor="let inc of pkg.inclusions.slice(0, 2); trackBy: trackByIndex">
+              <span class="check-icon">&#10003;</span>
+              <span>{{ inc }}</span>
+            </div>
+          </div>
+
+          <!-- Footer: Price & CTA -->
+          <div class="pkg-card-footer">
+            <div class="pkg-price-block">
+              <span class="price-lbl">Starting From</span>
+              <div class="price-figure">
+                <span class="cur-sym">&#8377;</span>
+                <strong class="price-number">{{ pkg.base_price_per_person }}</strong>
+                <span class="per-person">/person</span>
+              </div>
+            </div>
+
+            <a [routerLink]="['/packages', pkg.slug || pkg.id]" class="btn btn-primary btn-sm btn-view-pkg">
+              View Itinerary &amp; Book
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State with Clear Guidance (Good UX Rules 14 & 26) -->
+    <div *ngIf="!isLoading() && filteredPackages().length === 0" class="empty-pkg-state animate-fade-in">
+      <div class="empty-icon">&#128506;</div>
+      <h3>No Expeditions Match Your Search</h3>
+      <p *ngIf="searchQuery()">No road trips found matching <strong>"{{ searchQuery() }}"</strong> with the selected filters.</p>
+      <p *ngIf="!searchQuery()">Try resetting your region or difficulty filters to discover more overland journeys.</p>
+      <div class="empty-actions-row d-flex justify-content-center gap-2 mt-3">
+        <button class="btn btn-primary btn-sm" (click)="resetFilters()">
+          Reset All Filters
+        </button>
+        <a routerLink="/fleet" class="btn btn-outline btn-sm">
+          Explore Self-Drive Fleet
+        </a>
+      </div>
+    </div>
+  </div>
+</div>

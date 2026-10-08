@@ -1,0 +1,244 @@
+<div class="legal-page-wrapper">
+  <!-- Legal Hero Header -->
+  <header class="legal-hero">
+    <div class="container legal-hero-content">
+      <div class="legal-badge">
+        <span>🇮🇳 DriveMate Mobility India Pvt. Ltd. &bull; Regulatory Compliance</span>
+      </div>
+      <h1 class="legal-title">Legal Terms, Policies &amp; Compliance</h1>
+      <p class="legal-subtitle">
+        Transparent rental guidelines governed under the Indian Motor Vehicles Act, 1988, All India Tourist Permit (AITP) Rules, 2023, and Digital Personal Data Protection (DPDP) Act, 2023.
+      </p>
+
+      <!-- Legal Navigation Tabs -->
+      <nav class="legal-tabs-nav" aria-label="Legal document switcher">
+        <button
+          *ngFor="let tab of tabs"
+          type="button"
+          class="legal-tab-btn"
+          [class.active]="activeTab() === tab.slug"
+          (click)="setTab(tab.slug)">
+          <span class="tab-icon">{{ tab.icon }}</span>
+          <span class="tab-label">{{ tab.label }}</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Legal Main Body Container -->
+  <main class="container legal-body-container">
+    <!-- TAB 1: PRIVACY POLICY -->
+    <article *ngIf="activeTab() === 'privacy'" class="legal-article animate-fade-in">
+      <div class="article-meta-bar">
+        <h2>Privacy &amp; Data Protection Policy</h2>
+        <span class="version-tag">Effective Date: January 1, 2026 &bull; Version 2.4</span>
+      </div>
+
+      <p class="lead-text">
+        At DriveMate Mobility India Pvt. Ltd. (&ldquo;DriveMate&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;), we respect your privacy and are committed to safeguarding personal identification and telematics information collected through our web platform and vehicle sensors.
+      </p>
+
+      <section class="policy-section">
+        <h3>1. Information We Collect</h3>
+        <p>To facilitate compliant self-drive vehicle dispatch under Indian transport laws, we collect:</p>
+        <ul>
+          <li><strong>Identity &amp; KYC Records:</strong> Full legal name, date of birth, residential address, mobile phone number, and verified government ID numbers (Aadhaar Card or Passport).</li>
+          <li><strong>Driving Licence Data:</strong> Driving Licence Number, issuing state RTO, validity period, and authorized vehicle classes (LMV/MCWG) validated through DigiLocker or MoRTH Parivahan Sewa API.</li>
+          <li><strong>Telematics &amp; GPS Location:</strong> Real-time vehicle GPS coordinates, speed, ignition status, fuel sensor readings, and odometer telemetry transmitted by in-vehicle IoT telematics hardware.</li>
+          <li><strong>Payment Information:</strong> Transaction identifiers and payment status received via RBI-licensed payment aggregators (Razorpay). DriveMate does not store raw debit/credit card numbers or CVV codes.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>2. Purpose &amp; Use of Personal Information</h3>
+        <p>Your data is processed strictly for the following operational and safety objectives:</p>
+        <ul>
+          <li>Conducting identity verification and driving authorization required for commercial Rent-a-Cab yellow plate leasing.</li>
+          <li>Facilitating automated expressway FASTag toll plaza deduction and fuel reconciliation.</li>
+          <li>Dispatching immediate 24/7 National Highway Roadside Assistance (SOS) and towing units in the event of breakdown or accident.</li>
+          <li>Complying with law enforcement queries or statutory directives issued by state transport authorities or police departments.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>3. DigiLocker &amp; Government ID Security</h3>
+        <p>
+          DriveMate integrates directly with the National e-Governance Division (NeGD) DigiLocker platform under the Information Technology Act, 2000. We do not store biometric fingerprints or iris data. Aadhaar numbers are masked (showing only the last four digits), and verification tokens are encrypted with 256-bit AES at rest and TLS 1.3 in transit.
+        </p>
+      </section>
+
+      <section class="policy-section">
+        <h3>4. Telematics &amp; Real-Time Tracking Privacy</h3>
+        <p>
+          GPS telematics tracking is activated exclusively during your active reservation period. Telemetry data is utilized to detect unauthorized boundary exits (e.g. crossing into restricted border trails or forbidden off-road watercourses) and overspeeding beyond 120 km/h expressway guidelines. DriveMate does not sell vehicle travel history to advertising brokers.
+        </p>
+      </section>
+
+      <section class="policy-section">
+        <h3>5. Grievance Officer &amp; Contact</h3>
+        <p>
+          In accordance with the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, queries or data deletion requests may be addressed to our Data Grievance Officer:
+        </p>
+        <div class="contact-box">
+          <strong>Grievance Officer:</strong> Legal &amp; Compliance Cell<br>
+          <strong>Email:</strong> privacy@drivemate.in &bull; compliance@drivemate.in<br>
+          <strong>Address:</strong> DriveMate Mobility India Pvt. Ltd., Level 5, Western Expressway Tech Park, Andheri East, Mumbai, Maharashtra 400069
+        </div>
+      </section>
+    </article>
+
+    <!-- TAB 2: RENTAL TERMS & AITP RULES -->
+    <article *ngIf="activeTab() === 'rental-terms'" class="legal-article animate-fade-in">
+      <div class="article-meta-bar">
+        <h2>Self-Drive Rental Agreement &amp; AITP Terms</h2>
+        <span class="version-tag">Governed by Motor Vehicles Act, 1988 &bull; Rent-a-Cab Scheme 1989</span>
+      </div>
+
+      <p class="lead-text">
+        Every reservation confirmed through DriveMate constitutes a legally binding self-drive vehicle lease agreement between the Hirer (&ldquo;Customer&rdquo;) and DriveMate Mobility India Pvt. Ltd.
+      </p>
+
+      <section class="policy-section">
+        <h3>1. Driver Eligibility &amp; Documentation</h3>
+        <ul>
+          <li><strong>Minimum Age:</strong> The primary driver must be at least 21 years of age for hatchback, sedan, and mid-SUV classes, and 24 years of age for luxury 4x4 vehicles (e.g. Toyota Fortuner).</li>
+          <li><strong>Driving Licence:</strong> Must hold a valid, original Indian Driving Licence (LMV 4-Wheeler or MCWG for two-wheelers) held for a minimum of 1 year. Learner’s permits are strictly invalid.</li>
+          <li><strong>Original Physical Inspection:</strong> The physical Driving Licence must be presented at the dispatch yard during vehicle handover.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>2. All India Tourist Permit (AITP) &amp; Interstate Travel</h3>
+        <p>
+          Every motor vehicle in the DriveMate fleet is commercially registered with commercial yellow-on-black registration plates and carries an active All India Tourist Permit (AITP) issued under Rule 6 of the All India Tourist Vehicles (Authorisation or Permit) Rules, 2023.
+        </p>
+        <ul>
+          <li>You are legally authorized to operate the leased vehicle across all Indian States and Union Territories without incurring state boundary entry permits.</li>
+          <li>Special localized entry permits for ecological or international border defense zones (e.g., Leh-Ladakh Inner Line Permits, Rohtang Pass NGT permits, Arunachal Pradesh ILP) are the driver's responsibility, though DriveMate support can assist with documentation.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>3. Speed Governance &amp; MoRTH Compliance</h3>
+        <p>
+          Pursuant to Ministry of Road Transport and Highways (MoRTH) safety notifications, commercial self-drive vehicles are fitted with electronic speed governors or telemetry speed monitoring:
+        </p>
+        <ul>
+          <li><strong>Highway Speed Limit:</strong> Maximum allowable speed is capped at <strong>120 km/h</strong> on National Expressways and <strong>80–100 km/h</strong> on National Highways.</li>
+          <li><strong>Speed Violations:</strong> First warning issued at 125 km/h. Repeated continuous overspeeding (&gt;130 km/h) incurs a statutory traffic safety penalty of &#8377;1,500 per incident and may result in forfeiture of deposit.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>4. Prohibited Uses &amp; Geofence Restrictions</h3>
+        <p>DriveMate self-drive vehicles shall NOT be used for:</p>
+        <ul>
+          <li>Motorsport rallies, speed racing, track days, or drifting exhibitions.</li>
+          <li>Driving through unpaved rivers, flowing streams, deep salt flats without designated tracks, or snow passes closed by district administration.</li>
+          <li>Sub-leasing, commercial ferrying of paid passengers (operating as an unauthorized taxi), or carrying hazardous flammable chemicals.</li>
+          <li>Operation under the influence of alcohol, narcotics, or psychotropic substances. (Zero Tolerance policy; nullifies all insurance coverage).</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>5. Fuel Policy (Full-to-Full)</h3>
+        <p>
+          Vehicles are dispatched from the yard with a full tank of certified fuel. The Hirer is obligated to return the vehicle with a full tank. If returned with less fuel, the difference will be billed at actual Indian Oil/HPCL pump rates plus a refueling convenience surcharge of &#8377;250.
+        </p>
+      </section>
+    </article>
+
+    <!-- TAB 3: FASTAG & TOLL POLICY -->
+    <article *ngIf="activeTab() === 'fastag-toll'" class="legal-article animate-fade-in">
+      <div class="article-meta-bar">
+        <h2>National Electronic Toll (FASTag) Policy</h2>
+        <span class="version-tag">NPCI / NETC National Highway Interoperability Guidelines</span>
+      </div>
+
+      <p class="lead-text">
+        All DriveMate vehicles are equipped with an active, interoperable RFID FASTag transponder affixed to the front windshield, facilitating 100% cashless automated toll deduction.
+      </p>
+
+      <section class="policy-section">
+        <h3>1. Cashless Transit Across Expressways</h3>
+        <p>
+          Your vehicle’s FASTag is accepted at all National Highway Authority of India (NHAI) toll plazas and major State Expressway concessionaires, including:
+        </p>
+        <ul>
+          <li>Mumbai &ndash; Pune Expressway &amp; Samruddhi Mahamarg (Maharashtra)</li>
+          <li>Delhi &ndash; Mumbai Expressway (NE-4) &amp; Eastern Peripheral Expressway</li>
+          <li>Yamuna Expressway &amp; Agra-Lucknow Expressway (Uttar Pradesh)</li>
+          <li>Bengaluru &ndash; Mysuru Expressway &amp; Electronic City Flyover (Karnataka)</li>
+          <li>Hyderabad Outer Ring Road (ORR) &amp; Atal Setu (MTHL)</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>2. Toll Reconciliation &amp; Settlement</h3>
+        <ul>
+          <li><strong>Real-time Telematics Sync:</strong> Toll plaza timestamps, toll lane IDs, and transaction amounts are automatically synced from our National Payments Corporation of India (NPCI) NETC gateway.</li>
+          <li><strong>Trip Settlement:</strong> All toll plaza fees incurred during the exact reservation start and end timestamp are collated into your final digital trip invoice upon vehicle check-in.</li>
+          <li><strong>Zero Surcharge on Tolls:</strong> DriveMate charges <strong>₹0 markup</strong> on highway tolls. You pay the exact government gazetted rate deducted at the toll gate.</li>
+          <li><strong>Cash Toll Lane Fine:</strong> Entering an active FASTag lane without allowing the scanner to read (or paying cash) is strictly discouraged. Any double-toll penalties levied by NHAI due to driver lane negligence remain payable by the customer.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>3. State Entry Border Taxes</h3>
+        <p>
+          Commercial passenger vehicles operating under All India Tourist Permits (AITP) are exempt from interstate quarterly road tax permits across the vast majority of Indian states. In the rare event that a specific municipal or hill station Green Cess/Entry Tax applies (e.g. Manali Green Tax, Mussoorie Municipal Toll), such local municipal fees are paid directly by the driver at the entry toll booth.
+        </p>
+      </section>
+    </article>
+
+    <!-- TAB 4: ZERO DEPOSIT TERMS -->
+    <article *ngIf="activeTab() === 'zero-deposit'" class="legal-article animate-fade-in">
+      <div class="article-meta-bar">
+        <h2>Zero Security Deposit Guarantee &amp; Liability Waiver</h2>
+        <span class="version-tag">Transparent Indian Road-Tripping Philosophy</span>
+      </div>
+
+      <p class="lead-text">
+        DriveMate believes in unencumbered exploration. We pioneered the <strong>Zero Security Deposit Guarantee</strong> so your travel funds stay in your bank account, not frozen in ours.
+      </p>
+
+      <section class="policy-section">
+        <h3>1. Zero Security Deposit Qualification</h3>
+        <p>Zero security deposit is automatically unlocked for customers who fulfill the following simple trust parameters:</p>
+        <ul>
+          <li>Successful online identity verification via <strong>DigiLocker Aadhaar e-KYC</strong>.</li>
+          <li>Valid Indian Driving Licence without pending reckless driving violations.</li>
+          <li>Payment of rental fare via a verified Indian UPI handle, Debit Card, or Credit Card.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>2. No Credit Card Pre-Authorization Holds</h3>
+        <p>
+          Unlike traditional car rentals that freeze ₹10,000 to ₹25,000 on your credit limit for weeks, DriveMate places <strong>₹0 security hold</strong>. The only amount charged at checkout is the rental fee and selected add-on gear.
+        </p>
+      </section>
+
+      <section class="policy-section">
+        <h3>3. Comprehensive Commercial Insurance &amp; Maximum Deductible Cap</h3>
+        <p>
+          Every vehicle lease includes comprehensive bumper-to-bumper commercial motor insurance underwritten by leading Indian insurance providers:
+        </p>
+        <ul>
+          <li><strong>Maximum Excess Liability Cap:</strong> In the unfortunate event of an accidental collision or road mishap, your maximum financial liability is capped at <strong>&#8377;10,000</strong> (customer deductible excess). Any balance damage repair costs are absorbed 100% by DriveMate’s commercial insurance policy.</li>
+          <li><strong>Third-Party Liability:</strong> Comprehensive third-party legal liability coverage included up to statutory Motor Accident Claims Tribunal (MACT) limits.</li>
+          <li><strong>Zero Depreciation (Bumper-to-Bumper):</strong> Repairs to metal, fibre-glass, and plastic components are covered without age-depreciation deductions.</li>
+        </ul>
+      </section>
+
+      <section class="policy-section">
+        <h3>4. Digital Yard Inspection &amp; Fair Return Policy</h3>
+        <ul>
+          <li><strong>Handover Inspection:</strong> Before departing from any DriveMate hub, you and our Yard Operations Officer conduct a 360-degree digital inspection with timestamped high-resolution photos recorded in the app.</li>
+          <li><strong>Normal Wear &amp; Tear:</strong> Normal road-trip wear (highway bug splatters, dust from rural roads, minor tire stone marks) is 100% expected and never penalized.</li>
+          <li><strong>Interior Cleanliness:</strong> A standard cleaning fee of &#8377;1,200 applies only in cases of severe upholstery staining, mud soaking, or interior smoking/tobacco use.</li>
+        </ul>
+      </section>
+    </article>
+  </main>
+</div>

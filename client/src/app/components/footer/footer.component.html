@@ -1,0 +1,143 @@
+<footer class="site-footer" *ngIf="!isOwnerRoute()" aria-label="DriveMate Site Footer">
+  <div class="container footer-container">
+    <div class="footer-top-grid">
+      <!-- 1. Brand & Positioning Column -->
+      <div class="footer-col brand-col">
+        <a routerLink="/" class="footer-brand-logo">
+          <img src="/logo/logo-icon-transparent.svg" alt="DriveMate Logo" width="40" height="40">
+          <span class="footer-brand-name">DriveMate India</span>
+        </a>
+        <p class="footer-tagline-text">
+          &ldquo;Rent the drive, own the journey.&rdquo;
+        </p>
+        <p class="footer-brand-desc">
+          India’s trusted self-drive car and expedition vehicle rental platform. Commercially registered yellow-plate fleet equipped with active FASTag, All-India Tourist Permits (AITP), and Zero Security Deposit options.
+        </p>
+        <div class="footer-social-links" aria-label="Social media channels">
+          <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="DriveMate on Instagram" class="social-btn">IG</a>
+          <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" aria-label="DriveMate on YouTube" class="social-btn">YT</a>
+          <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="DriveMate on Twitter / X" class="social-btn">X</a>
+          <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="DriveMate on LinkedIn" class="social-btn">IN</a>
+        </div>
+      </div>
+
+      <!-- 2. Dynamic Self-Drive Fleet Column -->
+      <div class="footer-col">
+        <h4 class="footer-heading">Self-Drive Fleet</h4>
+        <ul class="footer-links">
+          <!-- Live Fleet Models from Database -->
+          <li *ngFor="let v of fleetModels(); trackBy: trackById">
+            <a [routerLink]="['/fleet', v.id]" [title]="'View ' + v.brand + ' ' + v.model_name + ' showroom'">
+              {{ v.brand }} {{ v.model_name }}
+            </a>
+          </li>
+          <!-- Direct Route Links -->
+          <li>
+            <a routerLink="/fleet" class="footer-highlight-link">
+              Explore All Vehicles &rarr;
+            </a>
+          </li>
+          <li>
+            <a routerLink="/packages" class="footer-highlight-link">
+              Curated 4x4 Expeditions &rarr;
+            </a>
+          </li>
+          <li>
+            <a href="javascript:void(0)" (click)="navigateToCalculator()" class="footer-calc-link" title="Open rental calculator">
+              🧮 Rental Fare Calculator
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- 3. Dynamic Indian Hubs Column -->
+      <div class="footer-col">
+        <h4 class="footer-heading">Transit Hubs</h4>
+        <ul class="footer-links">
+          <!-- Live Hubs from Database with ?hub= Query Parameter -->
+          <li *ngFor="let h of hubs(); trackBy: trackById">
+            <a [routerLink]="['/fleet']" [queryParams]="{ hub: h.id }" [title]="'Filter fleet at ' + h.city">
+              📍 {{ h.city }} ({{ h.name }})
+            </a>
+          </li>
+          <!-- If hubs are still loading -->
+          <li *ngIf="hubs().length === 0">
+            <a [routerLink]="['/fleet']" [queryParams]="{ hub: 'mumbai' }">📍 Mumbai (Airport &amp; BKC)</a>
+          </li>
+          <li *ngIf="hubs().length === 0">
+            <a [routerLink]="['/fleet']" [queryParams]="{ hub: 'bengaluru' }">📍 Bengaluru (KIAL &amp; Indiranagar)</a>
+          </li>
+          <li *ngIf="hubs().length === 0">
+            <a [routerLink]="['/fleet']" [queryParams]="{ hub: 'delhi' }">📍 Delhi NCR (Aerocity &amp; Gurugram)</a>
+          </li>
+          <li>
+            <a routerLink="/about" class="footer-highlight-link">
+              Our Fleet Standards &amp; Story &rarr;
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- 4. Highway Newsletter & 24/7 Support Column -->
+      <div class="footer-col newsletter-col">
+        <h4 class="footer-heading">Highway News &amp; Offers</h4>
+        <p class="footer-newsletter-desc">
+          Get monsoon road-trip guides, Western Ghat switchback updates, and exclusive zero-deposit rental vouchers.
+        </p>
+
+        <!-- Newsletter Subscription Form -->
+        <form class="newsletter-form" (submit)="handleNewsletterSubmit($event)">
+          <div class="newsletter-input-group">
+            <input
+              type="email"
+              [ngModel]="newsletterEmail()"
+              (ngModelChange)="newsletterEmail.set($event)"
+              name="newsletterEmail"
+              required
+              placeholder="Enter your email address"
+              class="newsletter-input"
+              aria-label="Email address for road-trip newsletter"
+              [disabled]="isSubmittingNewsletter()">
+            <button
+              type="submit"
+              class="newsletter-submit-btn"
+              [disabled]="isSubmittingNewsletter()">
+              <span *ngIf="!isSubmittingNewsletter()">Join</span>
+              <span *ngIf="isSubmittingNewsletter()">...</span>
+            </button>
+          </div>
+
+          <!-- Feedback Status Alert (Good UX Rule 11 & 24) -->
+          <div *ngIf="newsletterFeedback()" class="newsletter-feedback-msg animate-fade-in" [ngClass]="newsletterFeedback()?.type">
+            <span *ngIf="newsletterFeedback()?.type === 'success'">&#10003; {{ newsletterFeedback()?.message }}</span>
+            <span *ngIf="newsletterFeedback()?.type === 'error'">⚠️ {{ newsletterFeedback()?.message }}</span>
+          </div>
+        </form>
+
+        <!-- 24/7 National Highway Support Contact -->
+        <div class="footer-hotline">
+          <span class="hotline-label">24/7 Pan-India Highway Support:</span>
+          <a href="tel:18003748362" class="hotline-phone" title="Tap to call DriveMate Support Hotline">
+            📞 +91 1800-DRIVEMATE
+          </a>
+          <a routerLink="/support" class="hotline-sublink">
+            Open 24/7 Help Desk &amp; Highway SOS &rarr;
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Bottom: Copyright & Legal Compliance Links -->
+    <div class="footer-bottom">
+      <p class="copyright-text">
+        &copy; 2026 DriveMate Mobility India Pvt. Ltd. All rights reserved. Commercially licensed under MoRTH AITP regulations.
+      </p>
+      <nav class="footer-legal-links" aria-label="Legal and compliance links">
+        <a [routerLink]="['/legal', 'privacy']">Privacy Policy</a>
+        <a [routerLink]="['/legal', 'rental-terms']">Rental Terms (AITP)</a>
+        <a [routerLink]="['/legal', 'fastag-toll']">FASTag &amp; Toll Policy</a>
+        <a [routerLink]="['/legal', 'zero-deposit']">Zero Deposit Terms</a>
+      </nav>
+    </div>
+  </div>
+</footer>

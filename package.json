@@ -1,0 +1,28 @@
+{
+  "name": "drivemate",
+  "version": "1.0.0",
+  "description": "DriveMate - Vehicle Rental & Exploration Companion Platform",
+  "scripts": {
+    "start": "concurrently -n \"SERVER,CLIENT\" -c \"bgGreen.bold,bgCyan.bold\" \"npm --prefix server start\" \"npm --prefix client start\"",
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"bgGreen.bold,bgCyan.bold\" \"npm --prefix server run dev\" \"npm --prefix client start\"",
+    "start:server": "npm --prefix server start",
+    "start:client": "npm --prefix client start",
+    "dev:server": "npm --prefix server run dev",
+    "build:client": "npm --prefix client run build",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install"
+  },
+  "keywords": [
+    "drivemate",
+    "mean-stack",
+    "car-rental",
+    "angular",
+    "express",
+    "mongodb",
+    "adventure"
+  ],
+  "author": "DriveMate Team",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -1,0 +1,918 @@
+<!-- ==========================================================================
+     DriveMate India - Dynamic User Profile & Account Center
+     Brand: DriveMate | "Rent the drive, own the journey."
+     ========================================================================== -->
+
+<div class="profile-page-wrapper">
+
+
+  <!-- Toast Notification Alerts -->
+  <div class="toast-container" *ngIf="successToast() || errorToast()">
+    <div *ngIf="successToast()" class="toast success-toast animate-fade-in">
+      <span>&#10003;</span>
+      <span>{{ successToast() }}</span>
+    </div>
+    <div *ngIf="errorToast()" class="toast error-toast animate-fade-in">
+      <span>&#9888;</span>
+      <span>{{ errorToast() }}</span>
+    </div>
+  </div>
+
+  <main class="container profile-main-container animate-fade-in">
+    <!-- 1. Top Profile Hero / Overview Card -->
+    <div class="profile-hero-section profile-hero-card">
+      <div class="profile-hero-grid">
+        <!-- Left: User Identity -->
+        <div class="profile-user-info">
+          <div class="profile-avatar-large">
+            <span>{{ (firstName() || 'U').charAt(0) }}</span>
+          </div>
+
+          <div class="profile-text-meta">
+            <div class="profile-name-row">
+              <h1 class="profile-user-name">{{ firstName() }} {{ lastName() }}</h1>
+              <span class="badge-role">{{ authService.currentUser()?.role | uppercase }}</span>
+            </div>
+            <p class="profile-email">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                <polyline points="22,6 12,13 2,6"></polyline>
+              </svg>
+              {{ email() }}
+              <span class="status-indicator-inline" [class.verified]="authService.currentUser()?.is_email_verified">
+                {{ authService.currentUser()?.is_email_verified ? '• Verified' : '• Unverified' }}
+              </span>
+            </p>
+
+            <p class="profile-phone" *ngIf="phoneNumber()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+              </svg>
+              {{ formatPhoneNumber(phoneNumber()) }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Right: Status Badges -->
+        <div class="profile-hero-badges">
+          <div class="kyc-badge-pill" [ngClass]="authService.currentUser()?.kyc_status || 'pending'">
+            <span class="kyc-dot"></span>
+            <span>KYC: {{ (authService.currentUser()?.kyc_status || 'Pending') | uppercase }}</span>
+          </div>
+
+          <div class="license-status-badge" [ngClass]="drivingLicenseInfo()?.status || 'pending'">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span>DL: {{ drivingLicenseInfo()?.license_number || 'Not Submitted' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Ribbon (Dynamic Data) -->
+      <div class="profile-metrics-ribbon">
+        <div class="ribbon-item">
+          <span class="ribbon-num">{{ activeBookingsCount() }}</span>
+          <span class="ribbon-label">Active Bookings</span>
+        </div>
+        <div class="ribbon-divider"></div>
+        <div class="ribbon-item">
+          <span class="ribbon-num">{{ (kmsDriven() || 0) | number }}</span>
+          <span class="ribbon-label">Kms Driven</span>
+        </div>
+        <div class="ribbon-divider"></div>
+        <div class="ribbon-item">
+          <span class="ribbon-num">&#8377;{{ (securityDepositHeld() || 0) | number }}</span>
+          <span class="ribbon-label">Security Deposit Held</span>
+        </div>
+        <div class="ribbon-divider"></div>
+        <div class="ribbon-item">
+          <span class="ribbon-num">{{ (explorerPoints() || 0) | number }}</span>
+          <span class="ribbon-label">Explorer Points</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unverified Email Alert Banner -->
+    <div *ngIf="!authService.currentUser()?.is_email_verified" class="unverified-email-banner animate-fade-in">
+      <div class="unverified-banner-content">
+        <div class="unverified-icon-wrap">⚠️</div>
+        <div class="unverified-text-wrap">
+          <h3>Your Email Address is Unverified</h3>
+          <p>Please enter the 6-digit OTP code sent to <strong>{{ email() }}</strong> to unlock self-drive car/bike bookings and Instant FASTag access.</p>
+        </div>
+      </div>
+      <a routerLink="/verify-email" [queryParams]="{ email: email() }" class="btn btn-primary btn-sm btn-verify-now">
+        Verify Email Now
+      </a>
+    </div>
+
+    <!-- 2. Profile Dashboard Navigation Tabs -->
+    <div class="profile-layout-grid">
+      <!-- Left Sidebar Navigation -->
+      <aside class="profile-nav-sidebar">
+        <button
+          class="profile-tab-btn"
+          [class.active]="activeTab() === 'personal'"
+          (click)="setTab('personal')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          Personal & Address
+        </button>
+
+        <button
+          class="profile-tab-btn"
+          [class.active]="activeTab() === 'license'"
+          (click)="setTab('license')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+          </svg>
+          Driving Licence (AITP)
+        </button>
+
+        <button
+          class="profile-tab-btn"
+          [class.active]="activeTab() === 'kyc'"
+          (click)="setTab('kyc')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          KYC Documents
+        </button>
+
+        <button
+          class="profile-tab-btn"
+          [class.active]="activeTab() === 'emergency'"
+          (click)="setTab('emergency')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="8.5" cy="7" r="4"></circle>
+            <line x1="20" y1="8" x2="20" y2="14"></line>
+            <line x1="23" y1="11" x2="17" y2="11"></line>
+          </svg>
+          Emergency Contacts
+        </button>
+
+        <button
+          class="profile-tab-btn"
+          [class.active]="activeTab() === 'security'"
+          (click)="setTab('security')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          Security & Sessions
+        </button>
+
+        <div class="sidebar-divider"></div>
+
+        <button class="profile-tab-btn btn-logout-sidebar" (click)="logout()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          Sign Out
+        </button>
+      </aside>
+
+      <!-- Right Tab Panels Content -->
+      <section class="profile-content-panel">
+        <!-- ================= TAB 1: PERSONAL DETAILS & ADDRESS ================= -->
+        <div *ngIf="activeTab() === 'personal'" class="tab-panel animate-fade-in">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Personal Details & Address</h2>
+              <p class="panel-subtitle">Manage your contact information and rental dispatch address across India.</p>
+            </div>
+            <span class="badge-tag">Auto-Sync</span>
+          </div>
+
+          <form class="profile-form" (submit)="savePersonalDetails($event)">
+            <!-- Name Row -->
+            <div class="form-row">
+              <div class="form-group">
+                <label for="profFirst" class="form-label">First Name *</label>
+                <input type="text" id="profFirst" [(ngModel)]="firstName" name="firstName" required class="form-input">
+              </div>
+
+              <div class="form-group">
+                <label for="profLast" class="form-label">Last Name *</label>
+                <input type="text" id="profLast" [(ngModel)]="lastName" name="lastName" required class="form-input">
+              </div>
+            </div>
+
+            <!-- Email & Phone Row -->
+            <div class="form-row">
+              <div class="form-group">
+                <label for="profEmail" class="form-label">Email Address (Login ID)</label>
+                <input type="email" id="profEmail" [(ngModel)]="email" name="email" disabled class="form-input input-disabled">
+              </div>
+
+              <div class="form-group">
+                <label for="profPhone" class="form-label">Phone Number (+91)</label>
+                <div class="phone-input-wrap">
+                  <span class="phone-prefix-addon">+91</span>
+                  <input type="tel" id="profPhone" [(ngModel)]="phoneNumber" name="phoneNumber" placeholder="98765 43210" class="form-input phone-input-field">
+                </div>
+              </div>
+            </div>
+
+            <!-- Date of Birth & Country -->
+            <div class="form-row">
+              <div class="form-group">
+                <label for="profDob" class="form-label">Date of Birth (Must be 21+ for Self-Drive)</label>
+                <input
+                  type="date"
+                  id="profDob"
+                  [(ngModel)]="dateOfBirth"
+                  name="dateOfBirth"
+                  [max]="maxDobFor21()"
+                  class="form-input"
+                  [class.input-field-error]="isUnderage()">
+                <p *ngIf="isUnderage()" class="field-error-msg animate-fade-in">
+                  ⚠️ Age Requirement: Must be at least 21 years old for self-drive vehicle rentals (Age: {{ calculatedAge() }}).
+                </p>
+              </div>
+
+              <div class="form-group">
+                <label for="profCountry" class="form-label">Country</label>
+                <input type="text" id="profCountry" [(ngModel)]="country" name="country" class="form-input">
+              </div>
+            </div>
+
+            <div class="form-section-divider">
+              <span>Doorstep Delivery Address in India</span>
+            </div>
+
+            <!-- Street Address -->
+            <div class="form-group">
+              <label for="profStreet" class="form-label">Street Address / Flat / Building</label>
+              <input type="text" id="profStreet" [(ngModel)]="streetAddress" name="streetAddress" placeholder="e.g. Flat 402, Highstreet Residency, Baner" class="form-input">
+            </div>
+
+            <!-- City, State, Postal Code -->
+            <div class="form-row-3">
+              <div class="form-group">
+                <label for="profCity" class="form-label">City</label>
+                <input type="text" id="profCity" [(ngModel)]="city" name="city" placeholder="e.g. Pune / Mumbai" class="form-input">
+              </div>
+
+              <div class="form-group">
+                <label for="profState" class="form-label">State</label>
+                <input type="text" id="profState" [(ngModel)]="state" name="state" placeholder="e.g. Maharashtra" class="form-input">
+              </div>
+
+              <div class="form-group">
+                <label for="profZip" class="form-label">Postal PIN Code</label>
+                <input type="text" id="profZip" [(ngModel)]="postalCode" name="postalCode" placeholder="e.g. 411045" class="form-input">
+              </div>
+            </div>
+
+            <div class="form-actions-row">
+              <button type="submit" class="btn btn-primary" [disabled]="isSaving()">
+                <span *ngIf="!isSaving()">Save Profile Changes</span>
+                <span *ngIf="isSaving()">Saving Updates...</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- ================= TAB 2: DRIVING LICENCE & PERMISSIONS ================= -->
+        <div *ngIf="activeTab() === 'license'" class="tab-panel animate-fade-in">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Driving Licence &amp; Self-Drive Permissions</h2>
+              <p class="panel-subtitle">Mandatory for self-drive car and bike rentals across all Indian states and highways.</p>
+            </div>
+            <div class="license-status-pill" [ngClass]="isKycApproved() ? 'verified' : (drivingLicenseInfo()?.status || 'pending')">
+              {{ (isKycApproved() ? 'VERIFIED & APPROVED' : (drivingLicenseInfo()?.status || 'Pending Verification')) | uppercase }}
+            </div>
+          </div>
+
+          <!-- Approved Sign Banner (Shown when Approved) -->
+          <div class="kyc-approved-banner-box animate-fade-in mb-3" *ngIf="isKycApproved()">
+            <div class="approved-badge-seal-circle">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </div>
+            <div>
+              <h4 class="appr-title">Driving Licence Approved</h4>
+              <p class="appr-desc">Official Parivahan MoRTH &amp; DigiLocker authentication completed. Active for all-India self-drive bookings.</p>
+            </div>
+          </div>
+
+          <!-- DigiLocker 1-Click Verification Banner (Shown when not approved) -->
+          <div class="digilocker-banner-card animate-fade-in" *ngIf="!isKycApproved()">
+            <div class="digilocker-banner-left">
+              <div class="digilocker-badge-icon">🇮🇳</div>
+              <div>
+                <h4 class="digilocker-banner-title">Instant MoRTH Driving Licence Verification</h4>
+                <p class="digilocker-banner-sub">Fetch your official Parivahan Smart Card licence in seconds via Govt. of India DigiLocker.</p>
+              </div>
+            </div>
+            <button type="button" class="btn btn-digilocker" (click)="openDigiLockerModal()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <span>Fetch via DigiLocker</span>
+            </button>
+          </div>
+
+          <!-- License Card Mockup -->
+          <div class="license-display-card">
+            <div class="dl-top-row">
+              <div class="dl-emblem">REPUBLIC OF INDIA</div>
+              <div class="dl-title-tag">
+                <span *ngIf="isKycApproved() || drivingLicenseInfo()?.is_digilocker_verified" class="dl-verified-seal">🛡️ DigiLocker Verified (AITP Approved)</span>
+                <span *ngIf="!isKycApproved() && !drivingLicenseInfo()?.is_digilocker_verified">DRIVING LICENCE (AITP ELIGIBLE)</span>
+              </div>
+            </div>
+
+            <div class="dl-body-grid">
+              <div class="dl-field">
+                <span class="dl-lbl">LICENCE NUMBER</span>
+                <strong class="dl-val text-ochre font-mono-style">{{ licenseNumber() || 'NOT ENTERED' }}</strong>
+              </div>
+
+              <div class="dl-field">
+                <span class="dl-lbl">VEHICLE CATEGORY</span>
+                <strong class="dl-val">{{ licenseCategory() }}</strong>
+              </div>
+
+              <div class="dl-field">
+                <span class="dl-lbl">ISSUING STATE</span>
+                <strong class="dl-val">{{ issuingState() }}</strong>
+              </div>
+
+              <div class="dl-field">
+                <span class="dl-lbl">EXPIRY DATE</span>
+                <strong class="dl-val">{{ licenseExpiryDate() || '2032-12-31' }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Update Driving Licence Form (Only shown when not approved) -->
+          <form class="profile-form mt-3" (submit)="saveDrivingLicense($event)" *ngIf="!isKycApproved()">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="dlNum" class="form-label">Driving Licence Number *</label>
+                <input type="text" id="dlNum" [(ngModel)]="licenseNumber" name="licenseNumber" placeholder="e.g. MH1420210012345" required class="form-input">
+              </div>
+
+              <div class="form-group">
+                <label for="dlCat" class="form-label">Permitted Vehicle Class (MoRTH) *</label>
+                <select id="dlCat" [(ngModel)]="licenseCategory" name="licenseCategory" class="form-input">
+                  <option value="LMV + MCWG">LMV + MCWG &bull; Both Cars/SUVs &amp; Geared Bikes (Recommended)</option>
+                  <option value="LMV-NT">LMV-NT &bull; Cars, Hatchbacks, Sedans &amp; 4x4 SUVs (Thar, Fortuner)</option>
+                  <option value="MCWG">MCWG &bull; Geared Motorbikes &amp; Touring (Royal Enfield, Himalayan)</option>
+                  <option value="MCWOG">MCWOG &bull; Motorcycle Without Gear (Scooters / Activa)</option>
+                  <option value="LMV-TR">LMV-TR &bull; Light Motor Vehicle – Transport (All-India Tourist Permit)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="dlState" class="form-label">Issuing State / RTO *</label>
+                <input type="text" id="dlState" [(ngModel)]="issuingState" name="issuingState" placeholder="e.g. Maharashtra" required class="form-input">
+              </div>
+
+              <div class="form-group">
+                <label for="dlExp" class="form-label">Licence Expiry Date *</label>
+                <input type="date" id="dlExp" [(ngModel)]="licenseExpiryDate" name="licenseExpiryDate" required class="form-input">
+              </div>
+            </div>
+
+            <div class="form-actions-row">
+              <button type="submit" class="btn btn-primary" [disabled]="isSaving()">
+                <span *ngIf="!isSaving()">Update & Submit Driving Licence</span>
+                <span *ngIf="isSaving()">Submitting DL...</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- ================= TAB 3: KYC IDENTITY DOCUMENTS ================= -->
+        <div *ngIf="activeTab() === 'kyc'" class="tab-panel animate-fade-in">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Identity &amp; KYC Documents</h2>
+              <p class="panel-subtitle">Aadhaar Card, Passport, or Voter ID required for fast vehicle key handover.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" (click)="showAddDocModal.set(true)" *ngIf="!isKycApproved()">
+              + Upload Manual Document
+            </button>
+          </div>
+
+          <!-- Approved Sign Banner (Shown when Approved) -->
+          <div class="kyc-approved-banner-box animate-fade-in mb-3" *ngIf="isKycApproved()">
+            <div class="approved-badge-seal-circle">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </div>
+            <div>
+              <h4 class="appr-title">Identity &amp; KYC Approved</h4>
+              <p class="appr-desc">Government UIDAI &amp; MoRTH digital verification completed. Account is fully active for ₹0 Zero Deposit rentals.</p>
+            </div>
+          </div>
+
+          <!-- DigiLocker Banner (Only when not verified) -->
+          <div class="digilocker-banner-card animate-fade-in" *ngIf="!isKycApproved() && !isDigiLockerVerified()">
+            <div class="digilocker-banner-left">
+              <div class="digilocker-badge-icon">🛡️</div>
+              <div>
+                <h4 class="digilocker-banner-title">Digital India &bull; DigiLocker Instant KYC</h4>
+                <p class="digilocker-banner-sub">Authenticate Aadhaar Card (UIDAI) &amp; Driving Licence (MoRTH) with tamper-proof digital seals.</p>
+              </div>
+            </div>
+            <button type="button" class="btn btn-digilocker" (click)="openDigiLockerModal()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <span>Verify via DigiLocker</span>
+            </button>
+          </div>
+
+          <!-- Documents List -->
+          <div class="documents-grid" *ngIf="documents().length > 0">
+            <div class="document-card" *ngFor="let doc of documents(); trackBy: trackById">
+              <div class="doc-header">
+                <span class="doc-type-badge">{{ (doc.document_type === 'national_id' ? 'Aadhaar Card' : (doc.document_type === 'passport' ? 'Passport' : doc.document_type)) | uppercase }}</span>
+                <span class="doc-status-badge" [ngClass]="isKycApproved() ? 'verified' : doc.verification_status">
+                  {{ (isKycApproved() ? 'verified' : doc.verification_status) | uppercase }}
+                </span>
+              </div>
+              <p class="doc-number">{{ doc.document_number }}</p>
+              <div class="doc-footer-row">
+                <span class="doc-date">Submitted: {{ doc.created_at | date:'mediumDate' }}</span>
+                <span *ngIf="doc.is_digilocker_verified || isKycApproved()" class="doc-digilocker-seal">🛡️ DigiLocker Verified</span>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="documents().length === 0" class="empty-state-box">
+            <div class="empty-icon">&#128196;</div>
+            <h3>No KYC Documents Uploaded</h3>
+            <p>Upload your Aadhaar Card or Passport for zero security deposit pre-approvals.</p>
+            <button class="btn btn-outline btn-sm" (click)="showAddDocModal.set(true)">
+              + Upload Manual Document
+            </button>
+          </div>
+
+          <!-- Add Document Modal -->
+          <div class="modal-backdrop" *ngIf="showAddDocModal()" (click)="showAddDocModal.set(false)">
+            <div class="modal-card modal-compact" (click)="$event.stopPropagation()">
+              <button class="modal-close-btn" (click)="showAddDocModal.set(false)">&times;</button>
+              <h3 class="modal-title">Upload Identity Document</h3>
+              <p class="modal-subtitle">Encrypted & processed in accordance with India's DPDP Act.</p>
+
+              <div class="form-group" style="margin-top: 1rem;">
+                <label class="form-label">Document Type</label>
+                <select [(ngModel)]="newDocType" class="form-input">
+                  <option value="national_id">Aadhaar Card</option>
+                  <option value="passport">Passport</option>
+                  <option value="address_proof">Electricity / Utility Bill</option>
+                  <option value="other">Voter ID</option>
+                </select>
+              </div>
+
+              <div class="form-group" style="margin-top: 0.8rem;">
+                <label class="form-label">Document Number</label>
+                <input type="text" [(ngModel)]="newDocNumber" placeholder="e.g. 5482 9201 8492" class="form-input">
+              </div>
+
+              <div class="modal-actions" style="margin-top: 1.5rem;">
+                <button class="btn btn-outline btn-sm" (click)="showAddDocModal.set(false)">Cancel</button>
+                <button class="btn btn-primary btn-sm" (click)="submitNewDocument()">Submit Document</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= TAB 4: EMERGENCY CONTACTS ================= -->
+        <div *ngIf="activeTab() === 'emergency'" class="tab-panel animate-fade-in">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Roadside Emergency Contacts</h2>
+              <p class="panel-subtitle">Trusted family or companions contacted during national highway assistance or emergencies.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" (click)="showAddContactModal.set(true)">
+              + Add Contact
+            </button>
+          </div>
+
+          <!-- Contacts Grid -->
+          <div class="contacts-grid" *ngIf="emergencyContacts().length > 0">
+            <div class="contact-card" *ngFor="let contact of emergencyContacts(); trackBy: trackById">
+              <div class="contact-header">
+                <div class="contact-avatar-mini">{{ contact.contact_name.charAt(0) }}</div>
+                <div>
+                  <h4 class="contact-name">{{ contact.contact_name }}</h4>
+                  <span class="contact-rel">{{ contact.relationship }}</span>
+                </div>
+              </div>
+
+              <div class="contact-phone-row">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                </svg>
+                <strong>{{ formatPhoneNumber(contact.phone_number) }}</strong>
+              </div>
+
+              <button class="btn-delete-contact" (click)="removeContact(contact.id)" title="Remove this emergency contact">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>Remove Contact</span>
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="emergencyContacts().length === 0" class="empty-state-box">
+            <div class="empty-icon">&#128680;</div>
+            <h3>No Emergency Contacts Added</h3>
+            <p>Add at least one trusted companion or parent for roadside peace of mind.</p>
+            <button class="btn btn-outline btn-sm" (click)="showAddContactModal.set(true)">
+              + Add Roadside Contact
+            </button>
+          </div>
+
+          <!-- Add Contact Modal -->
+          <div class="modal-backdrop" *ngIf="showAddContactModal()" (click)="showAddContactModal.set(false)">
+            <div class="modal-card modal-compact" (click)="$event.stopPropagation()">
+              <button class="modal-close-btn" (click)="showAddContactModal.set(false)">&times;</button>
+              <h3 class="modal-title">Add Emergency Contact</h3>
+              <p class="modal-subtitle">Will be called in case of highway breakdown or emergency.</p>
+
+              <div class="form-group" style="margin-top: 1rem;">
+                <label class="form-label">Contact Name *</label>
+                <input type="text" [(ngModel)]="newContactName" placeholder="e.g. Rajesh Sharma" class="form-input">
+              </div>
+
+              <div class="form-group" style="margin-top: 0.8rem;">
+                <label class="form-label">Relationship *</label>
+                <select [(ngModel)]="newContactRel" class="form-input">
+                  <option value="Parent">Parent</option>
+                  <option value="Spouse">Spouse / Partner</option>
+                  <option value="Sibling">Sibling</option>
+                  <option value="Friend">Friend / Co-Driver</option>
+                  <option value="Colleague">Colleague</option>
+                </select>
+              </div>
+
+              <div class="form-group" style="margin-top: 0.8rem;">
+                <label class="form-label">Phone Number *</label>
+                <div class="phone-input-wrap">
+                  <span class="phone-prefix-addon">🇮🇳 +91</span>
+                  <input type="tel" [(ngModel)]="newContactPhone" placeholder="98249 20188" class="form-input phone-input-field">
+                </div>
+              </div>
+
+              <div class="modal-actions" style="margin-top: 1.5rem;">
+                <button class="btn btn-outline btn-sm" (click)="showAddContactModal.set(false)">Cancel</button>
+                <button class="btn btn-primary btn-sm" (click)="submitNewContact()">Save Contact</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= TAB 5: SECURITY & ACTIVE SESSIONS ================= -->
+        <div *ngIf="activeTab() === 'security'" class="tab-panel animate-fade-in">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Security & Active Device Sessions</h2>
+              <p class="panel-subtitle">Manage your account authentication and active logins across devices.</p>
+            </div>
+          </div>
+
+          <!-- Change Password Section -->
+          <div class="security-card">
+            <h3 class="security-card-title">Change Account Password</h3>
+            <form class="profile-form" (submit)="saveNewPassword($event)">
+              <div class="form-group">
+                <label for="curPass" class="form-label">Current Password</label>
+                <div class="password-input-wrap">
+                  <input
+                    [type]="showCurPassword() ? 'text' : 'password'"
+                    id="curPass"
+                    [(ngModel)]="currentPassword"
+                    name="currentPassword"
+                    required
+                    class="form-input password-input"
+                    placeholder="Enter your current password"
+                    autocomplete="current-password">
+                  <button
+                    type="button"
+                    class="password-toggle-btn"
+                    (click)="toggleCurPassword()"
+                    [attr.aria-label]="showCurPassword() ? 'Hide password' : 'Show password'"
+                    title="Toggle password visibility">
+                    <svg *ngIf="!showCurPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <svg *ngIf="showCurPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                      <line x1="1" y1="1" x2="23" y2="23"></line>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="newPass" class="form-label">New Password (Min. 6 chars)</label>
+                  <div class="password-input-wrap">
+                    <input
+                      [type]="showNewPassword() ? 'text' : 'password'"
+                      id="newPass"
+                      [(ngModel)]="newPassword"
+                      name="newPassword"
+                      required
+                      class="form-input password-input"
+                      placeholder="Enter new secure password"
+                      autocomplete="new-password">
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      (click)="toggleNewPassword()"
+                      [attr.aria-label]="showNewPassword() ? 'Hide password' : 'Show password'"
+                      title="Toggle password visibility">
+                      <svg *ngIf="!showNewPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                      <svg *ngIf="showNewPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="confPass" class="form-label">Confirm New Password</label>
+                  <div class="password-input-wrap">
+                    <input
+                      [type]="showConfPassword() ? 'text' : 'password'"
+                      id="confPass"
+                      [(ngModel)]="confirmNewPassword"
+                      name="confirmNewPassword"
+                      required
+                      class="form-input password-input"
+                      placeholder="Re-enter new password"
+                      autocomplete="new-password">
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      (click)="toggleConfPassword()"
+                      [attr.aria-label]="showConfPassword() ? 'Hide password' : 'Show password'"
+                      title="Toggle password visibility">
+                      <svg *ngIf="!showConfPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                      <svg *ngIf="showConfPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-actions-row">
+                <button type="submit" class="btn btn-primary btn-sm" [disabled]="isSaving()">
+                  Update Password
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Active Sessions Table -->
+          <div class="security-card" style="margin-top: 1.5rem;">
+            <h3 class="security-card-title">Active Logged-in Devices</h3>
+            <p class="security-card-subtitle">Multi-device sessions authenticated via DriveMate security tokens.</p>
+
+            <div class="sessions-list" *ngIf="sessions().length > 0">
+              <div class="session-item" *ngFor="let s of sessions(); trackBy: trackById">
+                <div class="session-icon">{{ getDeviceIcon(s.user_agent) }}</div>
+                <div class="session-details">
+                  <div class="session-header-row">
+                    <strong class="session-agent-name">{{ formatDeviceName(s.user_agent) }}</strong>
+                    <span class="session-status-tag active">🟢 Current Device</span>
+                  </div>
+                  <div class="session-location-row">
+                    <span class="session-location-badge">📍 {{ getSessionLocation(s) }}</span>
+                    <span class="session-meta">&bull; {{ formatIpAddress(s.ip_address) }} &bull; Authenticated: {{ s.created_at | date:'mediumDate' }} at {{ s.created_at | date:'shortTime' }}</span>
+                  </div>
+                </div>
+                <button class="btn-revoke-session" (click)="revokeSession(s.id)" title="Revoke and terminate this device session">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                  <span>Revoke</span>
+                </button>
+              </div>
+            </div>
+
+            <div *ngIf="sessions().length === 0" class="empty-state-box">
+              <p>No additional active sessions. Your current device is securely authenticated.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= DIGILOCKER VERIFICATION MODAL ================= -->
+    <div class="modal-backdrop" *ngIf="showDigiLockerModal()" (click)="closeDigiLockerModal()">
+      <div class="modal-card modal-digilocker" (click)="$event.stopPropagation()">
+        
+        <!-- Official India Tricolor Stripe -->
+        <div class="digilocker-tricolor-strip"></div>
+
+        <!-- DigiLocker Header Strip -->
+        <div class="digilocker-modal-top-bar">
+          <div class="digilocker-brand-row">
+            <div class="digilocker-flag-emblem">
+              <span class="flag-stripe saffron"></span>
+              <span class="flag-stripe white"></span>
+              <span class="flag-stripe green"></span>
+            </div>
+            <div>
+              <div class="digilocker-brand-title">DigiLocker</div>
+              <div class="digilocker-brand-sub">Government of India &bull; Digital India</div>
+            </div>
+          </div>
+          
+          <div class="digilocker-top-right-group">
+            <span class="meity-badge">🛡️ MeitY Verified</span>
+            <button type="button" class="digilocker-close-icon-btn" (click)="closeDigiLockerModal()" aria-label="Close modal">&times;</button>
+          </div>
+        </div>
+
+        <!-- STEP 1: CONSENT & AADHAAR INPUT -->
+        <div *ngIf="digiLockerStep() === 'consent'" class="digilocker-step-content animate-fade-in">
+          <div class="digilocker-intro">
+            <h3>Authorize Instant Document Sharing</h3>
+            <p>DriveMate requests read permission from your DigiLocker account to verify your official <strong>Aadhaar Card (UIDAI)</strong> and <strong>Driving Licence (MoRTH)</strong> for instant rental pre-approval.</p>
+          </div>
+
+          <div class="digilocker-scopes-box">
+            <div class="scope-item">
+              <div class="scope-check-circle">&#10003;</div>
+              <div class="scope-text-wrap">
+                <strong>Aadhaar Identity Proof (UIDAI)</strong>
+                <small>Full Legal Name, Date of Birth &amp; Masked Virtual ID</small>
+              </div>
+            </div>
+            <div class="scope-item">
+              <div class="scope-check-circle">&#10003;</div>
+              <div class="scope-text-wrap">
+                <strong>Driving Licence (MoRTH / Parivahan)</strong>
+                <small>Licence Class (LMV + MCWG), Validity &amp; State RTO</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="digilocker-input-section">
+            <label class="form-label" for="digiAadhaarInput">Enter 12-digit Aadhaar / Virtual ID *</label>
+            <div class="digilocker-phone-input-wrap">
+              <span class="phone-prefix-addon">UID</span>
+              <input
+                id="digiAadhaarInput"
+                type="text"
+                [(ngModel)]="digiLockerAadhaar"
+                placeholder="5482 9201 8492"
+                maxlength="14"
+                class="form-input digilocker-phone-field">
+            </div>
+          </div>
+
+          <div class="digilocker-consent-checkbox">
+            <label class="consent-label">
+              <input
+                type="checkbox"
+                [(ngModel)]="digiLockerConsent"
+                name="dlConsent">
+              <span>I give consent to DriveMate under the Digital Personal Data Protection (DPDP) Act 2023 to fetch and verify my KYC certificates from DigiLocker.</span>
+            </label>
+          </div>
+
+          <div class="modal-actions digilocker-actions">
+            <button type="button" class="btn btn-outline" (click)="closeDigiLockerModal()">Cancel</button>
+            <button
+              type="button"
+              class="btn btn-digilocker-action"
+              [disabled]="!digiLockerConsent() || !digiLockerAadhaar() || digiLockerLoading()"
+              (click)="proceedToDigiLockerOtp()">
+              <span>Generate DigiLocker OTP</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 2: OTP VERIFICATION -->
+        <div *ngIf="digiLockerStep() === 'otp'" class="digilocker-step-content animate-fade-in">
+          <!-- Realistic UIDAI SMS Notification Banner -->
+          <div class="uidai-sms-toast animate-fade-in">
+            <div class="sms-toast-top">
+              <span class="sms-sender-tag">📩 SMS from <strong>VM-UIDAI (Govt. of India)</strong></span>
+              <span class="sms-live-badge">Just now</span>
+            </div>
+            <div class="sms-message-text">
+              "<strong>{{ digiLockerReceivedOtp() }}</strong> is your DigiLocker OTP for DriveMate verification. Valid for 10 mins. Do not share with anyone."
+            </div>
+            <div class="sms-action-row">
+              <button type="button" class="btn-sms-autofill" (click)="fillDemoDigiLockerOtp()">
+                ⚡ Auto-Fill Security OTP ({{ digiLockerReceivedOtp() }})
+              </button>
+            </div>
+          </div>
+
+          <div class="digilocker-intro" style="margin-top: 1.2rem;">
+            <h3>Enter DigiLocker Aadhaar OTP</h3>
+            <p>Enter the 6-digit security code generated for your Aadhaar ending with <strong>{{ (digiLockerAadhaar().slice(-4) || '8492') }}</strong>.</p>
+          </div>
+
+          <div class="otp-input-box">
+            <label class="form-label" for="digiOtpInput">6-Digit Security OTP *</label>
+            <div class="otp-row">
+              <input
+                id="digiOtpInput"
+                type="text"
+                [(ngModel)]="digiLockerOtp"
+                placeholder="123456"
+                maxlength="6"
+                class="form-input otp-field"
+                autocomplete="one-time-code">
+              <button type="button" class="btn-demo-preset" (click)="fillDemoDigiLockerOtp()">
+                ⚡ OTP: {{ digiLockerReceivedOtp() }}
+              </button>
+            </div>
+          </div>
+
+          <div class="modal-actions digilocker-actions" style="margin-top: 1.8rem;">
+            <button type="button" class="btn btn-outline" (click)="digiLockerStep.set('consent')">&larr; Back</button>
+            <button type="button" class="btn btn-digilocker-action" [disabled]="digiLockerLoading()" (click)="submitDigiLockerVerification()">
+              <span *ngIf="!digiLockerLoading()">&#10003; Authenticate &amp; Pull Documents</span>
+              <span *ngIf="digiLockerLoading()">Verifying with Govt. Servers...</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 3: INSTANT SUCCESS PREVIEW -->
+        <div *ngIf="digiLockerStep() === 'success'" class="digilocker-step-content animate-fade-in">
+          <div class="digilocker-success-hero">
+            <div class="success-seal-badge">🛡️</div>
+            <h3>DigiLocker Documents Verified!</h3>
+            <p class="text-muted">Your identity and Driving Licence have been authenticated by the Government of India.</p>
+          </div>
+
+          <div class="issued-docs-grid">
+            <div class="issued-doc-card">
+              <div class="issued-doc-head">
+                <span class="govt-tag">UIDAI</span>
+                <span class="verified-tag">&#10003; VERIFIED</span>
+              </div>
+              <strong class="issued-doc-title">Aadhaar Card</strong>
+              <span class="issued-doc-num">{{ digiLockerSuccessData()?.aadhaar?.masked_number }}</span>
+              <small class="issued-doc-uri">{{ digiLockerSuccessData()?.aadhaar?.uri }}</small>
+            </div>
+
+            <div class="issued-doc-card">
+              <div class="issued-doc-head">
+                <span class="govt-tag">MoRTH</span>
+                <span class="verified-tag">&#10003; VERIFIED</span>
+              </div>
+              <strong class="issued-doc-title">Driving Licence (AITP)</strong>
+              <span class="issued-doc-num">{{ digiLockerSuccessData()?.driving_license?.license_number }}</span>
+              <small class="issued-doc-uri">{{ digiLockerSuccessData()?.driving_license?.uri }}</small>
+            </div>
+          </div>
+
+          <div class="modal-actions digilocker-actions" style="margin-top: 1.8rem; justify-content: center;">
+            <button type="button" class="btn btn-primary" (click)="closeDigiLockerModal()">
+              Return to Profile
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>

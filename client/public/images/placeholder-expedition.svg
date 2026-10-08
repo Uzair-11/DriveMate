@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7F4EC"/>
+      <stop offset="50%" stop-color="#EFEAE0"/>
+      <stop offset="100%" stop-color="#E5DFD3"/>
+    </linearGradient>
+    <linearGradient id="mountGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2D5A35" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#142B16" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="mountGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#142B16" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#142B16" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3F20"/>
+      <stop offset="100%" stop-color="#102312"/>
+    </linearGradient>
+    <filter id="subtleShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#142B16" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <!-- Background Canvas -->
+  <rect width="800" height="500" fill="url(#bgGrad)"/>
+
+  <!-- Subtle Topo Grid / Contour Lines -->
+  <g opacity="0.35" stroke="#C5BCAE" stroke-width="1.2" fill="none">
+    <path d="M-50 180 Q 200 120, 450 190 T 850 160" />
+    <path d="M-50 240 Q 180 180, 420 250 T 850 220" />
+    <path d="M-50 300 Q 250 240, 500 310 T 850 280" />
+    <path d="M-50 360 Q 220 300, 480 370 T 850 340" />
+  </g>
+
+  <!-- Distant Background Mountain Silhouettes -->
+  <path d="M-20 360 L 140 230 L 260 300 L 410 180 L 560 290 L 680 210 L 820 340 L 820 500 L -20 500 Z" fill="url(#mountGrad1)"/>
+  <path d="M-20 400 L 190 280 L 320 350 L 490 240 L 630 330 L 760 260 L 820 300 L 820 500 L -20 500 Z" fill="url(#mountGrad2)"/>
+
+  <!-- Foreground Road / Trail Curve -->
+  <path d="M 330 500 Q 380 410, 400 370 T 400 320" stroke="#FFFFFF" stroke-width="8" stroke-dasharray="14, 12" stroke-linecap="round" fill="none" opacity="0.75"/>
+
+  <!-- Central Badge Container -->
+  <g transform="translate(400, 205)" filter="url(#subtleShadow)">
+    <circle cx="0" cy="0" r="68" fill="url(#badgeGrad)" stroke="#D4A373" stroke-width="3"/>
+    <circle cx="0" cy="0" r="60" fill="none" stroke="#FFFFFF" stroke-width="1" stroke-opacity="0.3" stroke-dasharray="4, 4"/>
+
+    <path d="M-32 26 L -6 -18 L 12 12 L 20 -2 L 36 26 Z" fill="#E8DFD0"/>
+    <path d="M-6 -18 L -14 -4 L -4 2 L 0 -8 Z" fill="#FFFFFF" opacity="0.9"/>
+    <path d="M20 -2 L 14 8 L 22 14 L 24 5 Z" fill="#FFFFFF" opacity="0.9"/>
+    <circle cx="-14" cy="-24" r="5" fill="#D4A373"/>
+    <path d="M-14 -32 L -14 -16 M-22 -24 L -6 -24" stroke="#D4A373" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+
+  <text x="400" y="325" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="800" font-size="20" letter-spacing="4" fill="#142B16">DRIVEMATE EXPEDITIONS</text>
+  <text x="400" y="352" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="600" font-size="14" fill="#606C5D">Curated Self-Drive Route</text>
+
+  <g transform="translate(400, 395)">
+    <rect x="-115" y="-14" width="230" height="28" rx="14" fill="#FFFFFF" fill-opacity="0.85" stroke="#D6CEBE" stroke-width="1"/>
+    <circle cx="-96" cy="0" r="4" fill="#D4A373"/>
+    <text x="-84" y="4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="600" font-size="12" fill="#78716C">No Cover Photo Uploaded</text>
+  </g>
+</svg>

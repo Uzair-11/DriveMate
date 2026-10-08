@@ -1,0 +1,146 @@
+<div class="auth-page-wrapper">
+  <div class="auth-backdrop-overlay"></div>
+
+  <div class="auth-card-container verify-card animate-fade-in">
+    <!-- Brand Header -->
+    <div class="auth-brand-header text-center">
+      <a routerLink="/" class="auth-logo-link" aria-label="DriveMate Home">
+        <img src="/logo/logo-icon-transparent.svg" alt="DriveMate" class="auth-brand-icon" width="44" height="44">
+        <span class="auth-brand-name">DriveMate</span>
+      </a>
+      
+      <div class="mail-icon-circle animate-pulse">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+          <polyline points="22,6 12,13 2,6"></polyline>
+        </svg>
+      </div>
+
+      <h1 class="auth-title">Verify Your Email Address</h1>
+      <p class="auth-subtitle">
+        We sent a 6-digit verification code to:
+      </p>
+      <div class="email-display-pill">
+        <span>📧</span>
+        <strong>{{ email() || 'your registered email' }}</strong>
+      </div>
+    </div>
+
+    <!-- Alert Messages -->
+    <div *ngIf="errorMessage()" class="alert-box error-alert animate-fade-in">
+      <span>&#9888;</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+
+    <div *ngIf="successMessage()" class="alert-box success-alert animate-fade-in">
+      <span>&#10003;</span>
+      <span>{{ successMessage() }}</span>
+    </div>
+
+    <!-- Auto-Verifying State -->
+    <div *ngIf="isVerifyingAuto()" class="verifying-state text-center">
+      <div class="spinner-circle"></div>
+      <p class="verifying-text">Validating your email verification link...</p>
+    </div>
+
+    <!-- 6-Digit OTP Form -->
+    <form *ngIf="!isVerifyingAuto()" class="auth-form" (submit)="$event.preventDefault(); submitCode()">
+      <div class="otp-inputs-grid" (paste)="onPaste($event)">
+        <input
+          type="text"
+          id="otp-digit-0"
+          maxlength="1"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          [value]="digits()[0]"
+          (input)="onDigitInput($event, 0)"
+          (keydown)="onDigitKeyDown($event, 0)"
+          class="otp-digit-box"
+          autocomplete="off">
+        <input
+          type="text"
+          id="otp-digit-1"
+          maxlength="1"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          [value]="digits()[1]"
+          (input)="onDigitInput($event, 1)"
+          (keydown)="onDigitKeyDown($event, 1)"
+          class="otp-digit-box"
+          autocomplete="off">
+        <input
+          type="text"
+          id="otp-digit-2"
+          maxlength="1"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          [value]="digits()[2]"
+          (input)="onDigitInput($event, 2)"
+          (keydown)="onDigitKeyDown($event, 2)"
+          class="otp-digit-box"
+          autocomplete="off">
+        <input
+          type="text"
+          id="otp-digit-3"
+          maxlength="1"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          [value]="digits()[3]"
+          (input)="onDigitInput($event, 3)"
+          (keydown)="onDigitKeyDown($event, 3)"
+          class="otp-digit-box"
+          autocomplete="off">
+        <input
+          type="text"
+          id="otp-digit-4"
+          maxlength="1"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          [value]="digits()[4]"
+          (input)="onDigitInput($event, 4)"
+          (keydown)="onDigitKeyDown($event, 4)"
+          class="otp-digit-box"
+          autocomplete="off">
+        <input
+          type="text"
+          id="otp-digit-5"
+          maxlength="1"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          [value]="digits()[5]"
+          (input)="onDigitInput($event, 5)"
+          (keydown)="onDigitKeyDown($event, 5)"
+          class="otp-digit-box"
+          autocomplete="off">
+      </div>
+
+      <button type="button" (click)="submitCode()" class="btn btn-primary btn-block submit-btn" [disabled]="isLoading()">
+        <span *ngIf="!isLoading()">Verify Account & Access Profile</span>
+        <span *ngIf="isLoading()">Verifying Code...</span>
+      </button>
+
+      <!-- Quick Action Buttons -->
+      <div class="email-actions-row">
+        <button type="button" class="btn-email-shortcut" (click)="openMailbox()">
+          <span>&#8599;</span> Open Gmail / Mailbox
+        </button>
+
+        <div class="resend-block">
+          <span *ngIf="!canResend()" class="countdown-text">
+            Resend code in <strong>{{ resendCountdown() }}s</strong>
+          </span>
+          <button *ngIf="canResend()" type="button" class="btn-resend-active" (click)="resendCode()" [disabled]="isResending()">
+            <span *ngIf="!isResending()">Resend Verification Code</span>
+            <span *ngIf="isResending()">Sending...</span>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Footer Switch Link -->
+    <div class="auth-switch-footer text-center">
+      <p>Need to check something else?</p>
+      <a routerLink="/" class="auth-switch-link">&larr; Return to Home</a>
+    </div>
+  </div>
+</div>

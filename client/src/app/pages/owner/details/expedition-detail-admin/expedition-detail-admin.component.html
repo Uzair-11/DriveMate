@@ -1,0 +1,377 @@
+<!-- ==========================================================================
+     DriveMate India - Dedicated Expedition Product & Itinerary Dossier
+     Route: /owner/expeditions/:id
+     ========================================================================== -->
+
+<!-- Toast Alert Notification -->
+<div class="toast-floating" *ngIf="actionToast()" [ngClass]="actionToast()?.type">
+  <span class="toast-icon">{{ actionToast()?.type === 'success' ? '✓' : '⚠️' }}</span>
+  <span class="toast-text">{{ actionToast()?.message }}</span>
+</div>
+
+<div class="detail-page-wrapper">
+  <!-- Top Navigation & Breadcrumbs -->
+  <div class="container detail-nav-container">
+    <a routerLink="/owner" [queryParams]="{ tab: 'packages' }" class="btn-back-link">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+      </svg>
+      <span>Back to Expeditions &amp; Trips</span>
+    </a>
+    <div class="breadcrumb-trail">
+      <span class="trail-item">Command Center</span>
+      <span class="trail-sep">/</span>
+      <span class="trail-item">Expeditions Catalog</span>
+      <span class="trail-sep">/</span>
+      <span class="trail-active">{{ pkg()?.title || 'Expedition Details' }}</span>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="container" *ngIf="isLoading()">
+    <div class="loading-state-card">
+      <div class="spinner-loader"></div>
+      <p>Loading expedition itinerary, departure slots, and eligible fleet units...</p>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div class="container" *ngIf="!isLoading() && errorMessage()">
+    <div class="error-state-card">
+      <span class="error-icon">⚠️</span>
+      <h3>Expedition Not Found</h3>
+      <p>{{ errorMessage() }}</p>
+      <a routerLink="/owner" [queryParams]="{ tab: 'packages' }" class="btn btn-primary">Return to Catalog</a>
+    </div>
+  </div>
+
+  <!-- Loaded Detail View -->
+  <div class="container detail-content-container" *ngIf="!isLoading() && pkg()">
+    <!-- Hero Header Banner -->
+    <header class="detail-hero-banner">
+      <div class="hero-left">
+        <div class="expedition-thumb-wrap">
+          <img [src]="pkg().cover_image_url || '/images/placeholder-expedition.svg'" [alt]="pkg().title">
+        </div>
+        <div class="hero-titles">
+          <div class="hero-slug-pill">/packages/{{ pkg().slug }}</div>
+          <h1 class="hero-title">{{ pkg().title }}</h1>
+          <div class="hero-meta-strip">
+            <span class="badge-region">🏔️ {{ pkg().destination_region }}</span>
+            <span class="meta-dot">&bull;</span>
+            <span class="badge-difficulty" [ngClass]="pkg().difficulty_level">{{ pkg().difficulty_level | uppercase }} TRAIL</span>
+            <span class="meta-dot">&bull;</span>
+            <span>📅 {{ pkg().duration_days }} Days &bull; {{ pkg().duration_nights }} Nights</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="hero-status-pill" [ngClass]="pkg().is_active ? 'available' : 'inactive'">
+          {{ pkg().is_active ? 'PUBLISHED & ACTIVE' : 'DRAFT / UNPUBLISHED' }}
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-edit" (click)="openEditModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            <span>Edit Expedition</span>
+          </button>
+          <button class="btn btn-status-act" (click)="togglePublicationStatus()">
+            <span>{{ pkg().is_active ? 'Unpublish' : 'Publish to Catalog' }}</span>
+          </button>
+          <button class="btn btn-delete" (click)="openDeleteModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Delete</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Operational KPI Strip -->
+    <div class="kpi-strip">
+      <div class="kpi-pill">
+        <span class="lbl">Base Pricing / Person</span>
+        <strong class="val text-green">&#8377;{{ (pkg().base_price_per_person || 0) | number }}</strong>
+      </div>
+      <div class="kpi-pill">
+        <span class="lbl">Total Bookings Recorded</span>
+        <strong class="val">{{ pkg().total_bookings || 0 }} Reservations</strong>
+      </div>
+      <div class="kpi-pill">
+        <span class="lbl">Active Upcoming Bookings</span>
+        <strong class="val text-blue">{{ pkg().active_bookings || 0 }} Active</strong>
+      </div>
+      <div class="kpi-pill">
+        <span class="lbl">Batch Capacity</span>
+        <strong class="val">{{ pkg().min_travelers || 1 }} - {{ pkg().max_travelers || 10 }} Travelers</strong>
+      </div>
+    </div>
+
+    <!-- Main Grid: 2 Columns -->
+    <div class="detail-grid mt-4">
+      <!-- LEFT COLUMN -->
+      <div class="grid-col left-col">
+        <!-- Overview Description -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Route Overview &amp; Experience</h3>
+          </div>
+          <div class="card-body">
+            <p class="overview-txt">{{ pkg().overview || 'No extended overview provided for this expedition.' }}</p>
+          </div>
+        </div>
+
+        <!-- Day-by-Day Itinerary Timeline -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Day-by-Day Route Itinerary ({{ pkg().itineraries?.length || 0 }} Days)</h3>
+          </div>
+          <div class="card-body">
+            <div class="itinerary-timeline" *ngIf="pkg().itineraries?.length">
+              <div class="timeline-step" *ngFor="let it of pkg().itineraries; trackBy: trackById">
+                <div class="step-badge">Day {{ it.day_number }}</div>
+                <div class="step-content">
+                  <h4>{{ it.day_title }}</h4>
+                  <div class="step-meta">
+                    <span *ngIf="it.start_point && it.end_point">🚗 {{ it.start_point }} &rarr; {{ it.end_point }}</span>
+                    <span *ngIf="it.driving_distance_km">&bull; {{ it.driving_distance_km }} KM Drive</span>
+                    <span *ngIf="it.stay_type">&bull; 🏨 {{ it.stay_type | uppercase }}</span>
+                  </div>
+                  <p class="step-desc">{{ it.day_description }}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="empty-substate" *ngIf="!pkg().itineraries?.length">
+              <p>No day-by-day itinerary stages configured.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Included & Excluded Perks -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Inclusions &amp; Exclusions</h3>
+          </div>
+          <div class="card-body">
+            <div class="inclusions-grid">
+              <div class="inc-col">
+                <h4 class="inc-title text-green">✓ Included in Package</h4>
+                <ul class="inc-list" *ngIf="pkg().inclusions?.length">
+                  <li *ngFor="let inc of pkg().inclusions">{{ inc }}</li>
+                </ul>
+                <p class="text-muted" *ngIf="!pkg().inclusions?.length">No inclusions listed.</p>
+              </div>
+              <div class="inc-col">
+                <h4 class="inc-title text-red">✕ Excluded from Package</h4>
+                <ul class="exc-list" *ngIf="pkg().exclusions?.length">
+                  <li *ngFor="let exc of pkg().exclusions">{{ exc }}</li>
+                </ul>
+                <p class="text-muted" *ngIf="!pkg().exclusions?.length">No exclusions listed.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="grid-col right-col">
+        <!-- Departure Slots Inventory -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Scheduled Departure Slots ({{ pkg().departure_slots?.length || 0 }})</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="owner-table">
+              <thead>
+                <tr>
+                  <th>Departure Window</th>
+                  <th>Origin Hub</th>
+                  <th>Booked</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let s of pkg().departure_slots; trackBy: trackById">
+                  <td>
+                    <strong>{{ s.start_date | date:'dd MMM' }} - {{ s.end_date | date:'dd MMM yyyy' }}</strong>
+                  </td>
+                  <td>{{ s.origin_branch_name || 'Hub' }}</td>
+                  <td>{{ s.booked_count || 0 }} / {{ s.max_capacity }}</td>
+                  <td>
+                    <span class="status-pill" [ngClass]="s.status">{{ s.status | uppercase }}</span>
+                  </td>
+                </tr>
+                <tr *ngIf="!pkg().departure_slots?.length">
+                  <td colspan="4" class="text-center py-4 text-muted">No scheduled slots configured.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Eligible Fleet Models -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Certified Fleet Models for Trail</h3>
+          </div>
+          <div class="card-body">
+            <div class="eligible-models-list" *ngIf="pkg().eligible_vehicles?.length">
+              <div class="eligible-model-row" *ngFor="let ev of pkg().eligible_vehicles; trackBy: trackById">
+                <div class="model-icon">🚙</div>
+                <div class="model-info">
+                  <strong>{{ ev.model?.brand || 'DriveMate' }} {{ ev.model?.model_name || 'Fleet 4x4' }}</strong>
+                  <span class="rec-badge" *ngIf="ev.is_recommended">⭐ Recommended for terrain</span>
+                </div>
+              </div>
+            </div>
+            <p class="text-muted" *ngIf="!pkg().eligible_vehicles?.length">All standard 4x4 fleet models eligible.</p>
+          </div>
+        </div>
+
+        <!-- Origin Transit Hubs -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Origin Transit Hubs &amp; Regional Pricing</h3>
+          </div>
+          <div class="card-body">
+            <div class="origin-hubs-list" *ngIf="pkg().origin_branches?.length">
+              <div class="origin-hub-row" *ngFor="let ob of pkg().origin_branches; trackBy: trackById">
+                <div class="hub-bullet">📍</div>
+                <div class="hub-info">
+                  <strong>{{ ob.branch?.branch_name || 'Transit Hub' }} ({{ ob.branch?.city }})</strong>
+                  <small>Custom Base: &#8377;{{ ob.custom_base_price | number }} &bull; Est. Distance: {{ ob.estimated_distance_km }} KM</small>
+                </div>
+              </div>
+            </div>
+            <p class="text-muted" *ngIf="!pkg().origin_branches?.length">No origin branches assigned.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT EXPEDITION MODAL -->
+<div class="modal-backdrop" *ngIf="isEditModalOpen()">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <h3>Edit Expedition — {{ pkg()?.title }}</h3>
+      <button class="btn-close" (click)="closeEditModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-alert-error" *ngIf="editFormError()">
+        {{ editFormError() }}
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Expedition Title *</label>
+          <input type="text" [(ngModel)]="editFormData.title">
+        </div>
+
+        <div class="form-group">
+          <label>URL Slug *</label>
+          <input type="text" [(ngModel)]="editFormData.slug">
+        </div>
+
+        <div class="form-group">
+          <label>Destination Region *</label>
+          <input type="text" [(ngModel)]="editFormData.destination_region" placeholder="e.g. Himachal Pradesh">
+        </div>
+
+        <div class="form-group">
+          <label>Difficulty Level</label>
+          <select [(ngModel)]="editFormData.difficulty_level">
+            <option value="easy">Easy (Scenic Highway &amp; Tarmac)</option>
+            <option value="moderate">Moderate (Mountain Passes &amp; Dirt Tracks)</option>
+            <option value="challenging">Challenging (High-Altitude Rough Terrain)</option>
+            <option value="extreme">Extreme 4x4 (River Crossings &amp; Deep Sand)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Duration Days *</label>
+          <input type="number" min="1" [(ngModel)]="editFormData.duration_days">
+        </div>
+
+        <div class="form-group">
+          <label>Duration Nights</label>
+          <input type="number" min="0" [(ngModel)]="editFormData.duration_nights">
+        </div>
+
+        <div class="form-group">
+          <label>Base Price / Person (₹) *</label>
+          <input type="number" [(ngModel)]="editFormData.base_price_per_person">
+        </div>
+
+        <div class="form-group">
+          <label>Cover Image URL</label>
+          <input type="text" [(ngModel)]="editFormData.cover_image_url" placeholder="/images/route_alpine_pass.jpg">
+        </div>
+      </div>
+
+      <div class="form-group mt-3">
+        <label>Route Overview &amp; Description</label>
+        <textarea rows="3" [(ngModel)]="editFormData.overview"></textarea>
+      </div>
+
+      <div class="form-grid mt-3">
+        <div class="form-group">
+          <label>Inclusions (One per line)</label>
+          <textarea rows="3" [(ngModel)]="editFormData.inclusions"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Exclusions (One per line)</label>
+          <textarea rows="3" [(ngModel)]="editFormData.exclusions"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeEditModal()" [disabled]="isSaving()">Cancel</button>
+      <button class="btn btn-primary" (click)="savePackage()" [disabled]="isSaving()">
+        {{ isSaving() ? 'Saving...' : 'Save Changes' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRMATION MODAL -->
+<div class="modal-backdrop" *ngIf="isDeleteModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Delete Expedition Package</h3>
+      <button class="btn-close" (click)="closeDeleteModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-alert-error" *ngIf="deleteError()">
+        {{ deleteError() }}
+      </div>
+
+      <p>Are you sure you want to permanently delete <strong>{{ pkg()?.title }}</strong>?</p>
+      
+      <div class="alert-box-guard text-amber" *ngIf="pkg()?.active_bookings > 0">
+        ⚠️ <strong>Safety Protection Guard:</strong> There are <strong>{{ pkg().active_bookings }} active booking(s)</strong> confirmed for this trip. You cannot delete an expedition with active reservations.
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeDeleteModal()" [disabled]="isDeleting()">Cancel</button>
+      <button
+        class="btn btn-danger"
+        (click)="confirmDelete()"
+        [disabled]="isDeleting() || pkg()?.active_bookings > 0">
+        {{ isDeleting() ? 'Deleting...' : 'Confirm Delete' }}
+      </button>
+    </div>
+  </div>
+</div>

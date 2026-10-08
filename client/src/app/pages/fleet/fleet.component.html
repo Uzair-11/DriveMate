@@ -1,0 +1,340 @@
+<!-- ==========================================================================
+     DriveMate India - Self-Drive Fleet Discovery Catalog
+     Brand: DriveMate | "Rent the drive, own the journey."
+     ========================================================================== -->
+
+<div class="fleet-page-wrapper">
+  <!-- Fleet Hero Banner -->
+  <section class="fleet-hero-section">
+    <div class="container fleet-hero-content animate-fade-in">
+      <div class="fleet-hero-badge">
+        <span>🇮🇳 Pan-India Self-Drive Network</span>
+      </div>
+      <h1 class="fleet-hero-title">Explore Our Self-Drive Fleet</h1>
+      <p class="fleet-hero-subtitle">
+        Pristine 4x4 SUVs, adventure touring bikes, and spacious cruisers equipped with active FASTag, All-India Tourist Permits (AITP), and zero security deposit options.
+      </p>
+
+      <!-- Category Filter Pills Bar -->
+      <div class="category-pills-scroll">
+        <button
+          class="cat-pill-btn"
+          [class.active]="selectedCategory() === 'all'"
+          (click)="setCategory('all')">
+          <span class="cat-pill-icon">✨</span>
+          <span>All Vehicles ({{ fleetList().length }})</span>
+        </button>
+
+        <button
+          *ngFor="let cat of categories(); trackBy: trackById"
+          class="cat-pill-btn"
+          [class.active]="selectedCategory() === cat.slug"
+          (click)="setCategory(cat.slug)">
+          <span>{{ cat.name }}</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Fleet Container -->
+  <div class="container fleet-main-layout">
+    <!-- Top Filter & Search Toolbar (Strictly Single Line) -->
+    <div class="fleet-toolbar">
+      <div class="toolbar-search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          placeholder="Search by brand, model (e.g. Thar, Fortuner, Jimny)..."
+          class="search-fleet-input">
+        <button *ngIf="searchQuery()" class="btn-clear-search-inline" (click)="searchQuery.set('')" title="Clear Search">✕</button>
+      </div>
+
+      <div class="toolbar-controls">
+        <div class="toolbar-sort">
+          <select [ngModel]="selectedCategory()" (ngModelChange)="setCategory($event)" class="sort-select" title="Filter by Category">
+            <option value="all">✨ All Categories</option>
+            <option *ngFor="let cat of categories(); trackBy: trackById" [value]="cat.slug">
+              {{ cat.name }}
+            </option>
+          </select>
+        </div>
+
+        <div class="toolbar-sort">
+          <select id="hubSelect" [ngModel]="selectedHub()" (ngModelChange)="onHubChange($event)" class="sort-select" title="Filter by Transit Hub">
+            <option value="all">📍 All Indian Hubs</option>
+            <option *ngFor="let h of hubs(); trackBy: trackById" [value]="h.id">
+              📍 {{ h.city }} - {{ h.name }}
+            </option>
+          </select>
+        </div>
+
+        <div class="toolbar-sort">
+          <select [ngModel]="selectedTransmission()" (ngModelChange)="selectedTransmission.set($event)" class="sort-select" title="Filter by Transmission">
+            <option value="all">⚙️ Transmission: All</option>
+            <option value="manual">Manual</option>
+            <option value="automatic">Automatic</option>
+          </select>
+        </div>
+
+        <div class="toolbar-sort">
+          <select id="sortSelect" [(ngModel)]="sortBy" class="sort-select" title="Sort By">
+            <option value="popular">🔥 Popular</option>
+            <option value="price-low">Price: Low to High</option>
+            <option value="price-high">Price: High to Low</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="fleet-grid-wrapper">
+      <!-- Left Filters Sidebar -->
+      <aside class="fleet-filter-sidebar">
+        <div class="filter-header">
+          <h3>Filter Fleet</h3>
+          <button class="btn-reset-filter" (click)="resetFilters()">Reset All</button>
+        </div>
+
+        <!-- Price Range Slider -->
+        <div class="filter-group">
+          <div class="filter-group-header">
+            <label class="filter-label">Max Daily Rate</label>
+            <strong class="filter-val-highlight">&#8377;{{ maxPrice() }}/day</strong>
+          </div>
+          <input
+            type="range"
+            min="1200"
+            max="6000"
+            step="100"
+            [(ngModel)]="maxPrice"
+            class="price-slider">
+          <div class="slider-labels">
+            <span>&#8377;1,200</span>
+            <span>&#8377;6,000+</span>
+          </div>
+        </div>
+
+        <!-- Transmission Filter -->
+        <div class="filter-group">
+          <label class="filter-label">Transmission</label>
+          <div class="filter-options-grid">
+            <button
+              class="filter-chip"
+              [class.active]="selectedTransmission() === 'all'"
+              (click)="selectedTransmission.set('all')">
+              All
+            </button>
+            <button
+              class="filter-chip"
+              [class.active]="selectedTransmission() === 'manual'"
+              (click)="selectedTransmission.set('manual')">
+              Manual
+            </button>
+            <button
+              class="filter-chip"
+              [class.active]="selectedTransmission() === 'automatic'"
+              (click)="selectedTransmission.set('automatic')">
+              Automatic
+            </button>
+          </div>
+        </div>
+
+        <!-- Fuel Type Filter -->
+        <div class="filter-group">
+          <label class="filter-label">Fuel Type</label>
+          <div class="filter-options-grid">
+            <button
+              class="filter-chip"
+              [class.active]="selectedFuel() === 'all'"
+              (click)="selectedFuel.set('all')">
+              All
+            </button>
+            <button
+              class="filter-chip"
+              [class.active]="selectedFuel() === 'diesel'"
+              (click)="selectedFuel.set('diesel')">
+              Diesel
+            </button>
+            <button
+              class="filter-chip"
+              [class.active]="selectedFuel() === 'petrol'"
+              (click)="selectedFuel.set('petrol')">
+              Petrol
+            </button>
+            <button
+              class="filter-chip"
+              [class.active]="selectedFuel() === 'electric'"
+              (click)="selectedFuel.set('electric')">
+              Electric (EV)
+            </button>
+          </div>
+        </div>
+
+        <!-- Drivetrain Filter -->
+        <div class="filter-group">
+          <label class="filter-label">Drivetrain</label>
+          <div class="filter-options-grid">
+            <button
+              class="filter-chip"
+              [class.active]="selectedDrivetrain() === 'all'"
+              (click)="selectedDrivetrain.set('all')">
+              All
+            </button>
+            <button
+              class="filter-chip"
+              [class.active]="selectedDrivetrain() === '4wd'"
+              (click)="selectedDrivetrain.set('4wd')">
+              4x4 / 4WD
+            </button>
+            <button
+              class="filter-chip"
+              [class.active]="selectedDrivetrain() === 'fwd'"
+              (click)="selectedDrivetrain.set('fwd')">
+              FWD / 2WD
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Vehicle Cards Grid -->
+      <section class="fleet-cards-section">
+        <!-- Active Hub Filter Indicator -->
+        <div class="active-hub-banner animate-fade-in" *ngIf="selectedHub() !== 'all'">
+          <span class="hub-filter-text">📍 Stationed at Hub: <strong>{{ getSelectedHubName() }}</strong></span>
+          <button type="button" class="btn-clear-hub" (click)="clearHubFilter()" title="Clear hub filter">✕ Show All Hubs</button>
+        </div>
+
+        <!-- Loading Skeleton State (Good UX Rules 5 & 6) -->
+        <div *ngIf="isLoading()" class="vehicles-display-grid">
+          <div class="fleet-skeleton-card animate-fade-in" *ngFor="let s of [1, 2, 3, 4, 5, 6]; trackBy: trackByIndex">
+            <div class="skeleton-shimmer skeleton-media"></div>
+            <div class="skeleton-body">
+              <div class="skeleton-shimmer skeleton-line skeleton-title"></div>
+              <div class="skeleton-shimmer skeleton-line skeleton-sub"></div>
+              <div class="skeleton-chips-row">
+                <div class="skeleton-shimmer skeleton-chip"></div>
+                <div class="skeleton-shimmer skeleton-chip"></div>
+                <div class="skeleton-shimmer skeleton-chip"></div>
+                <div class="skeleton-shimmer skeleton-chip"></div>
+              </div>
+              <div class="skeleton-footer-row">
+                <div class="skeleton-shimmer skeleton-line skeleton-price"></div>
+                <div class="skeleton-shimmer skeleton-btn"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vehicles Grid -->
+        <div *ngIf="!isLoading() && filteredFleet().length > 0" class="vehicles-display-grid">
+          <div class="vehicle-card animate-fade-in" *ngFor="let vehicle of filteredFleet(); trackBy: trackById">
+            <!-- Vehicle Image & Badge -->
+            <div class="vehicle-card-media">
+              <img [src]="vehicle.image" [alt]="vehicle.name" class="vehicle-img" loading="lazy" decoding="async" width="600" height="375">
+              <span class="vehicle-category-badge">{{ vehicle.categoryLabel }}</span>
+              <span class="vehicle-badge-pill" *ngIf="vehicle.badge">{{ vehicle.badge }}</span>
+            </div>
+
+            <!-- Vehicle Details -->
+            <div class="vehicle-card-body">
+              <div class="vehicle-title-row">
+                <div>
+                  <span class="vehicle-brand">{{ vehicle.brand }}</span>
+                  <h3 class="vehicle-name">{{ vehicle.model_name }}</h3>
+                </div>
+                <div class="vehicle-rating">
+                  <span class="star-icon">&#9733;</span>
+                  <span>{{ vehicle.rating }}</span>
+                </div>
+              </div>
+
+              <!-- Quick Specs Row -->
+              <div class="vehicle-specs-chips">
+                <div class="spec-chip">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                  </svg>
+                  <span>{{ vehicle.specs.seats }} Seats</span>
+                </div>
+
+                <div class="spec-chip">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+                  </svg>
+                  <span>{{ vehicle.specs.drivetrain }}</span>
+                </div>
+
+                <div class="spec-chip">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                  </svg>
+                  <span>{{ vehicle.specs.transmission }}</span>
+                </div>
+
+                <div class="spec-chip">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                  </svg>
+                  <span>{{ vehicle.specs.fuelType }}</span>
+                </div>
+              </div>
+
+              <!-- Top Included Perks -->
+              <div class="vehicle-features-list">
+                <span class="feat-tag" *ngFor="let feat of vehicle.features.slice(0, 3); trackBy: trackByIndex">
+                  &#10003; {{ feat }}
+                </span>
+              </div>
+
+              <!-- Live Physical Availability Badge -->
+              <div class="vehicle-stock-row">
+                <span class="stock-dot" [class.in-stock]="vehicle.availableFleetCount > 0"></span>
+                <span class="stock-text">
+                  {{ vehicle.availableFleetCount > 0 ? vehicle.availableFleetCount + ' Available in Yards' : 'Currently Reserved' }}
+                </span>
+              </div>
+
+              <!-- Card Footer: Price & CTA -->
+              <div class="vehicle-card-footer">
+                <div class="vehicle-price-block">
+                  <span class="price-from">Daily Rental</span>
+                  <div class="price-amount">
+                    <span class="currency-symbol">&#8377;</span>
+                    <strong class="price-val">{{ vehicle.pricePerDay }}</strong>
+                    <span class="price-unit">/day</span>
+                  </div>
+                </div>
+
+                <a [routerLink]="['/fleet', vehicle.id]" class="btn btn-primary btn-sm btn-book-vehicle">
+                  View & Book
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty State with Intentional Guidance (Good UX Rule 14 & 26) -->
+        <div *ngIf="!isLoading() && filteredFleet().length === 0" class="empty-fleet-state animate-fade-in">
+          <div class="empty-fleet-icon">🚗</div>
+          <h3>No Vehicles Found</h3>
+          <p *ngIf="searchQuery()">No self-drive vehicles matched your search query <strong>"{{ searchQuery() }}"</strong> with the selected filters.</p>
+          <p *ngIf="!searchQuery()">No vehicles currently match your selected price range or specifications.</p>
+          <div class="empty-state-actions d-flex justify-content-center gap-2 mt-3">
+            <button class="btn btn-primary btn-sm" (click)="resetFilters()">
+              Reset All Filters
+            </button>
+            <a routerLink="/packages" class="btn btn-outline btn-sm">
+              Discover Curated Expeditions
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>

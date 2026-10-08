@@ -1,0 +1,639 @@
+<!-- ==========================================================================
+     DriveMate India - Self-Drive Car & Bike Rental Platform
+     Brand: DriveMate | "Rent the drive, own the journey."
+     Currency: Indian Rupees (₹)
+     ========================================================================== -->
+
+<div class="page-wrapper">
+
+
+  <!-- 1. Hero Section with Live Booking Search Engine -->
+  <section class="hero-section" aria-labelledby="hero-heading">
+    <div class="hero-background" style="background-image: url('/images/thar_4x4_india.webp');">
+      <div class="hero-overlay"></div>
+    </div>
+
+    <div class="container hero-container">
+      <div class="hero-header-block text-center animate-fade-in">
+        <div class="badge-pill light hero-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          India’s Premium Self-Drive Rental Platform
+        </div>
+
+        <h1 id="hero-heading" class="hero-title">
+          Rent The Drive.<br>
+          <span class="hero-highlight">Own The Journey.</span>
+        </h1>
+
+        <p class="hero-subtitle">
+          Rent self-drive 4x4 SUVs, premium cars, and touring bikes across India. Clean vehicles, active FASTag, zero hidden charges, and transparent per-day pricing in ₹.
+        </p>
+      </div>
+
+      <!-- Interactive Search Engine Widget -->
+      <div id="search-engine" class="search-widget-card">
+        <form class="search-form-grid" (submit)="$event.preventDefault(); executeSearch()">
+          <!-- Pick-up Location -->
+          <div class="search-field">
+            <label class="field-label" for="hub-select">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+              City / Pickup Hub
+            </label>
+            <select id="hub-select" class="field-input select-input" [(ngModel)]="searchLocation" name="searchLocation">
+              <option *ngFor="let b of (branches().length > 0 ? branches() : hubs()); trackBy: trackById" [value]="b.id">
+                📍 {{ b.branch_name || b.name }} ({{ b.city }})
+              </option>
+            </select>
+          </div>
+
+          <!-- Dates Range -->
+          <div class="search-field-group">
+            <div class="search-field">
+              <label class="field-label" for="pickup-date">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                Pickup Date
+              </label>
+              <input
+                type="date"
+                id="pickup-date"
+                class="field-input"
+                [min]="minPickupDate()"
+                [max]="maxPickupDate()"
+                [(ngModel)]="pickupDate"
+                (change)="onPickupDateChange()"
+                name="pickupDate">
+            </div>
+
+            <div class="search-field">
+              <label class="field-label" for="return-date">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                Drop-off Date
+              </label>
+              <input
+                type="date"
+                id="return-date"
+                class="field-input"
+                [min]="minDropoffDate()"
+                [max]="maxDropoffDate()"
+                [(ngModel)]="returnDate"
+                name="returnDate">
+            </div>
+          </div>
+
+          <!-- Yard Operating Hours (8 AM - 11 PM) & Live Duration -->
+          <div class="search-field">
+            <label class="field-label">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              Yard Hours (8 AM – 11 PM)
+            </label>
+            <div class="yard-duration-box">
+              <span class="yard-duration-text"><strong>{{ durationDays() }} Days</strong> Duration</span>
+              <span class="yard-dispatch-badge">Instant Dispatch</span>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="search-action">
+            <button type="submit" class="btn btn-primary search-submit-btn" [disabled]="isSearching()">
+              <svg *ngIf="!isSearching()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <span *ngIf="!isSearching()">Book Self-Drive</span>
+              <span *ngIf="isSearching()">Loading Vehicle...</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Trust highlights under search -->
+      <div class="hero-trust-row">
+        <div class="trust-pill">
+          <span class="trust-check">&#10003;</span>
+          <span>Zero Security Deposit Option</span>
+        </div>
+        <div class="trust-pill">
+          <span class="trust-check">&#10003;</span>
+          <span>Active FASTag & AITP Permit</span>
+        </div>
+        <div class="trust-pill">
+          <span class="trust-check">&#10003;</span>
+          <span>24/7 Pan-India Highway Support</span>
+        </div>
+        <div class="trust-pill">
+          <span class="trust-check">&#10003;</span>
+          <span>Doorstep Delivery in 15+ Cities</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Featured Self-Drive Fleet Section -->
+  <section id="featured-fleet" class="section fleet-section" aria-labelledby="fleet-heading">
+    <div class="container">
+      <div class="section-header text-center">
+        <div class="badge-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-2.5 5C1 13.2 1 13.6 1 14v2c0 .6.4 1 1 1h2"/>
+            <circle cx="7" cy="17" r="2"/>
+            <circle cx="17" cy="17" r="2"/>
+          </svg>
+          India Self-Drive Rental Fleet
+        </div>
+        <h2 id="fleet-heading" class="section-title">
+          Choose Your Drive
+        </h2>
+        <p class="section-subtitle">
+          Sanitized, verified, and commercial permit approved self-drive vehicles with transparent per-day rates in ₹.
+        </p>
+      </div>
+
+      <!-- Fleet Category Filter Tabs -->
+      <div class="fleet-filter-bar">
+        <button class="filter-tab-btn" [class.active]="selectedCategory() === 'all'" (click)="setCategory('all')">
+          All Vehicles ({{ fleet().length }})
+        </button>
+        <button class="filter-tab-btn" [class.active]="selectedCategory() === 'suv'" (click)="setCategory('suv')">
+          4x4 & Luxury SUVs
+        </button>
+        <button class="filter-tab-btn" [class.active]="selectedCategory() === 'car'" (click)="setCategory('car')">
+          City Cars & Crossovers
+        </button>
+        <button class="filter-tab-btn" [class.active]="selectedCategory() === 'bike'" (click)="setCategory('bike')">
+          Rental Motorcycles
+        </button>
+      </div>
+
+      <!-- Fleet Vehicle Cards Grid -->
+      <div class="fleet-grid">
+        <div class="vehicle-card" *ngFor="let rig of filteredFleet(); trackBy: trackById">
+          <!-- Vehicle Image Container -->
+          <a [routerLink]="['/fleet', rig.id]" [queryParams]="{ pickupDate: pickupDate(), dropoffDate: returnDate(), hub: searchLocation() }" class="vehicle-image-wrapper d-block" style="text-decoration: none;">
+            <img [src]="rig.image" [alt]="rig.name" class="vehicle-image" loading="lazy" decoding="async" width="600" height="375">
+            <span class="vehicle-category-badge">{{ rig.categoryLabel }}</span>
+            <span *ngIf="rig.badge" class="vehicle-popular-badge">{{ rig.badge }}</span>
+          </a>
+
+          <!-- Vehicle Content -->
+          <div class="vehicle-content">
+            <div class="vehicle-header">
+              <div>
+                <h3 class="vehicle-title">
+                  <a [routerLink]="['/fleet', rig.id]" style="color: inherit; text-decoration: none;">{{ rig.name }}</a>
+                </h3>
+                <p class="vehicle-tagline">{{ rig.tagline }}</p>
+              </div>
+              <div class="vehicle-rating">
+                <span class="star-icon">&#9733;</span>
+                <strong>{{ rig.rating }}</strong>
+                <span class="review-count">({{ rig.reviewCount }})</span>
+              </div>
+            </div>
+
+            <!-- Specs Matrix Pills -->
+            <div class="vehicle-specs-row">
+              <span class="spec-pill">
+                <strong>{{ rig.specs.seats }}</strong> Seats
+              </span>
+              <span class="spec-pill">
+                <strong>{{ rig.specs.groundClearance }}</strong> Clearance
+              </span>
+              <span class="spec-pill">
+                {{ rig.specs.drivetrain }}
+              </span>
+              <span class="spec-pill">
+                {{ rig.specs.transmission }}
+              </span>
+            </div>
+
+            <!-- Included Features Checklist -->
+            <ul class="vehicle-features-list">
+              <li *ngFor="let feat of rig.features | slice:0:3; trackBy: trackByIndex">
+                <span class="feat-check">&#10003;</span>
+                <span>{{ feat }}</span>
+              </li>
+            </ul>
+
+            <!-- Pricing & Card Actions -->
+            <div class="vehicle-footer">
+              <div class="price-block">
+                <span class="price-amount">&#8377;{{ rig.pricePerDay | number:'1.0-0' }}</span>
+                <span class="price-period">/ day (GST Included)</span>
+                <span class="price-tagline">Active FASTag & Permit Included</span>
+              </div>
+
+              <div class="card-actions">
+                <a [routerLink]="['/fleet', rig.id]" class="btn btn-outline btn-sm">
+                  Showroom Specs
+                </a>
+                <a [routerLink]="['/fleet', rig.id]" [queryParams]="{ pickupDate: pickupDate(), dropoffDate: returnDate(), hub: searchLocation() }" class="btn btn-primary btn-sm">
+                  Book Self-Drive
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Curated Indian Road Trip Packages Section (Live from Database) -->
+  <section id="scenic-routes" class="section routes-section" aria-labelledby="routes-heading">
+    <div class="container">
+      <div class="section-header text-center">
+        <div class="badge-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+          </svg>
+          Curated Road Trips in India
+        </div>
+        <h2 id="routes-heading" class="section-title">
+          Iconic Self-Drive Expeditions
+        </h2>
+        <p class="section-subtitle">
+          Tested itineraries, mountain passes, boutique stays, permits, and 24x7 highway convoy backup.
+        </p>
+      </div>
+
+      <!-- Packages Grid from MongoDB -->
+      <div class="routes-grid">
+        <div class="route-card" *ngFor="let pkg of packages(); trackBy: trackById">
+          <div class="route-image-container">
+            <img [src]="pkg.cover_image_url || '/images/placeholder-expedition.svg'" [alt]="pkg.title" class="route-image" loading="lazy" decoding="async" width="400" height="250">
+            <div class="route-overlay"></div>
+            <div class="route-badge-top">
+              <span class="route-difficulty" [ngClass]="pkg.difficulty_level">{{ pkg.difficulty_level | uppercase }}</span>
+              <span class="route-distance">&#9203; {{ pkg.duration_days }}D / {{ pkg.duration_nights }}N</span>
+            </div>
+            <div class="route-elevation-pill">
+              <span>📍 {{ pkg.destination_region }}</span>
+            </div>
+          </div>
+
+          <div class="route-content">
+            <span class="route-region">
+              Starting from: <strong>{{ pkg.available_origins?.join(', ') || 'Main Hubs' }}</strong>
+            </span>
+            <h3 class="route-title">{{ pkg.title }}</h3>
+            <p class="route-desc">{{ pkg.overview }}</p>
+
+            <div class="route-highlights-box" *ngIf="pkg.inclusions && pkg.inclusions.length > 0">
+              <span class="highlight-label">Included Perks:</span>
+              <div class="highlight-tags">
+                <span *ngFor="let inc of pkg.inclusions.slice(0, 2); trackBy: trackByIndex" class="hl-tag">&#10003; {{ inc }}</span>
+              </div>
+            </div>
+
+            <!-- Price & CTA Block -->
+            <div class="route-card-footer-row">
+              <div class="route-price-tag">
+                <span class="price-from-txt">Starting from</span>
+                <div class="price-val-row">
+                  <span class="cur-sym">&#8377;</span>
+                  <strong>{{ pkg.base_price_per_person | number:'1.0-0' }}</strong>
+                  <span class="per-txt">/person</span>
+                </div>
+              </div>
+
+              <a [routerLink]="['/packages', pkg.slug || pkg.id]" class="btn btn-primary btn-sm">
+                View Itinerary
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-center" style="margin-top: 2.5rem;">
+        <a routerLink="/packages" class="btn btn-outline">
+          Explore All Curated Expeditions
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Interactive Rental Fare Calculator -->
+  <section id="trip-calculator" class="section calculator-section" aria-labelledby="calc-heading">
+    <div class="container">
+      <div class="calculator-card">
+        <div class="calculator-intro text-center">
+          <div class="badge-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+              <line x1="8" y1="6" x2="16" y2="6"></line>
+              <line x1="8" y1="10" x2="16" y2="10"></line>
+              <line x1="8" y1="14" x2="16" y2="14"></line>
+              <line x1="8" y1="18" x2="16" y2="18"></line>
+            </svg>
+            Live Rental Fare Calculator
+          </div>
+          <h2 id="calc-heading" class="section-title">
+            Estimate Your Rental Total (&#8377;)
+          </h2>
+          <p class="section-subtitle">
+            Calculate your transparent rental cost with custom days, unlimited kilometer options, and zero security deposit.
+          </p>
+        </div>
+
+        <div class="calculator-grid">
+          <!-- Left Controls Column -->
+          <div class="calculator-controls">
+            <!-- 1. Select Vehicle -->
+            <div class="calc-group">
+              <label class="calc-label" for="calc-vehicle-select">1. Select Rental Vehicle</label>
+              <select id="calc-vehicle-select" class="calc-select" [(ngModel)]="calcVehicleId">
+                <option *ngFor="let v of fleet(); trackBy: trackById" [value]="v.id">
+                  {{ v.name }} — &#8377;{{ v.pricePerDay | number:'1.0-0' }}/day
+                </option>
+              </select>
+            </div>
+
+            <!-- 2. Trip Duration Slider -->
+            <div class="calc-group">
+              <div class="slider-header">
+                <label class="calc-label" for="duration-range">2. Rental Duration (Days)</label>
+                <span class="slider-value-badge">{{ calcDays() }} Days</span>
+              </div>
+              <input type="range" id="duration-range" min="1" max="30" step="1" class="calc-range-slider"
+                     [ngModel]="calcDays()" (ngModelChange)="calcDays.set($event)">
+              <div class="slider-ticks">
+                <span>1 Day</span>
+                <span>7 Days</span>
+                <span>14 Days</span>
+                <span>21 Days</span>
+                <span>30 Days</span>
+              </div>
+            </div>
+
+            <!-- 3. Rental Add-ons -->
+            <div class="calc-group">
+              <label class="calc-label">3. Rental Protection & Convenience Add-ons</label>
+              <div class="addons-list">
+                <div *ngFor="let addon of calcAddons(); trackBy: trackById"
+                     class="addon-item"
+                     [class.selected]="addon.selected"
+                     (click)="toggleAddon(addon.id)">
+                  <div class="addon-checkbox">
+                    <span *ngIf="addon.selected">&#10003;</span>
+                  </div>
+                  <span class="addon-icon">{{ addon.icon }}</span>
+                  <div class="addon-info">
+                    <strong>{{ addon.name }}</strong>
+                    <span class="addon-rate">+&#8377;{{ addon.pricePerDay }}/day</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Real-Time Summary Column -->
+          <div class="calculator-summary">
+            <div class="summary-box">
+              <div class="summary-header">
+                <h3 class="summary-title">Rental Fare Breakdown</h3>
+                <span class="summary-badge">Guaranteed Fare</span>
+              </div>
+
+              <div class="selected-rig-preview" *ngIf="calcSelectedVehicle()">
+                <img [src]="calcSelectedVehicle()?.image" [alt]="calcSelectedVehicle()?.name" class="summary-rig-img" loading="lazy" decoding="async" width="80" height="50">
+                <div>
+                  <strong>{{ calcSelectedVehicle()?.name }}</strong>
+                  <span class="summary-rig-cat">{{ calcSelectedVehicle()?.categoryLabel }}</span>
+                </div>
+              </div>
+
+              <div class="summary-breakdown">
+                <div class="breakdown-row">
+                  <span>Base Vehicle Rent ({{ calcDays() }} days &times; &#8377;{{ calcSelectedVehicle()?.pricePerDay | number:'1.0-0' }})</span>
+                  <strong>&#8377;{{ calcBaseRateTotal() | number:'1.0-0' }}</strong>
+                </div>
+
+                <div class="breakdown-row" *ngIf="calcAddonsTotal() > 0">
+                  <span>Selected Protection & Options ({{ calcDays() }} days)</span>
+                  <strong>+&#8377;{{ calcAddonsTotal() | number:'1.0-0' }}</strong>
+                </div>
+
+                <div class="breakdown-row">
+                  <span>FASTag & Commercial Permit (AITP)</span>
+                  <strong class="text-free">FREE (&#8377;0)</strong>
+                </div>
+
+                <div class="breakdown-row">
+                  <span>Hidden Convenience Charges</span>
+                  <strong class="text-free">&#8377;0.00</strong>
+                </div>
+
+                <div class="breakdown-divider"></div>
+
+                <div class="breakdown-row total-row">
+                  <div>
+                    <span class="total-label">Total Estimated Rental</span>
+                    <span class="total-sub">Inclusive of GST & Road Tax</span>
+                  </div>
+                  <span class="total-amount">&#8377;{{ calcGrandTotal() | number:'1.0-0' }}</span>
+                </div>
+              </div>
+
+              <a [routerLink]="['/fleet', calcSelectedVehicle()?.id || (fleet()[0]?.id)]" [queryParams]="{ pickupDate: pickupDate(), dropoffDate: returnDate(), hub: searchLocation() }" class="btn btn-primary btn-block summary-cta text-center d-block" style="text-decoration: none;">
+                Proceed to Book Vehicle
+              </a>
+
+              <div class="summary-reassurances">
+                <span>&#10003; 100% Free Cancellation (Up to 24 hrs before)</span>
+                <span>&#10003; Instant FASTag Toll Pass</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Why DriveMate & Comparison Matrix -->
+  <section id="why-drivemate" class="section why-section" aria-labelledby="why-heading">
+    <div class="container">
+      <div class="section-header text-center">
+        <div class="badge-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          The DriveMate Difference
+        </div>
+        <h2 id="why-heading" class="section-title">
+          Why DriveMate Beats Traditional Car Rentals
+        </h2>
+        <p class="section-subtitle">
+          Transparent pricing in &#8377;, zero arbitrary deposit hold-ups, and 100% verified self-drive vehicles.
+        </p>
+      </div>
+
+      <div class="comparison-table-wrapper">
+        <table class="comparison-table" aria-label="DriveMate vs Traditional Indian Rental Comparison">
+          <thead>
+            <tr>
+              <th class="feature-col">Feature / Standard</th>
+              <th class="drivemate-col">
+                <div class="th-brand">
+                  <img src="/logo/logo-icon-transparent.svg" alt="DriveMate" width="28" height="28">
+                  <span>DriveMate India</span>
+                </div>
+              </th>
+              <th class="traditional-col">Traditional Cabs & Rental Apps</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Security Deposit Policy</strong></td>
+              <td class="col-highlight"><span class="table-check">&#10003;</span> Zero Deposit options & instant 100% refund</td>
+              <td class="col-dim"><span class="table-cross">&#10007;</span> ₹5,000-₹15,000 held for weeks with disputes</td>
+            </tr>
+            <tr>
+              <td><strong>Pricing Transparency (&#8377;)</strong></td>
+              <td class="col-highlight"><span class="table-check">&#10003;</span> 100% Upfront per-day rate including GST</td>
+              <td class="col-dim"><span class="table-cross">&#10007;</span> Hidden convenience fees, surge & fuel penalties</td>
+            </tr>
+            <tr>
+              <td><strong>Vehicle Permitting</strong></td>
+              <td class="col-highlight"><span class="table-check">&#10003;</span> All India Tourist Permit (AITP) & active FASTag</td>
+              <td class="col-dim"><span class="table-cross">&#10007;</span> State border permit hassles & toll delays</td>
+            </tr>
+            <tr>
+              <td><strong>Pickup & Delivery</strong></td>
+              <td class="col-highlight"><span class="table-check">&#10003;</span> Doorstep delivery or keyless contactless unlock</td>
+              <td class="col-dim"><span class="table-cross">&#10007;</span> Travel to remote yards with long physical paperwork</td>
+            </tr>
+            <tr>
+              <td><strong>Highway Support</strong></td>
+              <td class="col-highlight"><span class="table-check">&#10003;</span> 24/7 Pan-India National Highway Roadside Assistance</td>
+              <td class="col-dim"><span class="table-cross">&#10007;</span> Limited local city support with high towing costs</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Community Explorer Stories & Social Proof -->
+  <section class="section testimonials-section" aria-labelledby="stories-heading">
+    <div class="container">
+      <div class="section-header text-center">
+        <div class="badge-pill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+          </svg>
+          Rider & Driver Reviews
+        </div>
+        <h2 id="stories-heading" class="section-title">
+          Loved by Indian Drivers
+        </h2>
+        <p class="section-subtitle">
+          Over 1,00,000+ Kilometers driven across Gujarat and national highways.
+        </p>
+      </div>
+
+      <div class="testimonials-grid">
+        <div class="testimonial-card">
+          <div class="testimonial-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+          <p class="testimonial-quote">
+            &ldquo;Rented the Thar Earth Edition from Ahmedabad Billionaire Street for the Rann of Kutch expedition. Spotless condition, fast handover, and zero deposit drama!&rdquo;
+          </p>
+          <div class="testimonial-author">
+            <div class="author-avatar">RK</div>
+            <div>
+              <strong>Rohan Patel</strong>
+              <span>Ahmedabad to Rann of Kutch (4 Days)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="testimonial-card">
+          <div class="testimonial-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+          <p class="testimonial-quote">
+            &ldquo;The Thar 4x4 automatic handled the Gir forest trails and highway effortlessly. The 5-step booking and digital KYC on DriveMate was super fast.&rdquo;
+          </p>
+          <div class="testimonial-author">
+            <div class="author-avatar">AS</div>
+            <div>
+              <strong>Ananya Shah</strong>
+              <span>Ahmedabad to Gir Safari (3 Days)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="testimonial-card">
+          <div class="testimonial-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+          <p class="testimonial-quote">
+            &ldquo;Booked for our weekend drive to Polo Forest. Transparent per-day pricing in ₹ with all statutory insurance and FASTag pre-loaded.&rdquo;
+          </p>
+          <div class="testimonial-author">
+            <div class="author-avatar">VM</div>
+            <div>
+              <strong>Vikram Mehta</strong>
+              <span>Ahmedabad to Polo Forest (2 Days)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Call To Action (CTA) Banner -->
+  <section id="cta-banner" class="section cta-section" aria-labelledby="home-cta-heading">
+    <div class="container">
+      <div class="cta-banner">
+        <div class="cta-backdrop-pattern"></div>
+        <div class="cta-content text-center">
+          <div class="badge-pill light mb-2">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+            Ready For The Road?
+          </div>
+
+          <h2 id="home-cta-heading" class="cta-title">
+            Book Your Self-Drive Thar Earth Edition AX (O)
+          </h2>
+
+          <p class="cta-subtitle">
+            Verified 4x4 SUV waiting at Ahmedabad Billionaire Street hub. Instant digital booking with KYC and transparent pricing in &#8377;.
+          </p>
+
+          <div class="cta-actions justify-content-center">
+            <a [routerLink]="['/fleet', fleet()[0]?.id || 'cb30ff30-0b30-44be-82b0-6c76ecd1552f']" class="btn btn-primary btn-lg">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-2.5 5C1 13.2 1 13.6 1 14v2c0 .6.4 1 1 1h2"/>
+                <circle cx="7" cy="17" r="2"/>
+                <circle cx="17" cy="17" r="2"/>
+              </svg>
+              Reserve Thar 4x4 Now
+            </a>
+          </div>
+
+          <div class="cta-reassurances">
+            <span>&#10003; 100% Free Cancellation (Up to 24h)</span>
+            <span>&#10003; FASTag & AITP Permits Included</span>
+            <span>&#10003; 24/7 Roadside Assistance</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

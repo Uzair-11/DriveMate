@@ -1,0 +1,27 @@
+<svg width="400" height="400" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e0bd7c"/>
+      <stop offset="50%" stop-color="#c19c5f"/>
+      <stop offset="100%" stop-color="#a17f47"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="400" height="400" rx="60" fill="#26402f"/>
+
+  <!-- badge hexagon, thicker stroke for small-size legibility -->
+  <path d="M200,30 L340,122 L340,300 L200,392 L60,300 L60,122 Z"
+        fill="none" stroke="url(#gold)" stroke-width="22" stroke-linejoin="round"/>
+
+  <!-- simplified single tree cluster, bolder -->
+  <g fill="url(#gold)">
+    <polygon points="140,175 172,240 108,240"/>
+    <polygon points="260,175 292,240 228,240"/>
+    <polygon points="200,120 240,210 160,210"/>
+  </g>
+
+  <!-- road + pin, bolder for legibility -->
+  <path d="M120,300 C160,320 200,300 240,320 C270,335 240,355 200,360"
+        fill="none" stroke="url(#gold)" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="120" cy="298" r="15" fill="url(#gold)"/>
+</svg>

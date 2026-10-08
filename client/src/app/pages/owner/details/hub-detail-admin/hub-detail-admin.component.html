@@ -1,0 +1,374 @@
+<!-- ==========================================================================
+     DriveMate India - Dedicated Transit Hub & Yard Dossier
+     Route: /owner/hubs/:id
+     ========================================================================== -->
+
+<!-- Toast Alert Notification -->
+<div class="toast-floating" *ngIf="actionToast()" [ngClass]="actionToast()?.type">
+  <span class="toast-icon">{{ actionToast()?.type === 'success' ? '✓' : '⚠️' }}</span>
+  <span class="toast-text">{{ actionToast()?.message }}</span>
+</div>
+
+<div class="detail-page-wrapper">
+  <!-- Navigation & Breadcrumbs -->
+  <div class="container detail-nav-container">
+    <a routerLink="/owner" [queryParams]="{ tab: 'branches' }" class="btn-back-link">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+      </svg>
+      <span>Back to Hubs &amp; Yards</span>
+    </a>
+    <div class="breadcrumb-trail">
+      <span class="trail-item">Command Center</span>
+      <span class="trail-sep">/</span>
+      <span class="trail-item">Hubs &amp; Yards</span>
+      <span class="trail-sep">/</span>
+      <span class="trail-active">{{ hub()?.branch_name || 'Hub Details' }}</span>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="container" *ngIf="isLoading()">
+    <div class="loading-state-card">
+      <div class="spinner-loader"></div>
+      <p>Loading transit yard records and stationed inventory...</p>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div class="container" *ngIf="!isLoading() && errorMessage()">
+    <div class="error-state-card">
+      <span class="error-icon">⚠️</span>
+      <h3>Hub Not Found</h3>
+      <p>{{ errorMessage() }}</p>
+      <a routerLink="/owner" [queryParams]="{ tab: 'branches' }" class="btn btn-primary">Return to Hubs &amp; Yards</a>
+    </div>
+  </div>
+
+  <!-- Loaded Detail View -->
+  <div class="container detail-content-container" *ngIf="!isLoading() && hub()">
+    <!-- Hero Header Banner -->
+    <header class="detail-hero-banner">
+      <div class="hero-left">
+        <div class="hub-icon-badge">🏢</div>
+        <div class="hero-titles">
+          <div class="hero-code-pill">CODE: {{ hub().branch_code || 'HUB-' + hub().city.substring(0,3).toUpperCase() }}</div>
+          <h1 class="hero-title">{{ hub().branch_name }}</h1>
+          <div class="hero-meta-strip">
+            <span>📍 {{ hub().city }}, {{ hub().state }} ({{ hub().country || 'India' }})</span>
+            <span class="meta-dot">&bull;</span>
+            <span>Postal PIN: {{ hub().postal_code || 'N/A' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="hero-status-pill" [ngClass]="hub().is_active ? 'available' : 'inactive'">
+          {{ hub().is_active ? 'OPERATIONAL / ACTIVE' : 'INACTIVE' }}
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-edit" (click)="openEditModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            <span>Edit Hub</span>
+          </button>
+          <button class="btn btn-delete" (click)="openDeleteModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Delete Hub</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Operational KPI Strip -->
+    <div class="kpi-strip">
+      <div class="kpi-pill">
+        <span class="lbl">Total Stationed Fleet</span>
+        <strong class="val">{{ hub().vehicle_count || 0 }} Vehicles</strong>
+      </div>
+      <div class="kpi-pill">
+        <span class="lbl">Ready for Dispatch</span>
+        <strong class="val text-green">{{ hub().available_vehicles || 0 }} Avail</strong>
+      </div>
+      <div class="kpi-pill">
+        <span class="lbl">Currently on Trip</span>
+        <strong class="val text-blue">{{ hub().rented_vehicles || 0 }} Rented</strong>
+      </div>
+      <div class="kpi-pill">
+        <span class="lbl">In Yard Maintenance</span>
+        <strong class="val text-amber">{{ hub().maintenance_vehicles || 0 }} Service</strong>
+      </div>
+    </div>
+
+    <!-- Main Grid: 2 Columns -->
+    <div class="detail-grid mt-4">
+      <!-- LEFT: Address & Facility Info -->
+      <div class="grid-col left-col">
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Transit Yard Location &amp; Key Counter</h3>
+          </div>
+          <div class="card-body">
+            <div class="data-item">
+              <span class="data-lbl">Physical Street Address</span>
+              <strong class="data-val">{{ hub().street_address || hub().address }}</strong>
+            </div>
+
+            <div class="specs-data-grid mt-3">
+              <div class="data-item">
+                <span class="data-lbl">City</span>
+                <strong class="data-val">{{ hub().city }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">State / Province</span>
+                <strong class="data-val">{{ hub().state }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Postal Code</span>
+                <strong class="data-val">{{ hub().postal_code || 'N/A' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Country</span>
+                <strong class="data-val">{{ hub().country || 'India' }}</strong>
+              </div>
+            </div>
+
+            <!-- GPS Coordinates & Map Link -->
+            <div class="gps-coords-box mt-3" *ngIf="hub().latitude && hub().longitude">
+              <div class="gps-info">
+                <span class="data-lbl">Geo Coordinates</span>
+                <span class="coords-txt">{{ hub().latitude }}, {{ hub().longitude }}</span>
+              </div>
+              <a
+                [href]="'https://www.google.com/maps/search/?api=1&query=' + hub().latitude + ',' + hub().longitude"
+                target="_blank"
+                class="btn-maps-link">
+                Open in Google Maps ↗
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Hub Operations &amp; Support Contact</h3>
+          </div>
+          <div class="card-body">
+            <div class="specs-data-grid">
+              <div class="data-item">
+                <span class="data-lbl">Contact Phone / Hotline</span>
+                <strong class="data-val">{{ hub().contact_phone || '+91 7984622267' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Support Dispatch Email</span>
+                <strong class="data-val">{{ hub().contact_email || 'support@drivemate.in' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Operating Hours</span>
+                <strong class="data-val">24/7 Key Handover &amp; Return Bay</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Hub Type</span>
+                <strong class="data-val">Primary Transit Hub &amp; Service Bay</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Stationed Fleet Table -->
+      <div class="grid-col right-col">
+        <div class="detail-card">
+          <div class="card-header flex-between">
+            <h3>Stationed Fleet Inventory ({{ hub().stationed_vehicles?.length || 0 }})</h3>
+            <a routerLink="/owner" [queryParams]="{ tab: 'fleet' }" class="btn-sm-action">All Fleet &rarr;</a>
+          </div>
+          <div class="table-responsive">
+            <table class="owner-table">
+              <thead>
+                <tr>
+                  <th>Vehicle Plate</th>
+                  <th>Model</th>
+                  <th>Status</th>
+                  <th>Odometer</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let v of hub().stationed_vehicles; trackBy: trackById">
+                  <td><strong class="plate-number">{{ v.registration_number }}</strong></td>
+                  <td>
+                    <strong>{{ v.model_name }}</strong>
+                    <br><small class="text-muted">{{ v.category_name }}</small>
+                  </td>
+                  <td>
+                    <span class="status-pill" [ngClass]="v.current_status">{{ v.current_status | uppercase }}</span>
+                  </td>
+                  <td>{{ (v.current_odometer_km || 0) | number }} KM</td>
+                  <td>
+                    <a [routerLink]="['/owner/fleet', v.id]" class="btn-link-action">Inspect &rarr;</a>
+                  </td>
+                </tr>
+                <tr *ngIf="!hub().stationed_vehicles?.length">
+                  <td colspan="5" class="text-center py-4 text-muted">
+                    No vehicles currently stationed at this yard.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Recent Scheduled Departure Slots -->
+        <div class="detail-card" *ngIf="hub().recent_departures?.length">
+          <div class="card-header">
+            <h3>Expedition Departures Originating Here</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="owner-table">
+              <thead>
+                <tr>
+                  <th>Start Date</th>
+                  <th>End Date</th>
+                  <th>Max Capacity</th>
+                  <th>Booked</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let s of hub().recent_departures; trackBy: trackById">
+                  <td><strong>{{ s.start_date | date:'dd MMM yyyy' }}</strong></td>
+                  <td>{{ s.end_date | date:'dd MMM yyyy' }}</td>
+                  <td>{{ s.max_capacity }} seats</td>
+                  <td>{{ s.booked_count || 0 }} booked</td>
+                  <td><span class="status-pill" [ngClass]="s.status">{{ s.status | uppercase }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT HUB MODAL -->
+<div class="modal-backdrop" *ngIf="isEditModalOpen()">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <h3>Edit Transit Hub — {{ hub()?.branch_name }}</h3>
+      <button class="btn-close" (click)="closeEditModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-alert-error" *ngIf="editFormError()">
+        {{ editFormError() }}
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Hub / Yard Name *</label>
+          <input type="text" [(ngModel)]="editFormData.branch_name" placeholder="e.g. Pune - Baner Main Yard">
+        </div>
+
+        <div class="form-group">
+          <label>Hub Code *</label>
+          <input type="text" [(ngModel)]="editFormData.branch_code" placeholder="e.g. HUB-PUN-01">
+        </div>
+
+        <div class="form-group">
+          <label>City *</label>
+          <input type="text" [(ngModel)]="editFormData.city" placeholder="e.g. Pune">
+        </div>
+
+        <div class="form-group">
+          <label>State *</label>
+          <input type="text" [(ngModel)]="editFormData.state" placeholder="e.g. Maharashtra">
+        </div>
+
+        <div class="form-group">
+          <label>Street Address *</label>
+          <input type="text" [(ngModel)]="editFormData.street_address" placeholder="Physical yard address">
+        </div>
+
+        <div class="form-group">
+          <label>Postal PIN Code</label>
+          <input type="text" [(ngModel)]="editFormData.postal_code" placeholder="e.g. 411045">
+        </div>
+
+        <div class="form-group">
+          <label>Contact Phone</label>
+          <input type="text" [(ngModel)]="editFormData.contact_phone" placeholder="+91 7984622267">
+        </div>
+
+        <div class="form-group">
+          <label>Contact Email</label>
+          <input type="email" [(ngModel)]="editFormData.contact_email" placeholder="yard@drivemate.in">
+        </div>
+
+        <div class="form-group">
+          <label>Latitude</label>
+          <input type="number" step="0.0001" [(ngModel)]="editFormData.latitude">
+        </div>
+
+        <div class="form-group">
+          <label>Longitude</label>
+          <input type="number" step="0.0001" [(ngModel)]="editFormData.longitude">
+        </div>
+
+        <div class="form-group">
+          <label>Status</label>
+          <select [(ngModel)]="editFormData.is_active">
+            <option [ngValue]="true">Active &amp; Operational</option>
+            <option [ngValue]="false">Inactive / Under Renovation</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeEditModal()" [disabled]="isSaving()">Cancel</button>
+      <button class="btn btn-primary" (click)="saveHub()" [disabled]="isSaving()">
+        {{ isSaving() ? 'Saving Changes...' : 'Save Changes' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE HUB CONFIRMATION MODAL WITH COLLISION SAFETY -->
+<div class="modal-backdrop" *ngIf="isDeleteModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Delete Transit Hub</h3>
+      <button class="btn-close" (click)="closeDeleteModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-alert-error" *ngIf="deleteError()">
+        {{ deleteError() }}
+      </div>
+
+      <p>Are you sure you want to permanently remove <strong>{{ hub()?.branch_name }}</strong>?</p>
+      
+      <div class="alert-box-guard text-amber" *ngIf="hub()?.vehicle_count > 0">
+        ⚠️ <strong>Safety Collision Guard:</strong> This hub currently has <strong>{{ hub().vehicle_count }} vehicle(s)</strong> stationed at it. System will NOT allow deletion until all vehicles are reassigned to another yard.
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeDeleteModal()" [disabled]="isDeleting()">Cancel</button>
+      <button
+        class="btn btn-danger"
+        (click)="confirmDelete()"
+        [disabled]="isDeleting() || hub()?.vehicle_count > 0">
+        {{ isDeleting() ? 'Deleting Hub...' : 'Confirm Delete' }}
+      </button>
+    </div>
+  </div>
+</div>

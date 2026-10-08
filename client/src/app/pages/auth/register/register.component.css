@@ -1,0 +1,97 @@
+/* ==========================================================================
+   Register Component Styling
+   ========================================================================== */
+
+@import '../login/login.component.css';
+
+.register-container {
+  max-width: 620px;
+}
+
+.license-accordion-box {
+  background-color: var(--bg-sand-light);
+  border: 1.5px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin: 0.5rem 0;
+}
+
+.accordion-header {
+  padding: 0.9rem 1.2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  background-color: var(--bg-sand);
+  transition: var(--transition-smooth);
+}
+
+.accordion-header:hover {
+  background-color: var(--bg-sand-alt);
+}
+
+.accordion-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.badge-tag {
+  background: var(--forest-green);
+  color: var(--warm-ochre);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+  text-transform: uppercase;
+}
+
+.accordion-icon {
+  font-size: 0.8rem;
+  color: var(--forest-green);
+}
+
+.accordion-body {
+  padding: 1.2rem;
+  border-top: 1px solid var(--border-light);
+  animation: fadeIn 0.25s ease-out;
+}
+
+.phone-input-wrap {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: #FFFFFF;
+  border: 1.5px solid var(--border-medium);
+  overflow: hidden;
+  transition: var(--transition-fast);
+}
+
+.phone-input-wrap:focus-within {
+  border-color: var(--forest-green);
+  box-shadow: 0 0 0 3px rgba(15, 34, 18, 0.1);
+}
+
+.phone-prefix-addon {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--bg-sand);
+  color: var(--forest-green);
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  font-weight: 800;
+  padding: 0.65rem 0.85rem;
+  border-right: 1px solid var(--border-medium);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.phone-input-field {
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  flex: 1;
+  padding: 0.65rem 0.85rem !important;
+}

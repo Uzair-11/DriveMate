@@ -1,0 +1,555 @@
+<!-- ==========================================================================
+     DriveMate India - Dedicated Vehicle Command & Inspection Dossier
+     Route: /owner/fleet/:id
+     ========================================================================== -->
+
+<!-- Toast Alert Notification -->
+<div class="toast-floating" *ngIf="actionToast()" [ngClass]="actionToast()?.type">
+  <span class="toast-icon">{{ actionToast()?.type === 'success' ? '✓' : '⚠️' }}</span>
+  <span class="toast-text">{{ actionToast()?.message }}</span>
+</div>
+
+<div class="detail-page-wrapper">
+  <!-- Top Navigation & Breadcrumbs -->
+  <div class="container detail-nav-container">
+    <a routerLink="/owner" [queryParams]="{ tab: 'fleet' }" class="btn-back-link">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+      </svg>
+      <span>Back to Fleet Control</span>
+    </a>
+    <div class="breadcrumb-trail">
+      <span class="trail-item">Command Center</span>
+      <span class="trail-sep">/</span>
+      <span class="trail-item">Fleet Control</span>
+      <span class="trail-sep">/</span>
+      <span class="trail-active">{{ vehicle()?.registration_number || 'Vehicle Dossier' }}</span>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="container" *ngIf="isLoading()">
+    <div class="loading-state-card">
+      <div class="spinner-loader"></div>
+      <p>Loading vehicle telematics and compliance record...</p>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div class="container" *ngIf="!isLoading() && errorMessage()">
+    <div class="error-state-card">
+      <span class="error-icon">⚠️</span>
+      <h3>Vehicle Not Found</h3>
+      <p>{{ errorMessage() }}</p>
+      <a routerLink="/owner" [queryParams]="{ tab: 'fleet' }" class="btn btn-primary">Return to Fleet Control</a>
+    </div>
+  </div>
+
+  <!-- Loaded Detail View -->
+  <div class="container detail-content-container" *ngIf="!isLoading() && vehicle()">
+    <!-- Hero Header Banner -->
+    <header class="detail-hero-banner">
+      <div class="hero-left">
+        <div class="hero-plate-badge">
+          <span class="ind-flag">🇮🇳</span>
+          <span class="plate-txt">{{ vehicle().registration_number }}</span>
+        </div>
+        <div class="hero-titles">
+          <h1 class="hero-model-name">{{ vehicle().model?.brand_name }} {{ vehicle().model?.model_name }}</h1>
+          <div class="hero-meta-strip">
+            <span class="badge-category">{{ vehicle().category?.name || 'Self-Drive Fleet' }}</span>
+            <span class="meta-dot">&bull;</span>
+            <span>📍 {{ vehicle().branch?.branch_name }} ({{ vehicle().branch?.city }})</span>
+            <span class="meta-dot">&bull;</span>
+            <span>VIN: <code>{{ vehicle().vin }}</code></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="hero-status-pill" [ngClass]="vehicle().current_status">
+          {{ vehicle().current_status | uppercase }}
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-edit" (click)="openEditModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            <span>Edit Vehicle</span>
+          </button>
+          <button class="btn btn-delete" (click)="openDeleteModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Retire / Delete</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quick Status Change Bar -->
+    <div class="quick-status-bar">
+      <span class="quick-status-label">Operational State:</span>
+      <div class="quick-status-group">
+        <button
+          class="btn-status-toggle btn-avail"
+          [class.active-toggle]="vehicle().current_status === 'available'"
+          (click)="changeStatus('available')">
+          ✓ Mark Available
+        </button>
+        <button
+          class="btn-status-toggle btn-rent"
+          [class.active-toggle]="vehicle().current_status === 'rented'"
+          (click)="changeStatus('rented')">
+          🚙 Mark Rented / On Trip
+        </button>
+        <button
+          class="btn-status-toggle btn-maint"
+          [class.active-toggle]="vehicle().current_status === 'maintenance'"
+          (click)="changeStatus('maintenance')">
+          🛠️ Send to Service / Maintenance
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Grid: 2 Columns -->
+    <div class="detail-grid">
+      <!-- LEFT COLUMN -->
+      <div class="grid-col left-col">
+        <!-- Photo Gallery & Showcase -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Vehicle Image &amp; Media Showcase</h3>
+          </div>
+          <div class="card-body">
+            <div class="main-vehicle-photo">
+              <img
+                [src]="vehicle().model?.image_url || vehicle().images?.[0] || '/images/fortuner_suv_india.jpg'"
+                [alt]="vehicle().model?.model_name">
+            </div>
+            <div class="photo-gallery-thumbs" *ngIf="vehicle().images?.length > 1">
+              <img
+                *ngFor="let img of vehicle().images; trackBy: trackById"
+                [src]="img"
+                class="gallery-thumb"
+                [alt]="vehicle().model?.model_name">
+            </div>
+          </div>
+        </div>
+
+        <!-- Vehicle Core Specifications -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Mechanical &amp; Drivetrain Specifications</h3>
+          </div>
+          <div class="card-body">
+            <div class="specs-data-grid">
+              <div class="data-item">
+                <span class="data-lbl">Brand / Manufacturer</span>
+                <strong class="data-val">{{ vehicle().model?.brand || vehicle().model?.brand_name || 'DriveMate' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Model Name</span>
+                <strong class="data-val">{{ vehicle().model?.model_name }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Model Year</span>
+                <strong class="data-val">{{ vehicle().model?.model_year || 2024 }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Vehicle Category</span>
+                <strong class="data-val">{{ vehicle().category?.name || 'Self-Drive SUV' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Transmission</span>
+                <strong class="data-val">{{ vehicle().model?.transmission || vehicle().model?.transmission_type | uppercase }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Fuel Type</span>
+                <strong class="data-val">{{ vehicle().model?.fuel_type | uppercase }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Drivetrain</span>
+                <strong class="data-val">{{ vehicle().model?.drivetrain || '4WD / 4x4' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Seating Capacity</span>
+                <strong class="data-val">{{ vehicle().model?.seating_capacity || 5 }} Persons</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telematics & Hardware Trackers -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Hardware Telematics &amp; Highway FASTag</h3>
+          </div>
+          <div class="card-body">
+            <div class="specs-data-grid">
+              <div class="data-item">
+                <span class="data-lbl">GPS Device IMEI</span>
+                <strong class="data-val">{{ vehicle().gps_device_imei || 'Not Installed' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">GPS Telematics Vendor</span>
+                <strong class="data-val">{{ vehicle().gps_vendor || 'FleetTrack India' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">FASTag Tag ID</span>
+                <strong class="data-val">{{ vehicle().fastag_tag_id || 'Not Assigned' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">FASTag Issuing Bank</span>
+                <strong class="data-val">{{ vehicle().fastag_bank || 'ICICI Bank FASTag' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Speed Governor Limit</span>
+                <strong class="data-val text-amber">{{ vehicle().speed_governor_limit_kmh || 80 }} KM/H (AIS-140)</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="grid-col right-col">
+        <!-- Hub Assignment & Yard Location -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Stationed Transit Yard Assignment</h3>
+          </div>
+          <div class="card-body">
+            <div class="hub-location-box">
+              <div class="hub-icon">🏢</div>
+              <div class="hub-info">
+                <h4>{{ vehicle().branch?.branch_name }}</h4>
+                <p class="hub-address">{{ vehicle().branch?.address || vehicle().branch?.street_address }}</p>
+                <div class="hub-tags">
+                  <span class="hub-tag">📍 {{ vehicle().branch?.city }}, {{ vehicle().branch?.state }}</span>
+                  <span class="hub-tag" *ngIf="vehicle().current_yard_location">Yard Bay: {{ vehicle().current_yard_location }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Commercial Rental Constraints -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Commercial Pricing &amp; Mileage Limits</h3>
+          </div>
+          <div class="card-body">
+            <div class="pricing-metrics-row">
+              <div class="pricing-pill">
+                <span class="lbl">Base Daily Rate</span>
+                <strong class="val">&#8377;{{ (vehicle().model?.daily_rate || vehicle().model?.base_daily_rate || 3500) | number }} / day</strong>
+              </div>
+              <div class="pricing-pill">
+                <span class="lbl">Refundable Deposit</span>
+                <strong class="val">&#8377;{{ (vehicle().model?.security_deposit_amount || 5000) | number }}</strong>
+              </div>
+            </div>
+
+            <div class="specs-data-grid mt-3">
+              <div class="data-item">
+                <span class="data-lbl">Daily Free KM Limit</span>
+                <strong class="data-val">{{ vehicle().daily_km_limit !== undefined ? vehicle().daily_km_limit : 300 }} KM / Day</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Excess KM Surcharge</span>
+                <strong class="data-val">&#8377;{{ vehicle().excess_km_charge !== undefined ? vehicle().excess_km_charge : 12 }} / KM</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Late Return Penalty</span>
+                <strong class="data-val">&#8377;{{ vehicle().late_return_fee_hourly !== undefined ? vehicle().late_return_fee_hourly : 250 }} / hour</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Fuel Return Policy</span>
+                <strong class="data-val">{{ vehicle().fuel_policy === 'same_to_same' ? 'Same-to-Same Level' : 'Full-to-Full' }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry: Odometer & Fuel -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Current Odometer &amp; Service Health</h3>
+          </div>
+          <div class="card-body">
+            <div class="metrics-pair-grid">
+              <div class="metric-meter">
+                <span class="lbl">Current Odometer</span>
+                <strong class="meter-val">{{ (vehicle().current_odometer_km || 0) | number }} KM</strong>
+                <small class="sub-txt" *ngIf="vehicle().next_service_odometer_km">
+                  Next Service at {{ vehicle().next_service_odometer_km | number }} KM
+                </small>
+              </div>
+              <div class="metric-meter">
+                <span class="lbl">Fuel Tank Level</span>
+                <strong class="meter-val">{{ vehicle().fuel_level_percentage || 100 }}%</strong>
+                <div class="fuel-bar-wrap mt-2">
+                  <div class="fuel-bar-fill" [style.width.%]="vehicle().fuel_level_percentage || 100" [ngClass]="(vehicle().fuel_level_percentage || 100) < 25 ? 'fuel-low' : 'fuel-ok'"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="damage-log-box mt-3" *ngIf="vehicle().existing_damage_log">
+              <span class="lbl">Recorded Damage Log:</span>
+              <p>{{ vehicle().existing_damage_log }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Regulatory & Compliance Documents -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Regulatory &amp; Compliance Documents</h3>
+          </div>
+          <div class="card-body">
+            <div class="docs-list">
+              <!-- RC -->
+              <div class="doc-item">
+                <div class="doc-info">
+                  <strong>Registration Certificate (RC)</strong>
+                  <span>Govt. of India Parivahan Registered</span>
+                </div>
+                <div class="doc-act">
+                  <a *ngIf="vehicle().rc_doc_url" [href]="vehicle().rc_doc_url" target="_blank" class="btn-doc-link">View RC ↗</a>
+                  <span *ngIf="!vehicle().rc_doc_url" class="doc-missing">Pending Upload</span>
+                </div>
+              </div>
+
+              <!-- Insurance -->
+              <div class="doc-item">
+                <div class="doc-info">
+                  <strong>Comprehensive Commercial Insurance</strong>
+                  <span>Policy: {{ vehicle().insurance_policy_number || 'INS-COM-ACTIVE' }} &bull; Exp: {{ vehicle().insurance_expiry_date ? (vehicle().insurance_expiry_date | date:'dd MMM yyyy') : 'Active' }}</span>
+                </div>
+                <div class="doc-act">
+                  <a *ngIf="vehicle().insurance_doc_url" [href]="vehicle().insurance_doc_url" target="_blank" class="btn-doc-link">View Policy ↗</a>
+                  <span *ngIf="!vehicle().insurance_doc_url" class="doc-missing">Pending Upload</span>
+                </div>
+              </div>
+
+              <!-- AITP Permit -->
+              <div class="doc-item">
+                <div class="doc-info">
+                  <strong>All India Tourist Permit (AITP)</strong>
+                  <span>Permit: {{ vehicle().permit_number || 'AITP-AUTH-2025' }} ({{ vehicle().permit_type || 'Commercial Self-Drive' }})</span>
+                </div>
+                <div class="doc-act">
+                  <a *ngIf="vehicle().permit_doc_url" [href]="vehicle().permit_doc_url" target="_blank" class="btn-doc-link">View Permit ↗</a>
+                  <span *ngIf="!vehicle().permit_doc_url" class="doc-missing">Pending Upload</span>
+                </div>
+              </div>
+
+              <!-- Fitness -->
+              <div class="doc-item">
+                <div class="doc-info">
+                  <strong>Vehicle Fitness Certificate</strong>
+                  <span>Exp: {{ vehicle().fitness_cert_expiry_date ? (vehicle().fitness_cert_expiry_date | date:'dd MMM yyyy') : 'Valid' }}</span>
+                </div>
+                <div class="doc-act">
+                  <a *ngIf="vehicle().fitness_doc_url" [href]="vehicle().fitness_doc_url" target="_blank" class="btn-doc-link">View Cert ↗</a>
+                  <span *ngIf="!vehicle().fitness_doc_url" class="doc-missing">Pending Upload</span>
+                </div>
+              </div>
+
+              <!-- PUC -->
+              <div class="doc-item">
+                <div class="doc-info">
+                  <strong>Pollution Under Control (PUC)</strong>
+                  <span>Exp: {{ vehicle().pollution_cert_expiry_date ? (vehicle().pollution_cert_expiry_date | date:'dd MMM yyyy') : 'Valid' }}</span>
+                </div>
+                <div class="doc-act">
+                  <a *ngIf="vehicle().puc_doc_url" [href]="vehicle().puc_doc_url" target="_blank" class="btn-doc-link">View PUC ↗</a>
+                  <span *ngIf="!vehicle().puc_doc_url" class="doc-missing">Pending Upload</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Trip Reservations Table -->
+    <div class="detail-card mt-4" *ngIf="vehicle().recent_bookings?.length">
+      <div class="card-header">
+        <h3>Recent Expedition &amp; Trip Reservations</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="owner-table">
+          <thead>
+            <tr>
+              <th>Booking Ref</th>
+              <th>Customer</th>
+              <th>Status</th>
+              <th>Start Date</th>
+              <th>End Date</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let b of vehicle().recent_bookings; trackBy: trackById">
+              <td><code>{{ b.booking_reference_code }}</code></td>
+              <td>{{ b.user?.first_name }} {{ b.user?.last_name }} ({{ b.user?.email }})</td>
+              <td><span class="status-pill" [ngClass]="b.booking_status">{{ b.booking_status | uppercase }}</span></td>
+              <td>{{ b.start_date | date:'dd MMM yyyy' }}</td>
+              <td>{{ b.end_date | date:'dd MMM yyyy' }}</td>
+              <td>
+                <a [routerLink]="['/owner/bookings', b.id]" class="btn-link-action">Inspect Booking &rarr;</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT VEHICLE MODAL -->
+<div class="modal-backdrop" *ngIf="isEditModalOpen()">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <h3>Edit Vehicle — {{ vehicle()?.registration_number }}</h3>
+      <button class="btn-close" (click)="closeEditModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-alert-error" *ngIf="editFormError()">
+        {{ editFormError() }}
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Registration Plate *</label>
+          <input type="text" [(ngModel)]="editFormData.license_plate_number" placeholder="e.g. MH 14 DX 1234">
+        </div>
+
+        <div class="form-group">
+          <label>VIN Number</label>
+          <input type="text" [(ngModel)]="editFormData.vin_number" placeholder="17-character VIN">
+        </div>
+
+        <div class="form-group">
+          <label>Body Color</label>
+          <input type="text" [(ngModel)]="editFormData.color" placeholder="e.g. Desert Gold">
+        </div>
+
+        <div class="form-group">
+          <label>Assigned Hub / Yard</label>
+          <select [(ngModel)]="editFormData.branch_id">
+            <option *ngFor="let b of fleetMeta().branches; trackBy: trackById" [value]="b.id">
+              {{ b.branch_name }} ({{ b.city }})
+            </option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Current Odometer (KM)</label>
+          <input type="number" [(ngModel)]="editFormData.current_odometer_reading">
+        </div>
+
+        <div class="form-group">
+          <label>Fuel Level (%)</label>
+          <input type="number" min="0" max="100" [(ngModel)]="editFormData.fuel_level_percentage">
+        </div>
+
+        <div class="form-group">
+          <label>Operational Status</label>
+          <select [(ngModel)]="editFormData.operational_status">
+            <option value="available">Available for Bookings</option>
+            <option value="rented">Rented / On Trip</option>
+            <option value="maintenance">In Maintenance / Workshop</option>
+            <option value="inactive">Inactive / Retired</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Current Yard Bay Location</label>
+          <input type="text" [(ngModel)]="editFormData.current_yard_location" placeholder="e.g. Bay A-04">
+        </div>
+      </div>
+
+      <h4 class="form-section-title mt-3">Regulatory &amp; Compliance Details</h4>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Insurance Policy Number</label>
+          <input type="text" [(ngModel)]="editFormData.insurance_policy_number">
+        </div>
+        <div class="form-group">
+          <label>Insurance Expiry Date</label>
+          <input type="date" [(ngModel)]="editFormData.insurance_expiry_date">
+        </div>
+        <div class="form-group">
+          <label>Permit Type &amp; Number</label>
+          <input type="text" [(ngModel)]="editFormData.permit_number" placeholder="Permit reference">
+        </div>
+        <div class="form-group">
+          <label>Permit Expiry Date</label>
+          <input type="date" [(ngModel)]="editFormData.permit_expiry_date">
+        </div>
+      </div>
+
+      <h4 class="form-section-title mt-3">Telematics &amp; Hardware</h4>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>GPS Device IMEI</label>
+          <input type="text" [(ngModel)]="editFormData.gps_device_imei">
+        </div>
+        <div class="form-group">
+          <label>FASTag Tag ID</label>
+          <input type="text" [(ngModel)]="editFormData.fastag_tag_id">
+        </div>
+        <div class="form-group">
+          <label>Speed Governor Limit (KM/H)</label>
+          <input type="number" [(ngModel)]="editFormData.speed_governor_limit_kmh">
+        </div>
+        <div class="form-group">
+          <label>Daily KM Limit</label>
+          <input type="number" [(ngModel)]="editFormData.daily_km_limit">
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeEditModal()" [disabled]="isSaving()">Cancel</button>
+      <button class="btn btn-primary" (click)="saveVehicle()" [disabled]="isSaving()">
+        {{ isSaving() ? 'Saving Changes...' : 'Save Changes' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRMATION MODAL WITH COLLISION SAFETY -->
+<div class="modal-backdrop" *ngIf="isDeleteModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Retire Vehicle from Fleet</h3>
+      <button class="btn-close" (click)="closeDeleteModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-alert-error" *ngIf="deleteError()">
+        {{ deleteError() }}
+      </div>
+
+      <p>Are you sure you want to permanently retire <strong>{{ vehicle()?.registration_number }}</strong> ({{ vehicle()?.model?.brand_name }} {{ vehicle()?.model?.model_name }}) from the active fleet?</p>
+      <p class="modal-note text-amber">
+        ⚠️ Safety Collision Guard: If this vehicle is currently rented or assigned to an active trip reservation, deletion will be blocked automatically.
+      </p>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="closeDeleteModal()" [disabled]="isDeleting()">Cancel</button>
+      <button class="btn btn-danger" (click)="confirmDelete()" [disabled]="isDeleting()">
+        {{ isDeleting() ? 'Retiring Vehicle...' : 'Confirm Retire & Delete' }}
+      </button>
+    </div>
+  </div>
+</div>

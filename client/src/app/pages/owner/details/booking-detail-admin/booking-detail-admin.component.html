@@ -1,0 +1,501 @@
+<!-- ==========================================================================
+     DriveMate India - Dedicated Trip Booking & Rental Dossier
+     Route: /owner/bookings/:id
+     ========================================================================== -->
+
+<!-- Toast Alert Notification -->
+<div class="toast-floating" *ngIf="actionToast()" [ngClass]="actionToast()?.type">
+  <span class="toast-icon">{{ actionToast()?.type === 'success' ? '✓' : '⚠️' }}</span>
+  <span class="toast-text">{{ actionToast()?.message }}</span>
+</div>
+
+<div class="detail-page-wrapper">
+  <!-- Top Navigation & Breadcrumbs -->
+  <div class="container detail-nav-container">
+    <a routerLink="/owner" [queryParams]="{ tab: 'bookings' }" class="btn-back-link">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+      </svg>
+      <span>Back to Bookings Management</span>
+    </a>
+    <div class="breadcrumb-trail">
+      <span class="trail-item">Command Center</span>
+      <span class="trail-sep">/</span>
+      <span class="trail-item">Bookings</span>
+      <span class="trail-sep">/</span>
+      <span class="trail-active">{{ booking()?.booking_reference_code || 'Booking Dossier' }}</span>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="container" *ngIf="isLoading()">
+    <div class="loading-state-card">
+      <div class="spinner-loader"></div>
+      <p>Loading reservation dossier, driver KYC, and financial settlement records...</p>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div class="container" *ngIf="!isLoading() && errorMessage()">
+    <div class="error-state-card">
+      <span class="error-icon">⚠️</span>
+      <h3>Booking Record Not Found</h3>
+      <p>{{ errorMessage() }}</p>
+      <a routerLink="/owner" [queryParams]="{ tab: 'bookings' }" class="btn btn-primary">Return to Bookings</a>
+    </div>
+  </div>
+
+  <!-- Loaded Detail View -->
+  <div class="container detail-content-container" *ngIf="!isLoading() && booking()">
+    <!-- Hero Header Banner -->
+    <header class="detail-hero-banner">
+      <div class="hero-left">
+        <div class="booking-ref-badge">
+          <span class="ticket-icon">🎟️</span>
+          <code class="ref-code">{{ booking().booking_reference_code }}</code>
+        </div>
+        <div class="hero-titles">
+          <h1 class="hero-title">{{ booking().package?.title || 'Self-Drive Expedition' }}</h1>
+          <div class="hero-meta-strip">
+            <span>Booked by <strong>{{ booking().user?.first_name }} {{ booking().user?.last_name }}</strong></span>
+            <span class="meta-dot">&bull;</span>
+            <span>Created on {{ booking().created_at | date:'dd MMM yyyy, hh:mm a' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="pills-stack">
+          <span class="status-pill" [ngClass]="booking().booking_status">{{ booking().booking_status | uppercase }}</span>
+          <span class="payment-pill" [ngClass]="booking().payment_status">PAYMENT: {{ booking().payment_status | uppercase }}</span>
+        </div>
+        <div class="hero-actions">
+          <!-- Dispatch Action -->
+          <button
+            *ngIf="booking().booking_status === 'confirmed'"
+            class="btn btn-dispatch"
+            (click)="openDispatchModal()">
+            <span>🚙 Dispatch Vehicle</span>
+          </button>
+
+          <!-- Return / Check-In Action -->
+          <button
+            *ngIf="booking().booking_status === 'in_progress'"
+            class="btn btn-return"
+            (click)="openReturnModal()">
+            <span>🏁 Check-In / Return</span>
+          </button>
+
+          <!-- Settle / Refund Deposit Action -->
+          <button
+            *ngIf="booking().payment_status === 'paid' && booking().deposit_settlement_status !== 'refunded'"
+            class="btn btn-settle"
+            (click)="openRefundModal()">
+            <span>💰 Settle Deposit</span>
+          </button>
+
+          <!-- Edit Status Action -->
+          <button class="btn btn-status-act" (click)="openStatusModal()">
+            <span>Update Status</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Grid: 2 Columns -->
+    <div class="detail-grid">
+      <!-- LEFT COLUMN -->
+      <div class="grid-col left-col">
+        <!-- Driver & KYC Dossier -->
+        <div class="detail-card">
+          <div class="card-header flex-between">
+            <h3>Registered Driver &amp; KYC Verification</h3>
+            <a [routerLink]="['/owner/users', booking().user?.id]" class="btn-sm-action">Inspect User &rarr;</a>
+          </div>
+          <div class="card-body">
+            <div class="driver-profile-row">
+              <div class="driver-avatar">
+                {{ booking().user?.first_name?.charAt(0) || 'D' }}
+              </div>
+              <div class="driver-info">
+                <h4>{{ booking().user?.first_name }} {{ booking().user?.last_name }}</h4>
+                <p>{{ booking().user?.email }} &bull; {{ booking().user?.phone_number || 'Phone N/A' }}</p>
+                <div class="kyc-badge-pill" [ngClass]="booking().user?.kyc_status">
+                  KYC: {{ (booking().user?.kyc_status || 'pending') | uppercase }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Driving License Summary -->
+            <div class="dl-summary-box mt-3" *ngIf="booking().driving_license">
+              <div class="dl-data">
+                <span class="data-lbl">Driving License Number</span>
+                <strong class="data-val">{{ booking().driving_license.license_number }}</strong>
+                <small class="text-muted">Issued by {{ booking().driving_license.issuing_state || 'RTO' }} &bull; Exp: {{ booking().driving_license.expiry_date ? (booking().driving_license.expiry_date | date:'dd MMM yyyy') : 'Valid' }}</small>
+              </div>
+              <a *ngIf="booking().driving_license.front_image_url" [href]="booking().driving_license.front_image_url" target="_blank" class="btn-doc-link">View DL Front ↗</a>
+            </div>
+
+            <div class="dl-summary-box mt-2" *ngIf="!booking().driving_license">
+              <span class="text-muted">No Driving License record uploaded for this driver.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Allocated Vehicle Unit -->
+        <div class="detail-card">
+          <div class="card-header flex-between">
+            <h3>Assigned Physical Fleet Unit</h3>
+            <button class="btn-sm-action" (click)="openAssignVehicleModal()">
+              {{ booking().assigned_vehicle ? 'Reassign Unit' : 'Assign Vehicle' }}
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="vehicle-assigned-box" *ngIf="booking().assigned_vehicle">
+              <div class="veh-thumb">
+                <img [src]="booking().assigned_vehicle.image_url || '/images/fortuner_suv_india.jpg'" alt="Vehicle">
+              </div>
+              <div class="veh-info">
+                <div class="plate-badge">{{ booking().assigned_vehicle.registration_plate || booking().assigned_vehicle.license_plate_number }}</div>
+                <h4>{{ booking().assigned_vehicle.brand_name }} {{ booking().assigned_vehicle.model_name }}</h4>
+                <p>Odo: {{ (booking().assigned_vehicle.current_odometer_reading || 0) | number }} KM &bull; Fuel: {{ booking().assigned_vehicle.fuel_level_percentage || 100 }}%</p>
+                <a [routerLink]="['/owner/fleet', booking().assigned_vehicle.id]" class="btn-link-action">Inspect Vehicle File &rarr;</a>
+              </div>
+            </div>
+
+            <div class="no-vehicle-alert" *ngIf="!booking().assigned_vehicle">
+              <span>⚠️ No physical fleet vehicle currently assigned to this reservation.</span>
+              <button class="btn btn-sm btn-primary mt-2" (click)="openAssignVehicleModal()">Assign Vehicle from Origin Hub</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trip Itinerary & Departure Schedule -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Expedition Schedule &amp; Origin</h3>
+          </div>
+          <div class="card-body">
+            <div class="specs-data-grid">
+              <div class="data-item">
+                <span class="data-lbl">Start Date</span>
+                <strong class="data-val text-green">{{ booking().start_date | date:'EEE, dd MMM yyyy' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">End / Return Date</span>
+                <strong class="data-val text-blue">{{ booking().end_date | date:'EEE, dd MMM yyyy' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Origin Transit Hub</span>
+                <strong class="data-val">{{ booking().origin_branch?.branch_name || 'Main Yard' }}</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Travelers Count</span>
+                <strong class="data-val">{{ booking().number_of_travelers || 1 }} Explorer(s)</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="grid-col right-col">
+        <!-- Financial Breakdown & Deposit Settlement -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Commercial Fare &amp; Financial Settlement</h3>
+          </div>
+          <div class="card-body">
+            <div class="financial-breakdown-list">
+              <div class="fin-row">
+                <span>Base Package / Vehicle Rental Fare</span>
+                <strong>&#8377;{{ (booking().base_amount || booking().total_package_amount || 0) | number }}</strong>
+              </div>
+              <div class="fin-row" *ngIf="booking().add_on_total_amount">
+                <span>Curated Gear &amp; Add-Ons</span>
+                <strong>+ &#8377;{{ booking().add_on_total_amount | number }}</strong>
+              </div>
+              <div class="fin-row" *ngIf="booking().tax_amount">
+                <span>GST / Taxes</span>
+                <strong>+ &#8377;{{ booking().tax_amount | number }}</strong>
+              </div>
+              <div class="fin-row highlight-total">
+                <span>Total Amount Paid by Customer</span>
+                <strong class="text-green">&#8377;{{ (booking().total_package_amount || 0) | number }}</strong>
+              </div>
+              <div class="fin-row fin-sub">
+                <span>Security Deposit Held</span>
+                <strong>&#8377;{{ (booking().security_deposit_amount || 5000) | number }}</strong>
+              </div>
+              <div class="fin-row fin-sub" *ngIf="booking().damage_deduction_amount">
+                <span>Damage Deductions</span>
+                <strong class="text-red">- &#8377;{{ booking().damage_deduction_amount | number }}</strong>
+              </div>
+              <div class="fin-row fin-sub" *ngIf="booking().excess_km_charge_amount">
+                <span>Excess KM Charges</span>
+                <strong class="text-red">- &#8377;{{ booking().excess_km_charge_amount | number }}</strong>
+              </div>
+              <div class="fin-row fin-sub" *ngIf="booking().late_return_fee_amount">
+                <span>Late Return Penalty</span>
+                <strong class="text-red">- &#8377;{{ booking().late_return_fee_amount | number }}</strong>
+              </div>
+              <div class="fin-row fin-sub" *ngIf="booking().refund_amount">
+                <span>Processed Deposit Refund</span>
+                <strong class="text-green">&#8377;{{ booking().refund_amount | number }}</strong>
+              </div>
+            </div>
+
+            <div class="settlement-status-badge mt-3">
+              <span>Deposit Settlement Status:</span>
+              <strong [ngClass]="booking().deposit_settlement_status === 'refunded' ? 'text-green' : 'text-amber'">
+                {{ (booking().deposit_settlement_status || 'held') | uppercase }}
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Handover & Inspection Telemetry -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3>Handover &amp; Return Telemetry Inspection</h3>
+          </div>
+          <div class="card-body">
+            <div class="specs-data-grid">
+              <div class="data-item">
+                <span class="data-lbl">Dispatch Odometer</span>
+                <strong class="data-val">{{ (booking().dispatch_odometer || 0) | number }} KM</strong>
+                <small class="text-muted">{{ booking().dispatch_at ? (booking().dispatch_at | date:'dd MMM yyyy, hh:mm a') : 'Not dispatched yet' }}</small>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Dispatch Fuel Level</span>
+                <strong class="data-val">{{ booking().dispatch_fuel_percentage || 100 }}%</strong>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Return Odometer</span>
+                <strong class="data-val">{{ (booking().return_odometer || 0) | number }} KM</strong>
+                <small class="text-muted">{{ booking().returned_at ? (booking().returned_at | date:'dd MMM yyyy, hh:mm a') : 'Trip in progress' }}</small>
+              </div>
+              <div class="data-item">
+                <span class="data-lbl">Return Fuel Level</span>
+                <strong class="data-val">{{ booking().return_fuel_percentage !== undefined ? booking().return_fuel_percentage + '%' : 'Pending return' }}</strong>
+              </div>
+            </div>
+
+            <div class="operator-notes-box mt-3" *ngIf="booking().operator_notes">
+              <span class="data-lbl">Operator Notes:</span>
+              <p>{{ booking().operator_notes }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gear Add-Ons -->
+        <div class="detail-card" *ngIf="booking().add_ons?.length">
+          <div class="card-header">
+            <h3>Selected Expedition Add-On Equipment</h3>
+          </div>
+          <div class="card-body">
+            <div class="gear-items-list">
+              <div class="gear-item" *ngFor="let g of booking().add_ons; trackBy: trackById">
+                <span class="gear-icon">{{ g.icon || '🎒' }}</span>
+                <div class="gear-info">
+                  <strong>{{ g.gear_name }}</strong>
+                  <small>{{ g.description }}</small>
+                </div>
+                <strong class="gear-price">&#8377;{{ g.unit_price | number }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DISPATCH VEHICLE MODAL -->
+<div class="modal-backdrop" *ngIf="isDispatchModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Handover &amp; Dispatch Vehicle</h3>
+      <button class="btn-close" (click)="isDispatchModalOpen.set(false)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Dispatch Odometer Reading (KM) *</label>
+        <input type="number" [(ngModel)]="dispatchOdo">
+      </div>
+      <div class="form-group mt-3">
+        <label>Fuel Level at Handover (%) *</label>
+        <input type="number" min="0" max="100" [(ngModel)]="dispatchFuel">
+      </div>
+      <div class="form-group mt-3">
+        <label>Handover Remarks / Pre-trip Inspection Notes</label>
+        <textarea rows="3" [(ngModel)]="dispatchRemarks" placeholder="Key handover confirmed, FASTag active, jack and toolkit verified..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="isDispatchModalOpen.set(false)" [disabled]="isDispatching()">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmDispatch()" [disabled]="isDispatching()">
+        {{ isDispatching() ? 'Dispatching...' : 'Confirm Dispatch & Handover' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- RETURN / CHECK-IN MODAL -->
+<div class="modal-backdrop" *ngIf="isReturnModalOpen()">
+  <div class="modal-box modal-lg">
+    <div class="modal-header">
+      <h3>Vehicle Return &amp; Check-In Inspection</h3>
+      <button class="btn-close" (click)="isReturnModalOpen.set(false)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Return Odometer Reading (KM) *</label>
+          <input type="number" [(ngModel)]="returnOdo">
+        </div>
+        <div class="form-group">
+          <label>Return Fuel Level (%) *</label>
+          <input type="number" min="0" max="100" [(ngModel)]="returnFuel">
+        </div>
+        <div class="form-group">
+          <label>Excess KM Travelled</label>
+          <input type="number" [(ngModel)]="excessKmTravelled">
+        </div>
+        <div class="form-group">
+          <label>Excess KM Surcharge (₹)</label>
+          <input type="number" [(ngModel)]="excessKmChargeAmount">
+        </div>
+        <div class="form-group">
+          <label>Late Return Hours</label>
+          <input type="number" [(ngModel)]="lateReturnHours">
+        </div>
+        <div class="form-group">
+          <label>Late Return Penalty (₹)</label>
+          <input type="number" [(ngModel)]="lateReturnFeeAmount">
+        </div>
+        <div class="form-group">
+          <label>Damage Deduction (₹)</label>
+          <input type="number" [(ngModel)]="damageDeductionAmount">
+        </div>
+        <div class="form-group">
+          <label>Damage Description Notes</label>
+          <input type="text" [(ngModel)]="damageDeductionNotes" placeholder="e.g. Scratched bumper">
+        </div>
+      </div>
+      <div class="form-group mt-3">
+        <label>Return Inspection Remarks</label>
+        <textarea rows="2" [(ngModel)]="returnRemarks"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="isReturnModalOpen.set(false)" [disabled]="isCheckingIn()">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmReturn()" [disabled]="isCheckingIn()">
+        {{ isCheckingIn() ? 'Checking In...' : 'Complete Check-In' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- REFUND / SETTLEMENT MODAL -->
+<div class="modal-backdrop" *ngIf="isRefundModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Settle Security Deposit &amp; Refund</h3>
+      <button class="btn-close" (click)="isRefundModalOpen.set(false)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Net Refund Amount (₹) *</label>
+        <input type="number" [(ngModel)]="refundAmount">
+      </div>
+      <div class="form-group mt-3">
+        <label>Deposit Settlement Status</label>
+        <select [(ngModel)]="depositSettlementStatus">
+          <option value="refunded">Refunded to Original Payment Method</option>
+          <option value="partially_refunded">Partially Refunded (Deductions Applied)</option>
+          <option value="forfeited">Forfeited (Major Damage / Violation)</option>
+        </select>
+      </div>
+      <div class="form-group mt-3">
+        <label>Settlement Notes</label>
+        <textarea rows="2" [(ngModel)]="refundNotes"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="isRefundModalOpen.set(false)" [disabled]="isRefunding()">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmRefund()" [disabled]="isRefunding()">
+        {{ isRefunding() ? 'Processing...' : 'Confirm Settlement' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ASSIGN VEHICLE MODAL -->
+<div class="modal-backdrop" *ngIf="isAssignVehicleModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Assign Fleet Unit to Booking</h3>
+      <button class="btn-close" (click)="isAssignVehicleModalOpen.set(false)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Select Physical Vehicle Available at Hub</label>
+        <select [(ngModel)]="selectedVehicleId">
+          <option [ngValue]="null">-- None (Unassigned) --</option>
+          <option *ngFor="let v of booking()?.available_branch_vehicles; trackBy: trackById" [value]="v.id">
+            {{ v.registration_plate }} — {{ v.brand }} {{ v.model_name }} ({{ v.status }})
+          </option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="isAssignVehicleModalOpen.set(false)" [disabled]="isAssigningVehicle()">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmAssignVehicle()" [disabled]="isAssigningVehicle()">
+        {{ isAssigningVehicle() ? 'Assigning...' : 'Confirm Assignment' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS UPDATE MODAL -->
+<div class="modal-backdrop" *ngIf="isStatusModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Update Reservation Status</h3>
+      <button class="btn-close" (click)="isStatusModalOpen.set(false)">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Booking Status</label>
+        <select [(ngModel)]="newBookingStatus">
+          <option value="pending">Pending Confirmation</option>
+          <option value="confirmed">Confirmed / Reserved</option>
+          <option value="in_progress">In Progress / On Highway</option>
+          <option value="completed">Completed / Returned</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="form-group mt-3">
+        <label>Payment Status</label>
+        <select [(ngModel)]="newPaymentStatus">
+          <option value="pending">Payment Pending</option>
+          <option value="paid">Paid &bull; Verified</option>
+          <option value="refunded">Refunded</option>
+          <option value="failed">Failed</option>
+        </select>
+      </div>
+      <div class="form-group mt-3">
+        <label>Operator Audit Notes</label>
+        <textarea rows="3" [(ngModel)]="operatorNotes"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="isStatusModalOpen.set(false)" [disabled]="isUpdatingStatus()">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmStatusUpdate()" [disabled]="isUpdatingStatus()">
+        {{ isUpdatingStatus() ? 'Updating...' : 'Save Status' }}
+      </button>
+    </div>
+  </div>
+</div>

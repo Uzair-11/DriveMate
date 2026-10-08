@@ -1,0 +1,4092 @@
+<!-- ==========================================================================
+     DriveMate India - Executive Owner Command Center & Dashboard
+     Role: Owner | Real-time Business Intelligence, Fleet, Bookings, KYC & SOS
+     ========================================================================== -->
+
+<!-- Toast Alert Notification -->
+<div class="toast-floating" *ngIf="actionToast()" [ngClass]="actionToast()?.type">
+  <span class="toast-icon">{{ actionToast()?.type === 'success' ? '✓' : '⚠️' }}</span>
+  <span class="toast-text">{{ actionToast()?.message }}</span>
+</div>
+
+<div class="owner-dashboard-wrapper">
+  <!-- Executive Header -->
+  <section class="owner-header-section">
+    <div class="container owner-header-container">
+      <div class="owner-header-left">
+        <div class="owner-badge-pill">
+          <span>👑 EXECUTIVE OWNER COMMAND CENTER</span>
+        </div>
+        <h1 class="owner-title">Business Operations &amp; Intelligence</h1>
+        <p class="owner-subtitle">
+          Real-time oversight of fleet operations, revenue, driver KYC verifications, and highway SOS dispatches.
+        </p>
+      </div>
+
+      <div class="owner-header-right">
+        <div class="owner-user-card">
+          <div class="owner-avatar">
+            👑
+          </div>
+          <div class="owner-details">
+            <strong>{{ authService.currentUser()?.first_name }} {{ authService.currentUser()?.last_name }}</strong>
+            <span>{{ authService.currentUser()?.email }}</span>
+            <span class="role-badge">ROOT OWNER PRIVILEGES</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="container owner-main-container">
+    <!-- Management Navigation Tabs -->
+    <div class="owner-tabs-nav-wrapper">
+      <button
+        *ngIf="canScrollLeft()"
+        type="button"
+        class="tab-scroll-arrow left"
+        (click)="scrollTabs('left')"
+        aria-label="Scroll tabs left"
+        title="Scroll tabs left">
+        ‹
+      </button>
+
+      <div class="owner-tabs-bar" #tabsContainer (scroll)="onTabsScroll()">
+        <button
+          class="owner-tab-btn"
+          [class.active]="activeTab() === 'overview'"
+          (click)="switchTab('overview')">
+          <span class="tab-icon">📊</span>
+          <span class="tab-label">Overview &amp; Recent Bookings</span>
+        </button>
+
+        <button
+          class="owner-tab-btn"
+          [class.active]="activeTab() === 'fleet'"
+          (click)="switchTab('fleet')">
+          <span class="tab-icon">🚙</span>
+          <span class="tab-label">Fleet Control</span>
+          <span class="tab-count-badge">{{ fleet().length }}</span>
+        </button>
+
+        <button
+          class="owner-tab-btn"
+          [class.active]="activeTab() === 'branches'"
+          (click)="switchTab('branches')">
+          <span class="tab-icon">🏢</span>
+          <span class="tab-label">Hubs &amp; Yards</span>
+          <span class="tab-count-badge">{{ branches().length }}</span>
+        </button>
+
+        <button
+          class="owner-tab-btn"
+          [class.active]="activeTab() === 'bookings'"
+          (click)="switchTab('bookings')">
+          <span class="tab-icon">🎟️</span>
+          <span class="tab-label">Bookings Management</span>
+          <span class="tab-count-badge">{{ bookings().length }}</span>
+        </button>
+
+        <button
+          class="owner-tab-btn"
+          [class.active]="activeTab() === 'packages'"
+          (click)="switchTab('packages')">
+          <span class="tab-icon">🏔️</span>
+          <span class="tab-label">Expeditions &amp; Trips</span>
+          <span class="tab-count-badge">{{ packages().length }}</span>
+        </button>
+
+        <button
+          class="owner-tab-btn"
+          [class.active]="activeTab() === 'customers'"
+          (click)="switchTab('customers')">
+          <span class="tab-icon">👥</span>
+          <span class="tab-label">Users &amp; KYC</span>
+          <span class="tab-count-badge">{{ customers().length }}</span>
+        </button>
+
+        <button
+          class="owner-tab-btn"
+          [class.active]="activeTab() === 'dispatches'"
+          [class.has-alert]="dispatches().length > 0"
+          (click)="switchTab('dispatches')">
+          <span class="tab-icon">🚨</span>
+          <span class="tab-label">Highway SOS Dispatches</span>
+          <span class="tab-count-badge" [class.alert-badge]="dispatches().length > 0">{{ dispatches().length }}</span>
+        </button>
+      </div>
+
+      <button
+        *ngIf="canScrollRight()"
+        type="button"
+        class="tab-scroll-arrow right"
+        (click)="scrollTabs('right')"
+        aria-label="Scroll tabs right"
+        title="Scroll tabs right">
+        ›
+      </button>
+    </div>
+
+    <!-- TAB 1: EXECUTIVE OVERVIEW -->
+    <div *ngIf="activeTab() === 'overview'" class="tab-pane animate-fade-in">
+      <!-- Top Business KPI Stat Cards -->
+      <div class="kpi-metrics-grid mb-4">
+        <!-- 1. Total Gross Revenue -->
+        <div class="kpi-card revenue-card">
+          <div class="kpi-icon-wrap bg-green-light">
+            💰
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">GROSS REVENUE (PAID)</span>
+            <strong class="kpi-val text-green">&#8377;{{ (analytics()?.financials?.total_revenue || 0) | number }}</strong>
+            <span class="kpi-sub">Avg Trip Value: &#8377;{{ (analytics()?.financials?.average_trip_value || 0) | number }}</span>
+          </div>
+        </div>
+
+        <!-- 2. Fleet Health -->
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap bg-blue-light">
+            🚙
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">FLEET ASSETS</span>
+            <strong class="kpi-val">{{ analytics()?.fleet?.total || 0 }} Vehicles</strong>
+            <span class="kpi-sub">
+              <span class="text-green">{{ analytics()?.fleet?.available || 0 }} Avail</span> &bull; 
+              <span class="text-blue">{{ analytics()?.fleet?.rented || 0 }} Rented</span> &bull; 
+              <span class="text-amber">{{ analytics()?.fleet?.maintenance || 0 }} Maint</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 3. Total Bookings -->
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap bg-purple-light">
+            🎟️
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">TOTAL TRIP RESERVATIONS</span>
+            <strong class="kpi-val">{{ analytics()?.bookings?.total || 0 }} Bookings</strong>
+            <span class="kpi-sub">
+              {{ analytics()?.bookings?.confirmed || 0 }} Active / Confirmed
+            </span>
+          </div>
+        </div>
+
+        <!-- 4. Driver KYC Rate -->
+        <div class="kpi-card">
+          <div class="kpi-icon-wrap bg-gold-light">
+            👥
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">REGISTERED DRIVERS</span>
+            <strong class="kpi-val">{{ analytics()?.customers?.total || 0 }} Users</strong>
+            <span class="kpi-sub">
+              <span class="text-green">{{ analytics()?.customers?.verified_kyc || 0 }} DigiLocker Verified ({{ analytics()?.customers?.kyc_rate || 0 }}%)</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- 5. Open SOS Dispatches -->
+        <div class="kpi-card alert-kpi" [class.has-active-sos]="(analytics()?.support?.active_sos_dispatches || 0) > 0">
+          <div class="kpi-icon-wrap bg-red-light">
+            🚨
+          </div>
+          <div class="kpi-info">
+            <span class="kpi-label">HIGHWAY SOS DISPATCHES</span>
+            <strong class="kpi-val text-red">{{ analytics()?.support?.active_sos_dispatches || 0 }} Active</strong>
+            <span class="kpi-sub">{{ analytics()?.support?.open_tickets || 0 }} Open Help Desk Tickets</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="overview-grid">
+        <!-- Recent Bookings Feed -->
+        <div class="dashboard-panel">
+          <div class="panel-header">
+            <h3>Recent Trip Bookings</h3>
+            <button class="btn-panel-action" (click)="switchTab('bookings')">View All Bookings</button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="owner-table">
+              <thead>
+                <tr>
+                  <th>Booking Ref</th>
+                  <th>Customer</th>
+                  <th>Expedition</th>
+                  <th>Travelers</th>
+                  <th>Total Fare</th>
+                  <th>Status</th>
+                  <th class="chevron-col"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let b of analytics()?.recent_bookings; trackBy: trackById"
+                    class="clickable-row"
+                    tabindex="0"
+                    role="link"
+                    [attr.aria-label]="'View booking ' + b.booking_reference_code"
+                    (click)="navigateToDetail('bookings', b.id)"
+                    (keydown.enter)="navigateToDetail('bookings', b.id)"
+                    (keydown.space)="navigateToDetail('bookings', b.id); $event.preventDefault()">
+                  <td><code class="ref-code">{{ b.booking_reference_code }}</code></td>
+                  <td>
+                    <strong>{{ b.user?.first_name }} {{ b.user?.last_name }}</strong>
+                    <br><small class="text-muted">{{ b.user?.email }}</small>
+                  </td>
+                  <td>{{ b.package?.title }}</td>
+                  <td>{{ b.number_of_travelers }} Person(s)</td>
+                  <td><strong class="text-green">&#8377;{{ b.total_package_amount | number }}</strong></td>
+                  <td>
+                    <span class="status-pill" [ngClass]="b.booking_status">{{ b.booking_status | uppercase }}</span>
+                  </td>
+                  <td class="chevron-col">
+                    <span class="row-chevron" aria-hidden="true">›</span>
+                  </td>
+                </tr>
+                <tr *ngIf="!analytics()?.recent_bookings?.length">
+                  <td colspan="7" class="text-center py-4 text-muted">No recent reservations found.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: FLEET CONTROL -->
+    <div *ngIf="activeTab() === 'fleet'" class="tab-pane animate-fade-in">
+      <div class="dashboard-panel">
+        <div class="panel-header fleet-header-panel">
+          <div>
+            <h3>Self-Drive Fleet Command</h3>
+            <p class="panel-sub">Real-time inventory management, hub assignments, vehicle specifications, and status controls.</p>
+          </div>
+          <button class="btn btn-add-vehicle" (click)="openAddVehicleModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Add Vehicle to Fleet</span>
+          </button>
+        </div>
+
+        <!-- Fleet Stats Counter Bar -->
+        <div class="fleet-stats-strip">
+          <div class="fleet-stat-badge stat-all" [class.active-stat]="fleetStatusFilter() === 'all'" (click)="fleetStatusFilter.set('all')">
+            <span class="stat-count">{{ fleetStats().total }}</span>
+            <span class="stat-lbl">Total Fleet</span>
+          </div>
+          <div class="fleet-stat-badge stat-avail" [class.active-stat]="fleetStatusFilter() === 'available'" (click)="fleetStatusFilter.set('available')">
+            <span class="stat-count">{{ fleetStats().available }}</span>
+            <span class="stat-lbl">Available</span>
+          </div>
+          <div class="fleet-stat-badge stat-rent" [class.active-stat]="fleetStatusFilter() === 'rented'" (click)="fleetStatusFilter.set('rented')">
+            <span class="stat-count">{{ fleetStats().rented }}</span>
+            <span class="stat-lbl">Rented Out</span>
+          </div>
+          <div class="fleet-stat-badge stat-maint" [class.active-stat]="fleetStatusFilter() === 'maintenance'" (click)="fleetStatusFilter.set('maintenance')">
+            <span class="stat-count">{{ fleetStats().maintenance }}</span>
+            <span class="stat-lbl">In Maintenance</span>
+          </div>
+          <div class="fleet-stat-badge stat-inact" [class.active-stat]="fleetStatusFilter() === 'inactive'" (click)="fleetStatusFilter.set('inactive')">
+            <span class="stat-count">{{ fleetStats().inactive }}</span>
+            <span class="stat-lbl">Inactive / Retired</span>
+          </div>
+        </div>
+
+        <!-- Filter & Search Controls Bar -->
+        <div class="fleet-controls-bar">
+          <div class="fleet-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              class="fleet-search-input"
+              [(ngModel)]="fleetSearch"
+              placeholder="Search by plate (e.g. MH 14), VIN, model, color...">
+            <button *ngIf="fleetSearch()" class="btn-clear-search" (click)="fleetSearch.set('')">✕</button>
+          </div>
+
+          <div class="fleet-filter-selects">
+            <select class="fleet-select-filter" [(ngModel)]="fleetStatusFilter">
+              <option value="all">⚡ All Statuses</option>
+              <option value="available">🟢 Available</option>
+              <option value="rented">🔵 Rented</option>
+              <option value="maintenance">🟡 In Maintenance</option>
+              <option value="inactive">⚪ Inactive / Retired</option>
+            </select>
+            <select class="fleet-select-filter" [(ngModel)]="fleetBranchFilter">
+              <option value="all">📍 All Assigned Hubs</option>
+              <option *ngFor="let b of fleetMeta().branches; trackBy: trackById" [value]="b.id">
+                {{ b.branch_name }} ({{ b.city }})
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Fleet Table -->
+        <div class="table-responsive">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th>Registration Plate</th>
+                <th>Model &amp; Category</th>
+                <th>Assigned Hub</th>
+                <th>Odometer &amp; Fuel</th>
+                <th>Status</th>
+                <th>Quick Status</th>
+                <th class="chevron-col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let v of filteredFleet(); trackBy: trackById"
+                  class="clickable-row"
+                  tabindex="0"
+                  role="link"
+                  [attr.aria-label]="'View details for ' + v.registration_number"
+                  (click)="navigateToDetail('fleet', v.id)"
+                  (keydown.enter)="navigateToDetail('fleet', v.id)"
+                  (keydown.space)="navigateToDetail('fleet', v.id); $event.preventDefault()">
+                <td>
+                  <div class="plate-cell">
+                    <strong class="plate-number">{{ v.registration_number }}</strong>
+                    <div class="plate-sub-info">
+                      <span class="color-dot-indicator" [style.background-color]="v.color === 'White' ? '#E2E8F0' : (v.color === 'Desert Gold' ? '#D4A373' : '#2D3748')"></span>
+                      <small class="text-muted">{{ v.color || 'Vehicle' }}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="category-summary-cell">
+                    <strong>{{ v.model?.brand_name }} {{ v.model?.model_name }}</strong>
+                    <div class="vehicle-specs-pills mt-1">
+                      <span class="category-tag">{{ v.category?.name || 'Self-Drive' }}</span>
+                      <span class="spec-tag">&#8377;{{ v.model?.daily_rate | number }}/day</span>
+                      <span class="spec-tag">{{ v.model?.fuel_type | uppercase }} &bull; {{ v.model?.transmission | uppercase }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="hub-summary-cell">
+                    <strong>{{ v.branch?.branch_name }}</strong>
+                    <small class="text-muted d-block">📍 {{ v.branch?.city }}, {{ v.branch?.state }}</small>
+                  </div>
+                </td>
+                <td>
+                  <div class="odo-fuel-cell">
+                    <strong>{{ v.current_odometer_km | number }} KM</strong>
+                    <div class="fuel-bar-wrap" title="Fuel Level: {{ v.fuel_level_percentage || 100 }}%">
+                      <div class="fuel-bar-fill" [style.width.%]="v.fuel_level_percentage || 100" [ngClass]="(v.fuel_level_percentage || 100) < 25 ? 'fuel-low' : 'fuel-ok'"></div>
+                    </div>
+                    <small class="text-muted">Fuel: {{ v.fuel_level_percentage || 100 }}%</small>
+                  </div>
+                </td>
+                <td>
+                  <span class="status-pill" [ngClass]="v.current_status">{{ v.current_status | uppercase }}</span>
+                </td>
+                <td (click)="$event.stopPropagation()">
+                  <div class="status-btn-group">
+                    <button
+                      class="btn-status-act btn-avail"
+                      [disabled]="v.current_status === 'available'"
+                      (click)="changeVehicleStatus(v, 'available'); $event.stopPropagation()"
+                      title="Mark vehicle as available for bookings">
+                      Available
+                    </button>
+                    <button
+                      class="btn-status-act btn-rent"
+                      [disabled]="v.current_status === 'rented'"
+                      (click)="changeVehicleStatus(v, 'rented'); $event.stopPropagation()"
+                      title="Mark vehicle as currently on trip">
+                      Rented
+                    </button>
+                    <button
+                      class="btn-status-act btn-maint"
+                      [disabled]="v.current_status === 'maintenance'"
+                      (click)="changeVehicleStatus(v, 'maintenance'); $event.stopPropagation()"
+                      title="Send vehicle to maintenance/service">
+                      Service
+                    </button>
+                  </div>
+                </td>
+                <td class="chevron-col">
+                  <span class="row-chevron" aria-hidden="true">›</span>
+                </td>
+              </tr>
+              <tr *ngIf="!filteredFleet().length">
+                <td colspan="7" class="text-center py-5 text-muted">
+                  <div class="empty-fleet-state">
+                    <span>🚙</span>
+                    <p>No fleet vehicles match the current filter or search criteria.</p>
+                    <button class="btn btn-secondary btn-sm" (click)="fleetSearch.set(''); fleetStatusFilter.set('all'); fleetBranchFilter.set('all')">
+                      Reset Filters
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: HUBS & BRANCHES MANAGEMENT -->
+    <div *ngIf="activeTab() === 'branches'" class="tab-pane animate-fade-in">
+      <div class="dashboard-panel">
+        <div class="panel-header fleet-header-panel">
+          <div>
+            <h3>Indian Transit Hubs &amp; Dispatch Yards</h3>
+            <p class="panel-sub">Manage physical transit hubs, customer key collection counters, address dispatches, and stationed fleet.</p>
+          </div>
+          <button class="btn btn-add-vehicle" (click)="openAddBranchModal()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Add New Indian Hub</span>
+          </button>
+        </div>
+
+        <!-- Branch Stats Counter Strip -->
+        <div class="fleet-stats-strip">
+          <div class="fleet-stat-badge stat-all">
+            <span class="stat-count">{{ branchStats().total }}</span>
+            <span class="stat-lbl">Total Hubs</span>
+          </div>
+          <div class="fleet-stat-badge stat-avail">
+            <span class="stat-count">{{ branchStats().active }}</span>
+            <span class="stat-lbl">Active Dispatch Yards</span>
+          </div>
+          <div class="fleet-stat-badge stat-rent">
+            <span class="stat-count">{{ branchStats().total_stationed_vehicles }}</span>
+            <span class="stat-lbl">Total Stationed Vehicles</span>
+          </div>
+        </div>
+
+        <!-- Filter & Search Controls Bar -->
+        <div class="fleet-controls-bar">
+          <div class="fleet-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              class="fleet-search-input"
+              [(ngModel)]="branchSearch"
+              placeholder="Search by hub name, city, state, code (e.g. PUN-001)...">
+            <button *ngIf="branchSearch()" class="btn-clear-search" (click)="branchSearch.set('')">✕</button>
+          </div>
+
+          <div class="fleet-filter-selects">
+            <select class="fleet-select-filter" [(ngModel)]="branchCityFilter">
+              <option value="all">📍 All Cities</option>
+              <option *ngFor="let city of hubCities()" [value]="city">{{ city }}</option>
+            </select>
+            <select class="fleet-select-filter" [(ngModel)]="branchStatusFilter">
+              <option value="all">⚡ All Statuses</option>
+              <option value="active">🟢 Operational Hubs</option>
+              <option value="inactive">⚪ Standby / Inactive</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Branches Table -->
+        <div class="table-responsive">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th>Hub Name &amp; Code</th>
+                <th>City / Region</th>
+                <th>Stationed Vehicles</th>
+                <th>Operational Summary</th>
+                <th>Hub Status</th>
+                <th class="chevron-col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let b of filteredBranches(); trackBy: trackById"
+                  class="clickable-row"
+                  tabindex="0"
+                  role="link"
+                  [attr.aria-label]="'View details for ' + b.branch_name"
+                  (click)="navigateToDetail('branches', b.id)"
+                  (keydown.enter)="navigateToDetail('branches', b.id)"
+                  (keydown.space)="navigateToDetail('branches', b.id); $event.preventDefault()">
+                <td>
+                  <div class="branch-name-cell">
+                    <strong class="branch-title-text">{{ b.branch_name }}</strong>
+                    <div class="branch-code-badge">
+                      <code>{{ b.branch_code || 'HUB' }}</code>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <strong>{{ b.city }}</strong>
+                  <br><small class="text-muted">{{ b.state }}, {{ b.country || 'India' }}</small>
+                </td>
+                <td>
+                  <div class="stationed-fleet-pill" [class.has-fleet]="(b.vehicle_count || 0) > 0">
+                    <span class="fleet-icon">🚙</span>
+                    <strong>{{ b.vehicle_count || 0 }} Vehicles</strong>
+                    <small *ngIf="b.available_vehicles !== undefined">({{ b.available_vehicles }} Avail)</small>
+                  </div>
+                </td>
+                <td>
+                  <div class="hub-summary-cell">
+                    <strong>📞 {{ formatPhoneNumber(b.contact_phone) }}</strong>
+                    <small class="text-muted d-block text-truncate" style="max-width: 260px;" [title]="b.street_address || b.address">
+                      📍 {{ b.street_address || b.address }}
+                    </small>
+                  </div>
+                </td>
+                <td (click)="$event.stopPropagation()">
+                  <button
+                    class="btn-status-act"
+                    [ngClass]="b.is_active ? 'btn-avail' : 'btn-maint'"
+                    (click)="toggleBranchActive(b); $event.stopPropagation()"
+                    title="Click to toggle active status">
+                    {{ b.is_active ? '● OPERATIONAL' : '○ STANDBY' }}
+                  </button>
+                </td>
+                <td class="chevron-col">
+                  <span class="row-chevron" aria-hidden="true">›</span>
+                </td>
+              </tr>
+              <tr *ngIf="!filteredBranches().length">
+                <td colspan="6" class="text-center py-5 text-muted">
+                  <div class="empty-fleet-state">
+                    <span>🏢</span>
+                    <p>No transit hubs found matching your search.</p>
+                    <button class="btn btn-secondary btn-sm" (click)="branchSearch.set(''); branchCityFilter.set('all')">
+                      Reset Search
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: BOOKINGS MANAGEMENT -->
+    <div *ngIf="activeTab() === 'bookings'" class="tab-pane animate-fade-in">
+      <!-- KPI Stats Summary Grid -->
+      <div class="booking-kpi-grid">
+        <div class="booking-kpi-card">
+          <div class="kpi-icon-box bg-emerald">📋</div>
+          <div class="kpi-info">
+            <span class="kpi-title">Total Bookings</span>
+            <strong class="kpi-val">{{ bookingStats().total }}</strong>
+            <small class="kpi-sub">All-Time Reservations</small>
+          </div>
+        </div>
+
+        <div class="booking-kpi-card">
+          <div class="kpi-icon-box bg-blue">🚀</div>
+          <div class="kpi-info">
+            <span class="kpi-title">Active Expeditions</span>
+            <strong class="kpi-val text-blue">{{ bookingStats().in_progress }}</strong>
+            <small class="kpi-sub">Vehicles On The Highway</small>
+          </div>
+        </div>
+
+        <div class="booking-kpi-card">
+          <div class="kpi-icon-box bg-amber">⏳</div>
+          <div class="kpi-info">
+            <span class="kpi-title">Pending / Upcoming</span>
+            <strong class="kpi-val text-amber">{{ bookingStats().confirmed + bookingStats().pending }}</strong>
+            <small class="kpi-sub">{{ bookingStats().pending }} Pending Approval</small>
+          </div>
+        </div>
+
+        <div class="booking-kpi-card">
+          <div class="kpi-icon-box bg-purple">✅</div>
+          <div class="kpi-info">
+            <span class="kpi-title">Completed Trips</span>
+            <strong class="kpi-val text-purple">{{ bookingStats().completed }}</strong>
+            <small class="kpi-sub">Returned &amp; Audited</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="dashboard-panel">
+        <div class="panel-header">
+          <div>
+            <h3>All Customer Reservations &amp; Expeditions</h3>
+            <p class="panel-sub">Manage traveler dossiers, allocate fleet vehicles, clear dispatches, inspect return check-ins, and settle refunds.</p>
+          </div>
+          <div class="panel-header-actions">
+            <button class="btn btn-secondary btn-sm" (click)="loadBookings()" title="Refresh Bookings">
+              🔄 Refresh List
+            </button>
+          </div>
+        </div>
+
+        <!-- Advanced Search & Filter Bar -->
+        <div class="fleet-controls-bar">
+          <div class="fleet-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              class="fleet-search-input"
+              placeholder="Search by Ref Code, Driver Name, Email, Phone, Route, Plate..."
+              [(ngModel)]="bookingSearch">
+            <button *ngIf="bookingSearch()" class="btn-clear-search" (click)="bookingSearch.set('')">✕</button>
+          </div>
+
+          <div class="fleet-filter-selects">
+            <!-- Status Filter -->
+            <select
+              class="fleet-select-filter"
+              [(ngModel)]="bookingStatusFilter">
+              <option value="all">⚡ All Statuses ({{ bookingStats().total }})</option>
+              <option value="pending">⏳ Pending Approval ({{ bookingStats().pending }})</option>
+              <option value="confirmed">🟢 Confirmed ({{ bookingStats().confirmed }})</option>
+              <option value="in_progress">🔵 In Progress ({{ bookingStats().in_progress }})</option>
+              <option value="completed">✅ Completed ({{ bookingStats().completed }})</option>
+              <option value="cancelled">❌ Cancelled ({{ bookingStats().cancelled }})</option>
+            </select>
+
+            <!-- Transit Hub Filter -->
+            <select
+              class="fleet-select-filter"
+              [(ngModel)]="bookingHubFilter">
+              <option value="all">📍 All Locations</option>
+              <option *ngFor="let br of branches(); trackBy: trackById" [value]="br.id">
+                {{ br.city }} - {{ br.branch_name }}
+              </option>
+            </select>
+
+            <!-- Payment Filter -->
+            <select
+              class="fleet-select-filter"
+              [(ngModel)]="bookingPaymentFilter">
+              <option value="all">💳 All Payments</option>
+              <option value="paid">Paid</option>
+              <option value="pending">Payment Pending</option>
+              <option value="partially_paid">Partially Paid</option>
+              <option value="refunded">Refunded / Settled</option>
+              <option value="partially_refunded">Partially Refunded</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Table View -->
+        <div class="table-responsive">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th>Booking Ref</th>
+                <th>Customer / Driver</th>
+                <th>Expedition</th>
+                <th>Schedule</th>
+                <th>Status &amp; Fare</th>
+                <th class="chevron-col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let b of filteredBookings(); trackBy: trackById"
+                  class="clickable-row"
+                  tabindex="0"
+                  role="link"
+                  [attr.aria-label]="'View booking ' + b.booking_reference_code"
+                  (click)="navigateToDetail('bookings', b.id)"
+                  (keydown.enter)="navigateToDetail('bookings', b.id)"
+                  (keydown.space)="navigateToDetail('bookings', b.id); $event.preventDefault()">
+                <!-- 1. Ref Code -->
+                <td>
+                  <div class="ref-code-cell">
+                    <code class="ref-code" (click)="copyToClipboard(b.booking_reference_code, 'Reference Code'); $event.stopPropagation()" title="Click to copy">
+                      {{ b.booking_reference_code }}
+                    </code>
+                    <small class="text-muted d-block mt-1">{{ b.created_at | date:'shortDate' }}</small>
+                  </div>
+                </td>
+
+                <!-- 2. Customer / Driver & KYC -->
+                <td>
+                  <div class="driver-profile-cell">
+                    <strong>{{ b.user?.first_name }} {{ b.user?.last_name }}</strong>
+                    <div class="driver-contact-sub">
+                      <small class="text-muted">✉️ {{ b.user?.email }}</small>
+                    </div>
+                    <div class="kyc-badge-pill" [ngClass]="b.driving_license?.verification_status === 'verified' || b.user?.kyc_status === 'verified' ? 'kyc-ok' : 'kyc-pending'">
+                      <span>{{ b.driving_license?.verification_status === 'verified' || b.user?.kyc_status === 'verified' ? '✓ DL Verified' : '⏳ KYC Pending' }}</span>
+                    </div>
+                  </div>
+                </td>
+
+                <!-- 3. Expedition Route -->
+                <td>
+                  <div class="expedition-route-cell">
+                    <strong>{{ b.package?.title }}</strong>
+                    <small class="text-muted d-block">📍 {{ b.origin_branch?.city || 'Main Hub' }}</small>
+                    <small class="text-muted" *ngIf="b.number_of_travelers">👥 {{ b.number_of_travelers }} Traveler(s)</small>
+                  </div>
+                </td>
+
+                <!-- 4. Departure Timeline -->
+                <td>
+                  <div class="departure-timeline-cell">
+                    <span *ngIf="b.slot?.start_date">
+                      <strong>{{ b.slot?.start_date | date:'mediumDate' }}</strong>
+                      <small class="text-muted d-block">&darr; Return</small>
+                      <strong>{{ b.slot?.end_date | date:'mediumDate' }}</strong>
+                    </span>
+                    <span *ngIf="!b.slot?.start_date" class="text-muted">Standard On-Demand</span>
+                  </div>
+                </td>
+
+                <!-- 5. Status & Fare -->
+                <td>
+                  <div class="booking-finance-cell">
+                    <span class="status-pill mb-1" [ngClass]="b.booking_status">
+                      {{ b.booking_status | uppercase }}
+                    </span>
+                    <strong class="text-darkgreen d-block">&#8377;{{ b.total_package_amount | number }}</strong>
+                    <small class="text-muted">{{ b.payment_status | uppercase }}</small>
+                  </div>
+                </td>
+
+                <!-- 6. Chevron -->
+                <td class="chevron-col">
+                  <span class="row-chevron" aria-hidden="true">›</span>
+                </td>
+              </tr>
+
+              <tr *ngIf="!filteredBookings().length">
+                <td colspan="6" class="text-center py-5 text-muted">
+                  <div class="empty-fleet-state">
+                    <span>📋</span>
+                    <p>No trip reservations found matching your current filter criteria.</p>
+                    <button class="btn btn-secondary btn-sm" (click)="bookingSearch.set(''); bookingStatusFilter.set('all'); bookingHubFilter.set('all'); bookingPaymentFilter.set('all')">
+                      Reset Filters
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: EXPEDITIONS & TRIPS PRODUCT CATALOG MANAGEMENT -->
+    <div *ngIf="activeTab() === 'packages'" class="tab-pane animate-fade-in">
+      <div class="dashboard-panel">
+        <div class="panel-header">
+          <div>
+            <h3>🏔️ Expeditions &amp; Trips Product Catalog</h3>
+            <p class="panel-sub">Create, configure, and publish curated self-drive road-trip itineraries, departure schedules, and fleet eligibility.</p>
+          </div>
+          <button class="btn btn-primary btn-sm" (click)="openAddPackageModal()">
+            + Create New Expedition
+          </button>
+        </div>
+
+        <!-- Expedition KPI Stats Ribbon -->
+        <div class="user-stats-ribbon">
+          <div class="ustat-item">
+            <span class="ustat-lbl">Total Expeditions</span>
+            <span class="ustat-val">{{ packageStats().total }}</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Active &amp; Published</span>
+            <span class="ustat-val" style="color: #059669;">{{ packageStats().active }}</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Draft / Inactive</span>
+            <span class="ustat-val" style="color: #6B7280;">{{ packageStats().inactive }}</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Featured Trips</span>
+            <span class="ustat-val" style="color: #D97706;">{{ packageStats().featured }} ⭐</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Departure Slots</span>
+            <span class="ustat-val" style="color: #2563EB;">{{ packageStats().total_slots }}</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Booked Travelers</span>
+            <span class="ustat-val" style="color: #7C3AED;">{{ packageStats().total_travelers_booked }} Pax</span>
+          </div>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="fleet-controls-bar">
+          <div class="fleet-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              placeholder="Search expeditions by title, region, overview..."
+              [(ngModel)]="packageSearch"
+              class="fleet-search-input" />
+            <button *ngIf="packageSearch()" class="btn-clear-search" (click)="packageSearch.set('')">✕</button>
+          </div>
+
+          <div class="fleet-filter-selects">
+            <!-- Region Filter -->
+            <select
+              [(ngModel)]="packageRegionFilter"
+              class="fleet-select-filter">
+              <option value="all">📍 All Regions</option>
+              <option *ngFor="let reg of packageRegions(); trackBy: trackByValue" [value]="reg">{{ reg }}</option>
+            </select>
+
+            <!-- Difficulty Filter -->
+            <select
+              [(ngModel)]="packageDifficultyFilter"
+              class="fleet-select-filter">
+              <option value="all">⚡ All Difficulties</option>
+              <option value="easy">🟢 Easy Trail</option>
+              <option value="moderate">🟡 Moderate</option>
+              <option value="challenging">🔴 Challenging 4x4</option>
+            </select>
+
+            <!-- Status Filter -->
+            <select
+              [(ngModel)]="packageStatusFilter"
+              class="fleet-select-filter">
+              <option value="all">📋 All Statuses</option>
+              <option value="active">🟢 Active &amp; Published</option>
+              <option value="inactive">⚪ Draft / Inactive</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Expeditions Data Table -->
+        <div class="table-responsive mt-3">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Expedition Product</th>
+                <th>Region &amp; Difficulty</th>
+                <th>Duration &amp; Itinerary</th>
+                <th>Base Price</th>
+                <th>Catalog Status</th>
+                <th class="chevron-col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let pkg of filteredPackages(); trackBy: trackById"
+                  class="clickable-row"
+                  tabindex="0"
+                  role="link"
+                  [attr.aria-label]="'View details for ' + pkg.title"
+                  (click)="navigateToDetail('packages', pkg.id)"
+                  (keydown.enter)="navigateToDetail('packages', pkg.id)"
+                  (keydown.space)="navigateToDetail('packages', pkg.id); $event.preventDefault()">
+                <!-- Expedition Info -->
+                <td>
+                  <div class="vehicle-cell">
+                    <img [src]="pkg.cover_image_url || '/images/placeholder-expedition.svg'" alt="{{ pkg.title }}" class="vehicle-thumb-sm" />
+                    <div>
+                      <div class="d-flex align-items-center gap-1">
+                        <strong class="package-cell-title">{{ pkg.title }}</strong>
+                        <span *ngIf="pkg.is_featured" class="star-badge" title="Featured Package">⭐</span>
+                      </div>
+                      <span class="text-muted small">/packages/{{ pkg.slug }}</span>
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Region & Difficulty -->
+                <td>
+                  <span class="region-badge">{{ pkg.destination_region }}</span>
+                  <div class="mt-1">
+                    <span class="badge" [ngClass]="{
+                      'badge-success': pkg.difficulty_level === 'easy',
+                      'badge-info': pkg.difficulty_level === 'moderate',
+                      'badge-warning': pkg.difficulty_level === 'challenging'
+                    }">
+                      {{ pkg.difficulty_level | uppercase }}
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Duration & Itinerary -->
+                <td>
+                  <span class="duration-pill">{{ pkg.duration_days }}D / {{ pkg.duration_nights }}N</span>
+                  <small class="text-muted d-block mt-1">
+                    📍 {{ pkg.itinerary_days_count || pkg.itineraries?.length || 0 }} Stages &bull; 📅 {{ pkg.departure_slots_count || pkg.departure_slots?.length || 0 }} Dates
+                  </small>
+                </td>
+
+                <!-- Base Price -->
+                <td>
+                  <strong class="text-primary">₹{{ pkg.base_price_per_person | number }}</strong>
+                  <div class="text-muted small">per traveler</div>
+                </td>
+
+                <!-- Status Toggle -->
+                <td (click)="$event.stopPropagation()">
+                  <button
+                    type="button"
+                    class="badge btn-status-toggle"
+                    [class.badge-success]="pkg.is_active"
+                    [class.badge-secondary]="!pkg.is_active"
+                    (click)="togglePackageStatus(pkg); $event.stopPropagation()"
+                    title="Click to toggle publish status">
+                    {{ pkg.is_active ? '● PUBLISHED' : '○ DRAFT' }}
+                  </button>
+                </td>
+
+                <!-- Chevron -->
+                <td class="chevron-col">
+                  <span class="row-chevron" aria-hidden="true">›</span>
+                </td>
+              </tr>
+
+              <!-- Empty State -->
+              <tr *ngIf="!filteredPackages().length">
+                <td colspan="6" class="text-center py-5 text-muted">
+                  <div class="empty-fleet-state">
+                    <span>🏔️</span>
+                    <p>No expeditions or road-trip packages found matching your criteria.</p>
+                    <button class="btn btn-secondary btn-sm" (click)="packageSearch.set(''); packageRegionFilter.set('all'); packageDifficultyFilter.set('all'); packageStatusFilter.set('all')">
+                      Reset Filters
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: USER & MEMBER MANAGEMENT (KYC & ROLES) -->
+    <div *ngIf="activeTab() === 'customers'" class="tab-pane animate-fade-in">
+      <div class="dashboard-panel">
+        <div class="panel-header">
+          <div>
+            <h3>User &amp; Access Management</h3>
+            <p class="panel-sub">Manage platform accounts, administrative roles, access status, and driver KYC verification.</p>
+          </div>
+          <button class="btn btn-primary btn-sm" (click)="openCreateUserModal()">
+            + Add New User / Staff
+          </button>
+        </div>
+
+        <!-- User KPI Stats Ribbon -->
+        <div class="user-stats-ribbon mb-3">
+          <div class="ustat-item">
+            <span class="ustat-lbl">TOTAL ACCOUNTS</span>
+            <strong class="ustat-val">{{ userStats().total }}</strong>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">CUSTOMERS</span>
+            <strong class="ustat-val text-blue">{{ userStats().customers }}</strong>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">STAFF &amp; ADMINS</span>
+            <strong class="ustat-val text-purple">{{ userStats().staff_admins }}</strong>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">KYC VERIFIED</span>
+            <strong class="ustat-val text-green">{{ userStats().verified_kyc }}</strong>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">PENDING REVIEW</span>
+            <strong class="ustat-val text-amber">{{ userStats().pending_kyc }}</strong>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">SUSPENDED / BLOCKED</span>
+            <strong class="ustat-val text-red">{{ userStats().suspended_or_blocked }}</strong>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="fleet-controls-bar">
+          <div class="fleet-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              class="fleet-search-input"
+              placeholder="Search by name, email, phone, or license..."
+              [(ngModel)]="userSearch"
+              name="userSearch">
+            <button
+              type="button"
+              class="btn-clear-search"
+              *ngIf="userSearch()"
+              (click)="userSearch.set('')">✕</button>
+          </div>
+
+          <div class="fleet-filter-selects">
+            <select class="fleet-select-filter" [(ngModel)]="userRoleFilter" name="userRoleFilter">
+              <option value="all">All Roles ({{ customers().length }})</option>
+              <option value="customer">Customer</option>
+              <option value="staff">Staff</option>
+              <option value="admin">Admin</option>
+              <option value="owner">Owner</option>
+            </select>
+
+            <select class="fleet-select-filter" [(ngModel)]="userStatusFilter" name="userStatusFilter">
+              <option value="all">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+              <option value="blocked">Blocked</option>
+            </select>
+
+            <select class="fleet-select-filter" [(ngModel)]="userKycFilter" name="userKycFilter">
+              <option value="all">All KYC</option>
+              <option value="verified">KYC Verified</option>
+              <option value="pending">Pending Review</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th>Member &amp; Role</th>
+                <th>Contact Details</th>
+                <th>Account Status</th>
+                <th>KYC Status</th>
+                <th class="chevron-col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let c of filteredUsers(); trackBy: trackById"
+                  class="clickable-row"
+                  tabindex="0"
+                  role="link"
+                  [attr.aria-label]="'View profile for ' + c.first_name + ' ' + c.last_name"
+                  (click)="navigateToDetail('customers', c.id)"
+                  (keydown.enter)="navigateToDetail('customers', c.id)"
+                  (keydown.space)="navigateToDetail('customers', c.id); $event.preventDefault()">
+                <td>
+                  <div class="user-cell-meta">
+                    <div class="user-avatar-sm" [ngClass]="c.role">
+                      {{ c.first_name?.charAt(0) || 'U' }}
+                    </div>
+                    <div>
+                      <div class="d-flex align-items-center gap-2">
+                        <strong>{{ c.first_name }} {{ c.last_name }}</strong>
+                        <span class="role-pill" [ngClass]="c.role">{{ c.role | uppercase }}</span>
+                      </div>
+                      <small class="text-muted">Joined {{ c.created_at | date:'mediumDate' }}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span>{{ c.email }}</span>
+                  <br><small class="text-muted">{{ formatPhoneNumber(c.phone_number) }}</small>
+                </td>
+                <td (click)="$event.stopPropagation()">
+                  <!-- Account Status Dropdown -->
+                  <div class="status-dropdown-wrap">
+                    <select
+                      class="status-select-inline"
+                      [ngClass]="c.account_status || 'active'"
+                      [ngModel]="c.account_status || 'active'"
+                      (ngModelChange)="toggleAccountStatus(c, $event)"
+                      (click)="$event.stopPropagation()">
+                      <option value="active">🟢 Active</option>
+                      <option value="suspended">🟡 Suspended</option>
+                      <option value="blocked">🔴 Blocked</option>
+                    </select>
+                  </div>
+                </td>
+                <td>
+                  <div class="docs-summary-cell">
+                    <!-- Dynamic KYC Badge -->
+                    <div *ngIf="c.kyc_status === 'verified'" class="kyc-verified-badge">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                      <span>KYC VERIFIED</span>
+                    </div>
+                    <div *ngIf="c.kyc_status === 'pending'" class="kyc-pending-badge">
+                      <span>⏳ PENDING REVIEW</span>
+                    </div>
+                    <div *ngIf="c.kyc_status === 'rejected'" class="kyc-rejected-badge">
+                      <span>✕ REJECTED</span>
+                    </div>
+
+                    <span *ngIf="c.driving_license" class="doc-mini-tag dl mt-1">
+                      🪪 {{ c.driving_license.license_number }}
+                    </span>
+                  </div>
+                </td>
+                <td class="chevron-col">
+                  <span class="row-chevron" aria-hidden="true">›</span>
+                </td>
+              </tr>
+
+              <tr *ngIf="filteredUsers().length === 0">
+                <td colspan="5" class="text-center py-4 text-muted">
+                  <span>No matching user accounts found.</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- MANUAL KYC & DOCUMENT INSPECTION MODAL -->
+    <div class="modal-backdrop" *ngIf="inspectingCustomer()" (click)="closeInspectKyc()">
+      <div class="modal-card modal-kyc-review" (click)="$event.stopPropagation()">
+        <button class="modal-close-btn" (click)="closeInspectKyc()">&times;</button>
+        
+        <div class="modal-kyc-header">
+          <div class="driver-avatar-circle">
+            {{ inspectingCustomer()?.first_name?.charAt(0) }}
+          </div>
+          <div>
+            <h3 class="modal-title">{{ inspectingCustomer()?.first_name }} {{ inspectingCustomer()?.last_name }}</h3>
+            <p class="modal-subtitle">{{ inspectingCustomer()?.email }} &bull; {{ formatPhoneNumber(inspectingCustomer()?.phone_number) }}</p>
+          </div>
+        </div>
+
+        <div class="kyc-review-body">
+          <!-- 1. Driving Licence Section -->
+          <div class="review-section">
+            <div class="section-title-row">
+              <h4>🇮🇳 Driving Licence (AITP Eligibility)</h4>
+              <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <span *ngIf="inspectingCustomer()?.driving_license?.is_digilocker_verified" class="badge-digilocker">🛡️ DigiLocker Verified (MoRTH)</span>
+                <span class="status-pill" [ngClass]="inspectingCustomer()?.driving_license?.verification_status || 'pending'">
+                  {{ (inspectingCustomer()?.driving_license?.verification_status || 'NOT SUBMITTED') | uppercase }}
+                </span>
+              </div>
+            </div>
+
+            <div class="dl-review-card" *ngIf="inspectingCustomer()?.driving_license">
+              <div class="dl-grid">
+                <div class="dl-cell">
+                  <span class="cell-label">LICENCE NUMBER</span>
+                  <strong class="cell-val">{{ inspectingCustomer()?.driving_license?.license_number }}</strong>
+                </div>
+                <div class="dl-cell">
+                  <span class="cell-label">VEHICLE CLASS</span>
+                  <strong class="cell-val">{{ inspectingCustomer()?.driving_license?.license_category || 'LMV (Car / SUV)' }}</strong>
+                </div>
+                <div class="dl-cell">
+                  <span class="cell-label">ISSUING STATE</span>
+                  <strong class="cell-val">{{ inspectingCustomer()?.driving_license?.issuing_state || 'Maharashtra' }}</strong>
+                </div>
+                <div class="dl-cell">
+                  <span class="cell-label">EXPIRY DATE</span>
+                  <strong class="cell-val">{{ inspectingCustomer()?.driving_license?.expiry_date | date:'mediumDate' }}</strong>
+                </div>
+              </div>
+            </div>
+            <div class="empty-doc-alert" *ngIf="!inspectingCustomer()?.driving_license">
+              <span>⚠️ Driving licence has not yet been submitted by this member.</span>
+            </div>
+          </div>
+
+          <!-- 2. Uploaded Identity Documents (Aadhaar / Passport) -->
+          <div class="review-section" style="margin-top: 1.2rem;">
+            <div class="section-title-row">
+              <h4>📄 Identity Proofs &amp; DigiLocker Documents</h4>
+              <span class="badge-count">{{ inspectingCustomer()?.documents?.length || 0 }} File(s)</span>
+            </div>
+
+            <div class="docs-review-list" *ngIf="inspectingCustomer()?.documents?.length > 0">
+              <div class="doc-review-item" *ngFor="let doc of inspectingCustomer()?.documents; trackBy: trackById">
+                <div class="doc-icon-wrap">{{ doc.is_digilocker_verified ? '🛡️' : '📎' }}</div>
+                <div class="doc-info">
+                  <div class="doc-type-row">
+                    <strong>{{ (doc.document_type === 'national_id' ? 'Aadhaar Card' : (doc.document_type === 'passport' ? 'Passport' : doc.document_type)) | uppercase }}</strong>
+                    <div style="display: flex; gap: 0.4rem; align-items: center;">
+                      <span *ngIf="doc.is_digilocker_verified" class="badge-digilocker">🛡️ DigiLocker UIDAI</span>
+                      <span class="status-pill" [ngClass]="doc.verification_status">{{ doc.verification_status | uppercase }}</span>
+                    </div>
+                  </div>
+                  <span class="doc-num-display">Doc Number: <code>{{ doc.document_number }}</code></span>
+                  <small class="doc-time">Submitted: {{ doc.created_at | date:'medium' }}</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="empty-doc-alert" *ngIf="!inspectingCustomer()?.documents?.length">
+              <span>ℹ️ No additional identity documents uploaded.</span>
+            </div>
+          </div>
+
+          <!-- Current Decision Banner -->
+          <div class="kyc-current-decision" [ngClass]="inspectingCustomer()?.kyc_status">
+            <span>Account KYC Status:</span>
+            <strong>{{ inspectingCustomer()?.kyc_status | uppercase }}</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions kyc-modal-actions">
+          <button class="btn btn-outline btn-sm" (click)="closeInspectKyc()">Close</button>
+          
+          <!-- WHEN VERIFIED: SHOW ONLY APPROVED SIGN -->
+          <div *ngIf="inspectingCustomer()?.kyc_status === 'verified'" class="approved-tag-sign">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span>Approved</span>
+          </div>
+
+          <!-- WHEN REJECTED: SHOW ONLY REJECTED SIGN -->
+          <div *ngIf="inspectingCustomer()?.kyc_status === 'rejected'" class="rejected-tag-sign">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+            <span>Rejected</span>
+          </div>
+
+          <!-- WHEN PENDING: SHOW REJECT & APPROVE BUTTONS -->
+          <ng-container *ngIf="inspectingCustomer()?.kyc_status === 'pending'">
+            <button
+              class="btn btn-danger btn-sm"
+              (click)="rejectCustomerKyc(inspectingCustomer())">
+              ✕ Reject KYC
+            </button>
+            <button
+              class="btn btn-primary btn-sm btn-approve-kyc"
+              (click)="approveCustomerKyc(inspectingCustomer())">
+              ✓ Approve &amp; Verify Member KYC
+            </button>
+          </ng-container>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: HIGHWAY SOS DISPATCHES -->
+    <div *ngIf="activeTab() === 'dispatches'" class="tab-pane animate-fade-in">
+      <div class="dashboard-panel">
+        <div class="panel-header">
+          <div>
+            <h3>24/7 Highway Emergency Patrol Dispatches</h3>
+            <p class="panel-sub">Real-time roadside SOS breakdown dispatches across Indian expressways.</p>
+          </div>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="fleet-controls-bar">
+          <div class="fleet-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              placeholder="Search by ticket ID, location, highway, mechanic..."
+              [(ngModel)]="sosSearch"
+              class="fleet-search-input" />
+            <button *ngIf="sosSearch()" class="btn-clear-search" (click)="sosSearch.set('')">✕</button>
+          </div>
+
+          <div class="fleet-filter-selects">
+            <select
+              [(ngModel)]="sosStatusFilter"
+              class="fleet-select-filter">
+              <option value="all">⚡ All Statuses</option>
+              <option value="pending">⏳ Pending Dispatch</option>
+              <option value="mechanic_en_route">🚚 Mechanic En-Route</option>
+              <option value="arrived_on_scene">🔧 Arrived On Scene</option>
+              <option value="resolved">✅ Resolved</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th>Dispatch Ref / Ticket</th>
+                <th>Highway Location</th>
+                <th>Assigned Patrol Mechanic</th>
+                <th>Dispatch Status</th>
+                <th>Update Patrol Status</th>
+                <th class="chevron-col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let d of filteredDispatches(); trackBy: trackById"
+                  class="clickable-row"
+                  tabindex="0"
+                  role="link"
+                  [attr.aria-label]="'View SOS dispatch #' + (d.id?.slice(0,8) || d.ticket_id)"
+                  (click)="navigateToDetail('dispatches', d.id)"
+                  (keydown.enter)="navigateToDetail('dispatches', d.id)"
+                  (keydown.space)="navigateToDetail('dispatches', d.id); $event.preventDefault()">
+                <td>
+                  <code class="ref-code">SOS #{{ d.id?.slice(0,8) }}</code>
+                  <br><small class="text-muted">Ticket ID: {{ d.ticket_id }}</small>
+                </td>
+                <td>
+                  <strong class="text-red">🚨 {{ d.location_description || 'Indian Highway Milepost' }}</strong>
+                  <br><small class="text-muted">GPS: {{ d.gps_latitude }}, {{ d.gps_longitude }}</small>
+                </td>
+                <td>
+                  <strong>{{ d.mechanic_name || 'Highway Patrol Unit' }}</strong>
+                  <br><small class="text-muted">{{ formatPhoneNumber(d.mechanic_phone) }}</small>
+                </td>
+                <td>
+                  <span class="status-pill" [ngClass]="d.status">{{ d.status | uppercase }}</span>
+                </td>
+                <td (click)="$event.stopPropagation()">
+                  <div class="status-btn-group">
+                    <button
+                      class="btn-status-act btn-rent"
+                      [disabled]="d.status === 'mechanic_en_route'"
+                      (click)="changeDispatchStatus(d, 'mechanic_en_route'); $event.stopPropagation()">
+                      En-Route
+                    </button>
+                    <button
+                      class="btn-status-act btn-avail"
+                      [disabled]="d.status === 'arrived_on_scene'"
+                      (click)="changeDispatchStatus(d, 'arrived_on_scene'); $event.stopPropagation()">
+                      On Scene
+                    </button>
+                    <button
+                      class="btn-status-act btn-avail"
+                      [disabled]="d.status === 'resolved'"
+                      (click)="changeDispatchStatus(d, 'resolved'); $event.stopPropagation()">
+                      Resolved
+                    </button>
+                  </div>
+                </td>
+                <td class="chevron-col">
+                  <span class="row-chevron" aria-hidden="true">›</span>
+                </td>
+              </tr>
+              <tr *ngIf="!filteredDispatches().length">
+                <td colspan="6" class="text-center py-4 text-muted">No emergency dispatches found matching your search and filter criteria.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADD / EDIT VEHICLE MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="vehicleModalOpen()" (click)="closeVehicleModal()">
+      <div class="modal-card-custom vehicle-modal-dialog" (click)="$event.stopPropagation()">
+        <!-- Modal Header -->
+        <div class="modal-header-custom">
+          <div class="modal-title-group">
+            <span class="modal-eyebrow">FLEET MANAGEMENT COMMAND</span>
+            <h3>{{ isEditingVehicle() ? 'Edit Vehicle Specifications &amp; Unit' : 'Register New Self-Drive Vehicle to Fleet' }}</h3>
+          </div>
+          <button class="btn-close-modal" (click)="closeVehicleModal()" aria-label="Close modal">&times;</button>
+        </div>
+
+        <!-- Modal Body Form -->
+        <form (submit)="saveVehicleForm($event)" class="vehicle-modal-form">
+          <!-- Alert error message -->
+          <div class="form-alert-error" *ngIf="vehicleFormError()">
+            ⚠️ {{ vehicleFormError() }}
+          </div>
+
+          <!-- SECTION 1: VEHICLE MODEL & SPECS -->
+          <div class="form-section-title">
+            <span>🚗 1. Vehicle Model &amp; Technical Specifications</span>
+          </div>
+
+          <div class="modal-form-grid">
+            <!-- Manufacturer / Brand -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                Manufacturer / Brand <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.brand"
+                name="brand"
+                placeholder="e.g. Tata, Mahindra, Toyota, BMW, Isuzu"
+                required>
+            </div>
+
+            <!-- Model Name & Variant -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                Model Name &amp; Variant <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.model_name"
+                name="model_name"
+                placeholder="e.g. Safari Dark Edition 4x4, Jimny Alpha, Thar Roxx"
+                required>
+            </div>
+
+            <!-- Manufacturing Year -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                Manufacturing Year <span class="required-star">*</span>
+              </label>
+              <input
+                type="number"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.model_year"
+                name="model_year"
+                min="2018"
+                max="2030"
+                placeholder="e.g. 2025"
+                required>
+            </div>
+
+            <!-- Vehicle Category -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                Fleet Category <span class="required-star">*</span>
+              </label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.category_id"
+                name="category_id"
+                required>
+                <option value="" disabled selected>-- Select Fleet Category --</option>
+                <option *ngFor="let c of fleetMeta().categories; trackBy: trackById" [value]="c.id">
+                  {{ c.name }}
+                </option>
+                <option *ngIf="!fleetMeta().categories.length" value="cat-suv-4x4">
+                  4x4 SUVs &amp; Off-Roaders
+                </option>
+              </select>
+            </div>
+
+            <!-- Daily Rental Rate -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                Base Daily Rental Rate (&#8377;/day) <span class="required-star">*</span>
+              </label>
+              <input
+                type="number"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.base_daily_rate"
+                name="base_daily_rate"
+                min="500"
+                step="100"
+                placeholder="e.g. 4500"
+                required>
+            </div>
+
+            <!-- Security Deposit -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                Refundable Security Deposit (&#8377;)
+              </label>
+              <input
+                type="number"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.security_deposit_amount"
+                name="security_deposit_amount"
+                min="0"
+                step="500"
+                placeholder="e.g. 5000">
+            </div>
+
+            <!-- Transmission Type -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Transmission</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.transmission_type"
+                name="transmission_type">
+                <option value="automatic">Automatic Transmission</option>
+                <option value="manual">Manual Transmission</option>
+                <option value="dct">Dual-Clutch (DCT / DSG)</option>
+                <option value="imt">Intelligent Manual (iMT)</option>
+                <option value="cvt">CVT (Continuous Variable)</option>
+              </select>
+            </div>
+
+            <!-- Fuel Type -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Fuel / Propulsion Type</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.fuel_type"
+                name="fuel_type">
+                <option value="diesel">Diesel (High-Torque Turbo)</option>
+                <option value="petrol">Petrol</option>
+                <option value="electric">100% Electric (EV)</option>
+                <option value="hybrid">Strong Hybrid</option>
+                <option value="cng">CNG Hybrid</option>
+              </select>
+            </div>
+
+            <!-- Seating Capacity -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Seating Capacity</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.seating_capacity"
+                name="seating_capacity">
+                <option [ngValue]="2">2-Seater (Adventure Bike / Roadster)</option>
+                <option [ngValue]="4">4-Seater Compact 4x4</option>
+                <option [ngValue]="5">5-Seater SUV / Sedan</option>
+                <option [ngValue]="7">7-Seater Expedition SUV / MPV</option>
+                <option [ngValue]="8">8-Seater Luxury Van</option>
+              </select>
+            </div>
+
+            <!-- Drivetrain -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Drivetrain</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.drivetrain"
+                name="drivetrain">
+                <option value="4WD / 4x4">4WD / 4x4 (High &amp; Low Range)</option>
+                <option value="AWD">AWD (All-Wheel Drive)</option>
+                <option value="RWD">RWD (Rear-Wheel Drive)</option>
+                <option value="FWD">FWD (Front-Wheel Drive)</option>
+              </select>
+            </div>
+
+            <!-- Vehicle Photos Manager (Local Upload & Links via ImageKit) -->
+            <div class="form-group-modal full-width photo-manager-group">
+              <div class="photo-manager-header">
+                <label class="modal-form-label">
+                  📸 Vehicle Showcase Photos (ImageKit CDN Enabled)
+                </label>
+                <span class="photo-count-badge" [class.has-photos]="vehiclePhotos().length > 0">
+                  {{ vehiclePhotos().length }} Photo(s) Attached
+                </span>
+              </div>
+
+              <!-- Upload & Link Input Controls -->
+              <div class="photo-inputs-row">
+                <!-- 1. Local File Upload Button -->
+                <div class="local-upload-box">
+                  <input
+                    type="file"
+                    #fileInput
+                    id="localVehiclePhotosInput"
+                    class="hidden-file-input"
+                    multiple
+                    accept="image/*"
+                    (change)="onLocalPhotosSelected($event)"
+                    [disabled]="isUploadingPhotos()">
+                  <label for="localVehiclePhotosInput" class="btn-browse-photos" [class.uploading]="isUploadingPhotos()">
+                    <span *ngIf="!isUploadingPhotos()">📁 Upload Local Photos</span>
+                    <span *ngIf="isUploadingPhotos()">⏳ Uploading to ImageKit...</span>
+                  </label>
+                </div>
+
+                <!-- 2. Link / URL Input & Add Button -->
+                <div class="url-upload-box">
+                  <input
+                    type="text"
+                    class="modal-form-input url-photo-input"
+                    [(ngModel)]="photoLinkInput"
+                    name="photoLinkInput"
+                    placeholder="Paste photo link(s) (e.g. https://...)"
+                    (keydown.enter)="$event.preventDefault(); addPhotoByUrl()">
+                  <button
+                    type="button"
+                    class="btn-add-url-photo"
+                    (click)="addPhotoByUrl()"
+                    [disabled]="!photoLinkInput().trim()">
+                    ＋ Add Link
+                  </button>
+                </div>
+              </div>
+
+              <!-- Upload Error Alert -->
+              <div class="photo-upload-error-alert" *ngIf="photoUploadError()">
+                ⚠️ {{ photoUploadError() }}
+              </div>
+
+              <!-- Uploading Progress Bar/Notice -->
+              <div class="photo-uploading-indicator animate-pulse" *ngIf="isUploadingPhotos()">
+                <div class="spinner-sm"></div>
+                <span>Uploading and optimizing photos via ImageKit CDN...</span>
+              </div>
+
+              <!-- Photo Gallery Preview Grid -->
+              <div class="photos-preview-gallery" *ngIf="vehiclePhotos().length > 0">
+                <div
+                  *ngFor="let photo of vehiclePhotos(); let idx = index; trackBy: trackByIndex"
+                  class="photo-card-item"
+                  [class.is-primary]="photo.is_primary">
+                  <div class="photo-thumb-wrap">
+                    <img [src]="photo.url" [alt]="'Photo ' + (idx + 1)" class="photo-preview-img" loading="lazy">
+                    <span class="cover-badge" *ngIf="photo.is_primary">⭐ Main Cover</span>
+                    <span class="order-badge" *ngIf="!photo.is_primary">#{{ idx + 1 }}</span>
+                  </div>
+
+                  <div class="photo-card-actions">
+                    <button
+                      type="button"
+                      class="btn-set-cover"
+                      *ngIf="!photo.is_primary"
+                      (click)="setPrimaryPhoto(idx)"
+                      title="Set as Main Cover Photo">
+                      Make Cover
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-remove-photo"
+                      (click)="removePhoto(idx)"
+                      title="Remove Photo">
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Empty Photos Helper Hint -->
+              <div class="empty-photos-hint" *ngIf="vehiclePhotos().length === 0 && !isUploadingPhotos()">
+                <span>ℹ️ No photos added yet. Upload local images or paste links to showcase this vehicle.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: PHYSICAL UNIT REGISTRATION & LOCATION -->
+          <div class="form-section-title">
+            <span>📋 2. Physical Unit Registration &amp; Location</span>
+          </div>
+
+          <div class="modal-form-grid">
+            <!-- Assigned Hub Location -->
+            <div class="form-group-modal full-width">
+              <label class="modal-form-label">
+                Assigned Indian Hub / Base Yard <span class="required-star">*</span>
+              </label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.branch_id"
+                name="branch_id"
+                required>
+                <option value="" disabled>-- Select Assigned Hub --</option>
+                <option *ngFor="let b of fleetMeta().branches; trackBy: trackById" [value]="b.id">
+                  📍 {{ b.branch_name }} &bull; {{ b.city }}, {{ b.state }} ({{ b.address }})
+                </option>
+              </select>
+            </div>
+
+            <!-- License Plate Number -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                Registration Plate (e.g. MH14DE4920) <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input plate-input-style"
+                [(ngModel)]="vehicleFormData.license_plate_number"
+                name="license_plate_number"
+                placeholder="MH 14 AB 1234"
+                required
+                maxlength="15">
+            </div>
+
+            <!-- VIN / Chassis Number -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                VIN / Chassis Number <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input vin-input-style"
+                [(ngModel)]="vehicleFormData.vin_number"
+                name="vin_number"
+                placeholder="MAT14XXXXXXXXXX"
+                required
+                maxlength="20">
+            </div>
+
+            <!-- Vehicle Exterior Color -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Exterior Color</label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.color"
+                name="color"
+                placeholder="e.g. Rocky Black, Desert Gold, Pearl White">
+            </div>
+
+            <!-- Operational Status -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Operational Status</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.operational_status"
+                name="operational_status">
+                <option value="available">Available (Ready for Dispatch)</option>
+                <option value="rented">Rented (Active Expedition)</option>
+                <option value="maintenance">Maintenance / Service Yard</option>
+                <option value="inspection">Inspection / Pre-Delivery Audit</option>
+                <option value="inactive">Inactive / Standby</option>
+              </select>
+            </div>
+
+            <!-- Current Odometer (KM) -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Current Odometer (KM)</label>
+              <input
+                type="number"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.current_odometer_reading"
+                name="current_odometer_reading"
+                min="0"
+                placeholder="1250">
+            </div>
+
+            <!-- Fuel Level Percentage (%) -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Fuel Level: {{ vehicleFormData.fuel_level_percentage || 100 }}%</label>
+              <div class="slider-with-val">
+                <input
+                  type="range"
+                  class="modal-form-slider"
+                  [(ngModel)]="vehicleFormData.fuel_level_percentage"
+                  name="fuel_level_percentage"
+                  min="0"
+                  max="100"
+                  step="5">
+              </div>
+            </div>
+
+          </div>
+
+          <!-- SECTION 3: REGULATORY & COMPLIANCE DOCUMENTS (INDIA-SPECIFIC) -->
+          <div class="form-section-title">
+            <span>📜 3. Regulatory &amp; Compliance Documents (India-Specific)</span>
+          </div>
+
+          <div class="modal-form-grid">
+            <!-- Permit Type -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Commercial Permit Type</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.permit_type"
+                name="permit_type">
+                <option value="AITP (All-India Tourist Permit)">AITP (All-India Tourist Permit) - Recommended</option>
+                <option value="State Tourist Permit">State Tourist Permit</option>
+                <option value="National Goods/Cab Permit">National Goods / Cab Permit</option>
+                <option value="Local Commercial Permit">Local Commercial Permit</option>
+                <option value="Pending Verification">Pending Verification</option>
+              </select>
+            </div>
+
+            <!-- Permit Number -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Permit Number</label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.permit_number"
+                name="permit_number"
+                placeholder="DL/AITP/2026/0921">
+            </div>
+
+            <!-- Permit Expiry Date -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Permit Validity Expiry</label>
+              <input
+                type="date"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.permit_expiry_date"
+                name="permit_expiry_date">
+            </div>
+
+            <!-- Fitness Certificate Expiry Date -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Commercial Fitness Expiry</label>
+              <input
+                type="date"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.fitness_cert_expiry_date"
+                name="fitness_cert_expiry_date">
+            </div>
+
+            <!-- PUC (Pollution Under Control) Expiry Date -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">PUC (Pollution) Expiry Date</label>
+              <input
+                type="date"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.pollution_cert_expiry_date"
+                name="pollution_cert_expiry_date">
+            </div>
+
+            <!-- Commercial Insurance Policy Number -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Commercial Insurance Policy No.</label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.insurance_policy_number"
+                name="insurance_policy_number"
+                placeholder="HDFC-ERGO-AITP-90214">
+            </div>
+
+            <!-- Insurance Expiry Date -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Insurance Expiry Date</label>
+              <input
+                type="date"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.insurance_expiry_date"
+                name="insurance_expiry_date">
+            </div>
+
+            <!-- Document Uploads Grid (RC, Insurance, Permit, Fitness, PUC) -->
+            <div class="form-group-modal full-width compliance-docs-container">
+              <label class="modal-form-label mb-2">
+                📁 Compliance Document Scans (RC, Insurance, Permit, Fitness, PUC - PDF / Images)
+              </label>
+
+              <div class="doc-upload-grid">
+                <!-- 1. RC Document -->
+                <div class="doc-card">
+                  <div class="doc-header">
+                    <span class="doc-title">🪪 RC (Registration)</span>
+                    <span class="doc-badge" [class.uploaded]="!!vehicleFormData.rc_doc_url">
+                      {{ vehicleFormData.rc_doc_url ? 'Uploaded' : 'Missing' }}
+                    </span>
+                  </div>
+                  <div class="doc-body">
+                    <div class="doc-preview" *ngIf="vehicleFormData.rc_doc_url">
+                      <a [href]="vehicleFormData.rc_doc_url" target="_blank" class="doc-link" rel="noopener">
+                        📄 View RC Document &nearr;
+                      </a>
+                      <button type="button" class="btn-clear-doc" (click)="clearComplianceDoc('rc_doc_url')">✕</button>
+                    </div>
+                    <div class="doc-uploader" *ngIf="!vehicleFormData.rc_doc_url">
+                      <input
+                        type="file"
+                        id="rcDocInput"
+                        class="hidden-file-input"
+                        accept="image/*,application/pdf"
+                        (change)="uploadComplianceDoc($event, 'rc_doc_url')"
+                        [disabled]="isUploadingDoc()['rc_doc_url']">
+                      <label for="rcDocInput" class="btn-upload-doc" [class.uploading]="isUploadingDoc()['rc_doc_url']">
+                        {{ isUploadingDoc()['rc_doc_url'] ? '⏳ Uploading...' : '📎 Upload RC Scan' }}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 2. Commercial Insurance -->
+                <div class="doc-card">
+                  <div class="doc-header">
+                    <span class="doc-title">🛡️ Insurance Policy</span>
+                    <span class="doc-badge" [class.uploaded]="!!vehicleFormData.insurance_doc_url">
+                      {{ vehicleFormData.insurance_doc_url ? 'Uploaded' : 'Missing' }}
+                    </span>
+                  </div>
+                  <div class="doc-body">
+                    <div class="doc-preview" *ngIf="vehicleFormData.insurance_doc_url">
+                      <a [href]="vehicleFormData.insurance_doc_url" target="_blank" class="doc-link" rel="noopener">
+                        📄 View Insurance Doc &nearr;
+                      </a>
+                      <button type="button" class="btn-clear-doc" (click)="clearComplianceDoc('insurance_doc_url')">✕</button>
+                    </div>
+                    <div class="doc-uploader" *ngIf="!vehicleFormData.insurance_doc_url">
+                      <input
+                        type="file"
+                        id="insDocInput"
+                        class="hidden-file-input"
+                        accept="image/*,application/pdf"
+                        (change)="uploadComplianceDoc($event, 'insurance_doc_url')"
+                        [disabled]="isUploadingDoc()['insurance_doc_url']">
+                      <label for="insDocInput" class="btn-upload-doc" [class.uploading]="isUploadingDoc()['insurance_doc_url']">
+                        {{ isUploadingDoc()['insurance_doc_url'] ? '⏳ Uploading...' : '📎 Upload Policy' }}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. Permit Document -->
+                <div class="doc-card">
+                  <div class="doc-header">
+                    <span class="doc-title">🗺️ AITP / Permit</span>
+                    <span class="doc-badge" [class.uploaded]="!!vehicleFormData.permit_doc_url">
+                      {{ vehicleFormData.permit_doc_url ? 'Uploaded' : 'Missing' }}
+                    </span>
+                  </div>
+                  <div class="doc-body">
+                    <div class="doc-preview" *ngIf="vehicleFormData.permit_doc_url">
+                      <a [href]="vehicleFormData.permit_doc_url" target="_blank" class="doc-link" rel="noopener">
+                        📄 View Permit &nearr;
+                      </a>
+                      <button type="button" class="btn-clear-doc" (click)="clearComplianceDoc('permit_doc_url')">✕</button>
+                    </div>
+                    <div class="doc-uploader" *ngIf="!vehicleFormData.permit_doc_url">
+                      <input
+                        type="file"
+                        id="permitDocInput"
+                        class="hidden-file-input"
+                        accept="image/*,application/pdf"
+                        (change)="uploadComplianceDoc($event, 'permit_doc_url')"
+                        [disabled]="isUploadingDoc()['permit_doc_url']">
+                      <label for="permitDocInput" class="btn-upload-doc" [class.uploading]="isUploadingDoc()['permit_doc_url']">
+                        {{ isUploadingDoc()['permit_doc_url'] ? '⏳ Uploading...' : '📎 Upload Permit' }}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4. Fitness Certificate -->
+                <div class="doc-card">
+                  <div class="doc-header">
+                    <span class="doc-title">⚙️ Fitness Cert</span>
+                    <span class="doc-badge" [class.uploaded]="!!vehicleFormData.fitness_doc_url">
+                      {{ vehicleFormData.fitness_doc_url ? 'Uploaded' : 'Missing' }}
+                    </span>
+                  </div>
+                  <div class="doc-body">
+                    <div class="doc-preview" *ngIf="vehicleFormData.fitness_doc_url">
+                      <a [href]="vehicleFormData.fitness_doc_url" target="_blank" class="doc-link" rel="noopener">
+                        📄 View Fitness &nearr;
+                      </a>
+                      <button type="button" class="btn-clear-doc" (click)="clearComplianceDoc('fitness_doc_url')">✕</button>
+                    </div>
+                    <div class="doc-uploader" *ngIf="!vehicleFormData.fitness_doc_url">
+                      <input
+                        type="file"
+                        id="fitnessDocInput"
+                        class="hidden-file-input"
+                        accept="image/*,application/pdf"
+                        (change)="uploadComplianceDoc($event, 'fitness_doc_url')"
+                        [disabled]="isUploadingDoc()['fitness_doc_url']">
+                      <label for="fitnessDocInput" class="btn-upload-doc" [class.uploading]="isUploadingDoc()['fitness_doc_url']">
+                        {{ isUploadingDoc()['fitness_doc_url'] ? '⏳ Uploading...' : '📎 Upload Fitness' }}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 5. PUC Document -->
+                <div class="doc-card">
+                  <div class="doc-header">
+                    <span class="doc-title">🌿 PUC Cert</span>
+                    <span class="doc-badge" [class.uploaded]="!!vehicleFormData.puc_doc_url">
+                      {{ vehicleFormData.puc_doc_url ? 'Uploaded' : 'Missing' }}
+                    </span>
+                  </div>
+                  <div class="doc-body">
+                    <div class="doc-preview" *ngIf="vehicleFormData.puc_doc_url">
+                      <a [href]="vehicleFormData.puc_doc_url" target="_blank" class="doc-link" rel="noopener">
+                        📄 View PUC &nearr;
+                      </a>
+                      <button type="button" class="btn-clear-doc" (click)="clearComplianceDoc('puc_doc_url')">✕</button>
+                    </div>
+                    <div class="doc-uploader" *ngIf="!vehicleFormData.puc_doc_url">
+                      <input
+                        type="file"
+                        id="pucDocInput"
+                        class="hidden-file-input"
+                        accept="image/*,application/pdf"
+                        (change)="uploadComplianceDoc($event, 'puc_doc_url')"
+                        [disabled]="isUploadingDoc()['puc_doc_url']">
+                      <label for="pucDocInput" class="btn-upload-doc" [class.uploading]="isUploadingDoc()['puc_doc_url']">
+                        {{ isUploadingDoc()['puc_doc_url'] ? '⏳ Uploading...' : '📎 Upload PUC' }}
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 4: TELEMATICS & HARDWARE TRACKING -->
+          <div class="form-section-title">
+            <span>🛰️ 4. Telematics &amp; Hardware Tracking</span>
+          </div>
+
+          <div class="modal-form-grid">
+            <!-- GPS Device IMEI -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">GPS Tracker Device IMEI</label>
+              <input
+                type="text"
+                class="modal-form-input font-mono-style"
+                [(ngModel)]="vehicleFormData.gps_device_imei"
+                name="gps_device_imei"
+                placeholder="869402049182741">
+            </div>
+
+            <!-- GPS Vendor / Platform -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">GPS Telematics Vendor</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.gps_vendor"
+                name="gps_vendor">
+                <option value="Airtel IoT">Airtel IoT Fleet Hub</option>
+                <option value="MapmyIndia">MapmyIndia Fleet Engine</option>
+                <option value="Teltonika">Teltonika Telematics (OBD-II)</option>
+                <option value="TrackSolid">TrackSolid Pro GPS</option>
+                <option value="LocoNav">LocoNav Telematics</option>
+                <option value="Other">Other / Custom Tracker</option>
+              </select>
+            </div>
+
+            <!-- FASTag ID / Tag Barcode -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">FASTag Tag ID / EPC</label>
+              <input
+                type="text"
+                class="modal-form-input font-mono-style"
+                [(ngModel)]="vehicleFormData.fastag_tag_id"
+                name="fastag_tag_id"
+                placeholder="34161FA820328901">
+            </div>
+
+            <!-- FASTag Issuer Bank -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">FASTag Issuer Bank</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.fastag_bank"
+                name="fastag_bank">
+                <option value="ICICI Bank FASTag">ICICI Bank FASTag</option>
+                <option value="HDFC Bank FASTag">HDFC Bank FASTag</option>
+                <option value="IDFC First FASTag">IDFC FIRST Bank FASTag</option>
+                <option value="Paytm Payments FASTag">Paytm Payments Bank FASTag</option>
+                <option value="State Bank of India (SBI)">State Bank of India (SBI)</option>
+                <option value="Axis Bank FASTag">Axis Bank FASTag</option>
+              </select>
+            </div>
+
+            <!-- Speed Governor Limit (km/h) -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Speed Governor Limit (km/h)</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.speed_governor_limit_kmh"
+                name="speed_governor_limit_kmh">
+                <option [ngValue]="80">80 km/h (State Commercial Standard)</option>
+                <option [ngValue]="100">100 km/h (Expressway Standard)</option>
+                <option [ngValue]="120">120 km/h (Self-Drive Expedition Max)</option>
+                <option [ngValue]="60">60 km/h (City / Eco Restricted)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- SECTION 5: RENTAL PRICING & USAGE CONSTRAINTS -->
+          <div class="form-section-title">
+            <span>⛽ 5. Rental Pricing &amp; Usage Constraints</span>
+          </div>
+
+          <div class="modal-form-grid">
+            <!-- Free Daily Kilometres Quota -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Free Kilometres Quota (KM / Day)</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.daily_km_limit"
+                name="daily_km_limit">
+                <option [ngValue]="300">300 KM / Day (Standard Quota)</option>
+                <option [ngValue]="200">200 KM / Day (City Explorer)</option>
+                <option [ngValue]="400">400 KM / Day (Expedition Quota)</option>
+                <option [ngValue]="0">Unlimited Kilometres (Zero Quota)</option>
+              </select>
+            </div>
+
+            <!-- Excess KM Rate (₹/KM) -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Excess KM Charge (&yen;/KM)</label>
+              <input
+                type="number"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.excess_km_charge"
+                name="excess_km_charge"
+                min="0"
+                step="1"
+                placeholder="12">
+            </div>
+
+            <!-- Late Return Penalty (₹/Hour) -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Late Return Penalty (&yen;/Hour)</label>
+              <input
+                type="number"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.late_return_fee_hourly"
+                name="late_return_fee_hourly"
+                min="0"
+                step="10"
+                placeholder="250">
+            </div>
+
+            <!-- Fuel Policy -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Vehicle Fuel Policy</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="vehicleFormData.fuel_policy"
+                name="fuel_policy">
+                <option value="same_to_same">Same-to-Same (Return at dispatch level)</option>
+                <option value="full_to_full">Full-to-Full (Delivered full, returned full)</option>
+                <option value="free_fuel">Fuel Included in Trip Package</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- SECTION 6: MAINTENANCE & CONDITION LOGS -->
+          <div class="form-section-title">
+            <span>🔧 6. Maintenance &amp; Condition Logs</span>
+          </div>
+
+          <div class="modal-form-grid">
+            <!-- Next Service Due (KM) -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Next Service Due at Odometer (KM)</label>
+              <input
+                type="number"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.next_service_odometer_km"
+                name="next_service_odometer_km"
+                min="0"
+                placeholder="e.g. 15000">
+            </div>
+
+            <!-- Next Service Due Date -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Next Scheduled Service Date</label>
+              <input
+                type="date"
+                class="modal-form-input"
+                [(ngModel)]="vehicleFormData.next_service_due_date"
+                name="next_service_due_date">
+            </div>
+
+            <!-- Existing Damage Log / Pre-delivery Notes -->
+            <div class="form-group-modal full-width">
+              <label class="modal-form-label">Pre-Existing Damage Log &amp; Inspection Remarks</label>
+              <textarea
+                class="modal-form-textarea"
+                rows="2"
+                [(ngModel)]="vehicleFormData.existing_damage_log"
+                name="existing_damage_log"
+                placeholder="e.g. Minor 2cm scratch on rear left bumper; alloy wheel rim minor scuff; all cabin switches and 4x4 low-range tested & verified clean."></textarea>
+            </div>
+          </div>
+
+          <!-- Modal Action Buttons -->
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" (click)="closeVehicleModal()" [disabled]="isSavingVehicle()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary btn-save-vehicle" [disabled]="isSavingVehicle()">
+              <span *ngIf="!isSavingVehicle()">{{ isEditingVehicle() ? 'Save Vehicle Changes' : 'Add Vehicle to Fleet' }}</span>
+              <span *ngIf="isSavingVehicle()">Saving Vehicle...</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- DELETE VEHICLE CONFIRMATION MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="deleteConfirmOpen()" (click)="closeDeleteConfirm()">
+      <div class="modal-card-custom delete-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="delete-icon-wrapper">
+          🗑️
+        </div>
+        <h3 class="delete-modal-title">Retire &amp; Remove Vehicle?</h3>
+        <p class="delete-modal-sub">
+          Are you sure you want to retire <strong class="text-danger">{{ vehicleToDelete()?.registration_number }}</strong>
+          ({{ vehicleToDelete()?.model?.brand_name }} {{ vehicleToDelete()?.model?.model_name }}) from the active self-drive fleet?
+        </p>
+        <div class="delete-notice-box">
+          <small>⚠️ Note: This action will permanently delist the physical vehicle unit. Existing completed and past trip records will remain archived.</small>
+        </div>
+
+        <div class="modal-actions delete-modal-actions">
+          <button class="btn btn-outline" (click)="closeDeleteConfirm()" [disabled]="isDeletingVehicle()">
+            Keep in Fleet
+          </button>
+          <button class="btn btn-danger" (click)="confirmDeleteVehicle()" [disabled]="isDeletingVehicle()">
+            <span *ngIf="!isDeletingVehicle()">Yes, Retire &amp; Remove Vehicle</span>
+            <span *ngIf="isDeletingVehicle()">Removing...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADD / EDIT BRANCH MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="branchModalOpen()" (click)="closeBranchModal()">
+      <div class="modal-card-custom vehicle-modal-dialog" (click)="$event.stopPropagation()">
+        <!-- Modal Header -->
+        <div class="modal-header-custom">
+          <div class="modal-title-group">
+            <span class="modal-eyebrow">TRANSIT HUB COMMAND</span>
+            <h3>{{ isEditingBranch() ? 'Edit Transit Hub Specifications' : 'Register New Indian Transit Hub' }}</h3>
+          </div>
+          <button class="btn-close-modal" (click)="closeBranchModal()" aria-label="Close modal">&times;</button>
+        </div>
+
+        <!-- Modal Body Form -->
+        <form (submit)="saveBranchForm($event)" class="vehicle-modal-form">
+          <div class="form-alert-error" *ngIf="branchFormError()">
+            ⚠️ {{ branchFormError() }}
+          </div>
+
+          <div class="modal-form-grid">
+            <!-- 1. Hub Name -->
+            <div class="form-group-modal full-width">
+              <label class="modal-form-label">
+                Hub Name / Dispatch Yard Title <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.branch_name"
+                name="branch_name"
+                placeholder="e.g. Pune - Baner Main Yard or Jaipur - Pink City Transit Yard"
+                required>
+            </div>
+
+            <!-- 2. Unique Branch Code -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                Branch Code (e.g. PUN-001)
+              </label>
+              <input
+                type="text"
+                class="modal-form-input plate-input-style"
+                [(ngModel)]="branchFormData.branch_code"
+                name="branch_code"
+                placeholder="PUN-001 (Auto-generated if empty)"
+                maxlength="20">
+            </div>
+
+            <!-- 3. Operational Status -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Operational Status</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="branchFormData.is_active"
+                name="is_active">
+                <option [ngValue]="true">Active (Open for Dispatch &amp; Return)</option>
+                <option [ngValue]="false">Standby / Temporary Inactive</option>
+              </select>
+            </div>
+
+            <!-- 4. City -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                City <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.city"
+                name="city"
+                placeholder="e.g. Pune, Mumbai, Delhi, Jaipur"
+                required>
+            </div>
+
+            <!-- 5. State -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">
+                State <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.state"
+                name="state"
+                placeholder="e.g. Maharashtra, Rajasthan"
+                required>
+            </div>
+
+            <!-- 6. Street Address / Yard Location -->
+            <div class="form-group-modal full-width">
+              <label class="modal-form-label">
+                Street Address / Yard Location <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.street_address"
+                name="street_address"
+                placeholder="e.g. Baner Highstreet, Survey No 45, Near Highway Toll"
+                required>
+            </div>
+
+            <!-- 7. Postal PIN Code -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Postal PIN Code</label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.postal_code"
+                name="postal_code"
+                placeholder="411045"
+                maxlength="10">
+            </div>
+
+            <!-- 8. Contact Phone -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Dispatch Desk Phone (+91)</label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.contact_phone"
+                name="contact_phone"
+                placeholder="+91 79846 22267">
+            </div>
+
+            <!-- 9. Contact Email -->
+            <div class="form-group-modal full-width">
+              <label class="modal-form-label">Hub Email Address</label>
+              <input
+                type="email"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.contact_email"
+                name="contact_email"
+                placeholder="hub.pune@drivemate.in">
+            </div>
+          </div>
+
+          <!-- Modal Actions -->
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" (click)="closeBranchModal()" [disabled]="isSavingBranch()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary btn-save-vehicle" [disabled]="isSavingBranch()">
+              <span *ngIf="!isSavingBranch()">{{ isEditingBranch() ? 'Save Hub Changes' : 'Register Transit Hub' }}</span>
+              <span *ngIf="isSavingBranch()">Saving Hub...</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- COMPREHENSIVE BOOKING DOSSIER & OPERATIONS MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="bookingDetailModalOpen()" (click)="closeBookingDetailModal()">
+      <div class="modal-card-custom booking-dossier-modal" (click)="$event.stopPropagation()">
+        <!-- Modal Header -->
+        <div class="modal-header-custom booking-modal-header">
+          <div class="d-flex align-items-center gap-3">
+            <div class="booking-modal-badge">
+              <span class="ref-tag font-mono-style">{{ selectedBooking()?.booking_reference_code }}</span>
+            </div>
+            <div>
+              <h2 class="modal-title">{{ selectedBooking()?.package?.title || 'Expedition Reservation' }}</h2>
+              <p class="modal-subtitle">
+                Lead Driver: <strong>{{ selectedBooking()?.user?.first_name }} {{ selectedBooking()?.user?.last_name }}</strong>
+                &bull; {{ selectedBooking()?.origin_branch?.city || 'Main Hub' }} Hub
+                &bull; Status: <span class="status-pill" [ngClass]="selectedBooking()?.booking_status">{{ selectedBooking()?.booking_status | uppercase }}</span>
+              </p>
+            </div>
+          </div>
+          <button type="button" class="btn-close-modal" (click)="closeBookingDetailModal()" aria-label="Close">✕</button>
+        </div>
+
+        <!-- Operations Navigation Tabs -->
+        <div class="booking-modal-tabs">
+          <button
+            class="bmodal-tab-btn"
+            [class.active]="bookingDetailActiveTab() === 'dossier'"
+            (click)="switchBookingTab('dossier')">
+            📋 Traveler Dossier &amp; KYC
+          </button>
+          <button
+            class="bmodal-tab-btn"
+            [class.active]="bookingDetailActiveTab() === 'vehicle'"
+            (click)="switchBookingTab('vehicle')">
+            🚗 Fleet Allocation
+            <span *ngIf="!selectedBooking()?.assigned_vehicle" class="tab-warn-dot"></span>
+          </button>
+          <button
+            class="bmodal-tab-btn"
+            [class.active]="bookingDetailActiveTab() === 'dispatch'"
+            (click)="switchBookingTab('dispatch')">
+            🚀 Pre-Trip Dispatch
+          </button>
+          <button
+            class="bmodal-tab-btn"
+            [class.active]="bookingDetailActiveTab() === 'return'"
+            (click)="switchBookingTab('return')">
+            🏁 Return Check-In &amp; Audit
+          </button>
+          <button
+            class="bmodal-tab-btn"
+            [class.active]="bookingDetailActiveTab() === 'refund'"
+            (click)="switchBookingTab('refund')">
+            💰 Deposit &amp; Refund Settlement
+          </button>
+          <button
+            class="bmodal-tab-btn"
+            [class.active]="bookingDetailActiveTab() === 'invoice'"
+            (click)="switchBookingTab('invoice')">
+            📄 Agreement &amp; Invoice
+          </button>
+        </div>
+
+        <!-- Modal Body Container -->
+        <div class="booking-modal-body">
+          <!-- Error banner if any -->
+          <div class="modal-error-banner animate-fade-in" *ngIf="bookingOperationError()">
+            ⚠️ {{ bookingOperationError() }}
+          </div>
+
+          <!-- TAB 1: TRAVELER DOSSIER & KYC -->
+          <div *ngIf="bookingDetailActiveTab() === 'dossier'" class="dossier-tab-content animate-fade-in">
+            <div class="dossier-grid">
+              <!-- Customer Profile Card -->
+              <div class="dossier-card">
+                <div class="dossier-card-header">
+                  <h4>👤 Customer Profile</h4>
+                  <span class="kyc-badge-pill" [ngClass]="selectedBooking()?.user?.kyc_status === 'verified' ? 'kyc-ok' : 'kyc-pending'">
+                    {{ selectedBooking()?.user?.kyc_status === 'verified' ? '✓ Verified Account' : '⏳ Unverified' }}
+                  </span>
+                </div>
+                <div class="dossier-card-body">
+                  <div class="detail-row">
+                    <span class="detail-label">Full Name:</span>
+                    <strong class="detail-val">{{ selectedBooking()?.user?.first_name }} {{ selectedBooking()?.user?.last_name }}</strong>
+                  </div>
+                  <div class="detail-row">
+                    <span class="detail-label">Email Address:</span>
+                    <span class="detail-val">{{ selectedBooking()?.user?.email }}</span>
+                  </div>
+                  <div class="detail-row">
+                    <span class="detail-label">Phone Number:</span>
+                    <strong class="detail-val">{{ formatPhoneNumber(selectedBooking()?.user?.phone_number) }}</strong>
+                  </div>
+                  <div class="detail-row" *ngIf="selectedBooking()?.number_of_travelers">
+                    <span class="detail-label">Party Size:</span>
+                    <span class="detail-val">{{ selectedBooking()?.number_of_travelers }} Traveler(s)</span>
+                  </div>
+                  <div class="detail-row" *ngIf="selectedBooking()?.special_requests">
+                    <span class="detail-label">Special Requests:</span>
+                    <span class="detail-val text-amber font-italic">"{{ selectedBooking()?.special_requests }}"</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Driving License & KYC Verification -->
+              <div class="dossier-card">
+                <div class="dossier-card-header">
+                  <h4>🪪 Driving License Verification</h4>
+                  <span class="kyc-badge-pill" [ngClass]="selectedBooking()?.driving_license?.verification_status === 'verified' ? 'kyc-ok' : 'kyc-pending'">
+                    {{ selectedBooking()?.driving_license?.verification_status === 'verified' ? '✓ DL Approved' : '⏳ Verification Needed' }}
+                  </span>
+                </div>
+                <div class="dossier-card-body">
+                  <div *ngIf="selectedBooking()?.driving_license; else noDl">
+                    <div class="detail-row">
+                      <span class="detail-label">License Number:</span>
+                      <strong class="detail-val font-mono-style">{{ selectedBooking()?.driving_license?.license_number }}</strong>
+                    </div>
+                    <div class="detail-row" *ngIf="selectedBooking()?.driving_license?.issuing_state">
+                      <span class="detail-label">Issuing State:</span>
+                      <span class="detail-val">{{ selectedBooking()?.driving_license?.issuing_state }}</span>
+                    </div>
+                    <div class="detail-row" *ngIf="selectedBooking()?.driving_license?.expiry_date">
+                      <span class="detail-label">DL Expiry:</span>
+                      <span class="detail-val">{{ selectedBooking()?.driving_license?.expiry_date | date:'mediumDate' }}</span>
+                    </div>
+                    <div class="dl-scans-row mt-2" *ngIf="selectedBooking()?.driving_license?.front_image_url || selectedBooking()?.driving_license?.back_image_url">
+                      <a *ngIf="selectedBooking()?.driving_license?.front_image_url" [href]="selectedBooking()?.driving_license?.front_image_url" target="_blank" class="doc-scan-chip">
+                        🔍 Front DL Scan
+                      </a>
+                      <a *ngIf="selectedBooking()?.driving_license?.back_image_url" [href]="selectedBooking()?.driving_license?.back_image_url" target="_blank" class="doc-scan-chip">
+                        🔍 Back DL Scan
+                      </a>
+                    </div>
+                  </div>
+                  <ng-template #noDl>
+                    <div class="no-dl-notice">
+                      <span>⚠️</span>
+                      <p>No driving license uploaded yet by traveler. Request driver to submit DL via customer portal.</p>
+                    </div>
+                  </ng-template>
+                </div>
+              </div>
+            </div>
+
+            <!-- Expedition & Add-on Gear Summary -->
+            <div class="dossier-full-card mt-3">
+              <div class="dossier-card-header">
+                <h4>🎒 Curated Add-on Expedition Gear Attached</h4>
+                <span class="badge-count">{{ selectedBooking()?.add_ons?.length || 0 }} Item(s)</span>
+              </div>
+              <div class="dossier-card-body">
+                <div *ngIf="selectedBooking()?.add_ons?.length; else noAddons">
+                  <table class="nested-mini-table">
+                    <thead>
+                      <tr>
+                        <th>Gear Item</th>
+                        <th>Category</th>
+                        <th>Qty</th>
+                        <th>Unit Price</th>
+                        <th>Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let item of selectedBooking()?.add_ons; trackBy: trackById">
+                        <td><strong>{{ item.gear_name }}</strong></td>
+                        <td><span class="category-tag">{{ item.category }}</span></td>
+                        <td>{{ item.quantity }}</td>
+                        <td>&#8377;{{ item.unit_price | number }}</td>
+                        <td><strong>&#8377;{{ (item.quantity * item.unit_price) | number }}</strong></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <ng-template #noAddons>
+                  <p class="text-muted mb-0 py-2">No extra overland gear or equipment requested for this booking.</p>
+                </ng-template>
+              </div>
+            </div>
+
+            <!-- Quick Status Change in Dossier -->
+            <div class="dossier-full-card mt-3">
+              <div class="dossier-card-header">
+                <h4>⚙️ Expedition Workflow Status Control</h4>
+              </div>
+              <div class="dossier-card-body">
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                  <span>Current Lifecycle State: <strong class="text-dark">{{ selectedBooking()?.booking_status | uppercase }}</strong></span>
+                  <div class="status-btn-group">
+                    <button
+                      class="btn btn-sm btn-outline"
+                      [disabled]="selectedBooking()?.booking_status === 'confirmed'"
+                      (click)="changeBookingStatus(selectedBooking(), 'confirmed')">
+                      Mark Confirmed
+                    </button>
+                    <button
+                      class="btn btn-sm btn-outline"
+                      [disabled]="selectedBooking()?.booking_status === 'in_progress'"
+                      (click)="changeBookingStatus(selectedBooking(), 'in_progress')">
+                      Mark In Progress
+                    </button>
+                    <button
+                      class="btn btn-sm btn-outline"
+                      [disabled]="selectedBooking()?.booking_status === 'completed'"
+                      (click)="changeBookingStatus(selectedBooking(), 'completed')">
+                      Mark Completed
+                    </button>
+                    <button
+                      class="btn btn-sm btn-danger-outline"
+                      [disabled]="selectedBooking()?.booking_status === 'cancelled'"
+                      (click)="changeBookingStatus(selectedBooking(), 'cancelled')">
+                      Cancel Reservation
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: PHYSICAL FLEET ALLOCATION -->
+          <div *ngIf="bookingDetailActiveTab() === 'vehicle'" class="vehicle-tab-content animate-fade-in">
+            <!-- Currently Assigned Vehicle Card -->
+            <div class="assigned-vehicle-showcase mb-4" *ngIf="selectedBooking()?.assigned_vehicle; else noVehicleAssigned">
+              <div class="vehicle-showcase-header">
+                <div class="d-flex align-items-center gap-3">
+                  <div class="vehicle-plate-large">{{ selectedBooking()?.assigned_vehicle?.registration_plate }}</div>
+                  <div>
+                    <h3 class="mb-0">{{ selectedBooking()?.assigned_vehicle?.brand_name }} {{ selectedBooking()?.assigned_vehicle?.model_name }}</h3>
+                    <small class="text-muted">Color: {{ selectedBooking()?.assigned_vehicle?.color || 'Black' }} &bull; Status: {{ selectedBooking()?.assigned_vehicle?.operational_status | uppercase }}</small>
+                  </div>
+                </div>
+                <button class="btn btn-sm btn-outline text-danger" (click)="vehicleToAssignId.set(''); submitAssignVehicle(selectedBooking()?.id)">
+                  ✕ Unassign Vehicle
+                </button>
+              </div>
+
+              <div class="vehicle-telematics-grid mt-3">
+                <div class="telematics-item">
+                  <span class="t-label">Current Odometer</span>
+                  <strong class="t-val">{{ selectedBooking()?.assigned_vehicle?.current_odometer_reading | number }} km</strong>
+                </div>
+                <div class="telematics-item">
+                  <span class="t-label">Fuel Level</span>
+                  <strong class="t-val">{{ selectedBooking()?.assigned_vehicle?.fuel_level_percentage || 100 }}% Tank</strong>
+                </div>
+                <div class="telematics-item">
+                  <span class="t-label">Daily Quota</span>
+                  <strong class="t-val">{{ selectedBooking()?.assigned_vehicle?.daily_km_limit ? selectedBooking()?.assigned_vehicle?.daily_km_limit + ' km/day' : 'Unlimited' }}</strong>
+                </div>
+                <div class="telematics-item">
+                  <span class="t-label">Excess KM Rate</span>
+                  <strong class="t-val">&#8377;{{ selectedBooking()?.assigned_vehicle?.excess_km_charge || 12 }}/km</strong>
+                </div>
+                <div class="telematics-item">
+                  <span class="t-label">GPS IMEI</span>
+                  <strong class="t-val font-mono-style">{{ selectedBooking()?.assigned_vehicle?.gps_device_imei || 'Active Telematics' }}</strong>
+                </div>
+                <div class="telematics-item">
+                  <span class="t-label">FASTag Toll ID</span>
+                  <strong class="t-val font-mono-style">{{ selectedBooking()?.assigned_vehicle?.fastag_tag_id || 'Fastag Tagged' }}</strong>
+                </div>
+              </div>
+            </div>
+
+            <ng-template #noVehicleAssigned>
+              <div class="empty-vehicle-box mb-4">
+                <span class="empty-icon">🚗</span>
+                <h4>No Physical Vehicle Allocated Yet</h4>
+                <p>Select a vehicle stationed at the <strong>{{ selectedBooking()?.origin_branch?.city || 'Origin' }} Hub</strong> below to assign to this expedition.</p>
+              </div>
+            </ng-template>
+
+            <!-- Interactive Vehicle Selector -->
+            <div class="dossier-full-card">
+              <div class="dossier-card-header">
+                <h4>Select &amp; Allocate Vehicle From Fleet</h4>
+                <span class="text-muted">Stationed at {{ selectedBooking()?.origin_branch?.branch_name || 'All Hubs' }}</span>
+              </div>
+              <div class="dossier-card-body">
+                <div class="form-group mb-3">
+                  <label class="modal-form-label">Available Fleet Units</label>
+                  <select
+                    class="modal-form-select"
+                    [ngModel]="vehicleToAssignId()"
+                    (ngModelChange)="vehicleToAssignId.set($event)">
+                    <option value="">-- Choose a Vehicle from Fleet --</option>
+                    <option *ngFor="let veh of selectedBooking()?.available_branch_vehicles; trackBy: trackById" [value]="veh.id">
+                      {{ veh.registration_plate }} &bull; {{ veh.brand }} {{ veh.model_name }} ({{ veh.color }}) &bull; Odo: {{ veh.current_odometer }} km &bull; Fuel: {{ veh.fuel_level }}%
+                    </option>
+                  </select>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                  <button
+                    class="btn btn-primary"
+                    [disabled]="!vehicleToAssignId() || isOperatingBooking()"
+                    (click)="submitAssignVehicle(selectedBooking()?.id)">
+                    <span *ngIf="!isOperatingBooking()">Confirm &amp; Allocate Vehicle</span>
+                    <span *ngIf="isOperatingBooking()">Allocating...</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: PRE-TRIP DISPATCH -->
+          <div *ngIf="bookingDetailActiveTab() === 'dispatch'" class="dispatch-tab-content animate-fade-in">
+            <div class="info-alert-box mb-3">
+              <span>🚀</span>
+              <div>
+                <strong>Pre-Trip Vehicle Clearance Checklist</strong>
+                <p class="mb-0">Record physical starting odometer and fuel reading before handing keys over to the traveler.</p>
+              </div>
+            </div>
+
+            <form (ngSubmit)="submitDispatch(selectedBooking()?.id)">
+              <div class="modal-form-grid">
+                <div class="form-group">
+                  <label class="modal-form-label">Dispatch Date &amp; Time *</label>
+                  <input
+                    type="date"
+                    class="modal-form-input"
+                    [(ngModel)]="dispatchFormData.dispatch_at"
+                    name="dispatch_at"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label class="modal-form-label">Start Odometer Reading (km) *</label>
+                  <input
+                    type="number"
+                    class="modal-form-input"
+                    [(ngModel)]="dispatchFormData.dispatch_odometer"
+                    name="dispatch_odometer"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label class="modal-form-label">Fuel Level at Dispatch (%) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    class="modal-form-input"
+                    [(ngModel)]="dispatchFormData.dispatch_fuel_percentage"
+                    name="dispatch_fuel_percentage"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label class="modal-form-label">Assigned Unit</label>
+                  <input
+                    type="text"
+                    class="modal-form-input bg-light"
+                    [value]="selectedBooking()?.assigned_vehicle?.registration_plate || 'No Vehicle Assigned'"
+                    readonly>
+                </div>
+              </div>
+
+              <div class="form-group mt-3">
+                <label class="modal-form-label">Pre-Trip Dispatch Remarks &amp; Inspection</label>
+                <textarea
+                  class="modal-form-textarea"
+                  rows="3"
+                  [(ngModel)]="dispatchFormData.dispatch_remarks"
+                  name="dispatch_remarks"
+                  placeholder="e.g. Spare tyre checked, jack and toolkit verified, clean cabin, engine oil and coolant topped up."></textarea>
+              </div>
+
+              <div class="form-group mt-3">
+                <label class="modal-form-label">Operator Internal Notes</label>
+                <input
+                  type="text"
+                  class="modal-form-input"
+                  [(ngModel)]="dispatchFormData.operator_notes"
+                  name="operator_notes"
+                  placeholder="Internal operational notes for station staff...">
+              </div>
+
+              <div class="modal-actions mt-4">
+                <button type="button" class="btn btn-outline" (click)="closeBookingDetailModal()">
+                  Cancel
+                </button>
+                <button type="submit" class="btn btn-primary" [disabled]="isOperatingBooking()">
+                  <span *ngIf="!isOperatingBooking()">Clear &amp; Dispatch Expedition 🚀</span>
+                  <span *ngIf="isOperatingBooking()">Dispatching...</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- TAB 4: RETURN CHECK-IN & AUDIT -->
+          <div *ngIf="bookingDetailActiveTab() === 'return'" class="return-tab-content animate-fade-in">
+            <div class="info-alert-box mb-3">
+              <span>🏁</span>
+              <div>
+                <strong>Post-Trip Return Inspection &amp; Excess KM Audit</strong>
+                <p class="mb-0">Enter return odometer and fuel to automatically compute excess distance charges and late return penalties.</p>
+              </div>
+            </div>
+
+            <form (ngSubmit)="submitReturnCheckIn(selectedBooking()?.id)">
+              <div class="modal-form-grid">
+                <div class="form-group">
+                  <label class="modal-form-label">Return Date *</label>
+                  <input
+                    type="date"
+                    class="modal-form-input"
+                    [(ngModel)]="returnFormData.returned_at"
+                    name="returned_at"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label class="modal-form-label">Return Odometer Reading (km) *</label>
+                  <input
+                    type="number"
+                    class="modal-form-input"
+                    [(ngModel)]="returnFormData.return_odometer"
+                    name="return_odometer"
+                    (input)="calculateReturnMetrics()"
+                    required>
+                  <small class="text-muted">Start Odo: {{ selectedBooking()?.dispatch_odometer || 0 }} km</small>
+                </div>
+
+                <div class="form-group">
+                  <label class="modal-form-label">Return Fuel Level (%) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    class="modal-form-input"
+                    [(ngModel)]="returnFormData.return_fuel_percentage"
+                    name="return_fuel_percentage"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label class="modal-form-label">Post-Trip Vehicle Status</label>
+                  <select
+                    class="modal-form-select"
+                    [(ngModel)]="returnFormData.vehicle_operational_status"
+                    name="vehicle_operational_status">
+                    <option value="available">Available (Ready for next trip)</option>
+                    <option value="maintenance">Maintenance / Servicing Required</option>
+                    <option value="cleaning">Cleaning &amp; Sanitization Required</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Automated Computation Summary Card -->
+              <div class="dossier-full-card mt-3 bg-light-card">
+                <div class="dossier-card-header">
+                  <h4>📊 Auto-Calculated Usage Metrics</h4>
+                </div>
+                <div class="dossier-card-body">
+                  <div class="modal-form-grid">
+                    <div class="form-group">
+                      <label class="modal-form-label">Excess KM Travelled</label>
+                      <input
+                        type="number"
+                        class="modal-form-input"
+                        [(ngModel)]="returnFormData.excess_km_travelled"
+                        name="excess_km_travelled"
+                        (input)="calculateReturnMetrics()">
+                    </div>
+
+                    <div class="form-group">
+                      <label class="modal-form-label">Excess KM Charge (&#8377;)</label>
+                      <input
+                        type="number"
+                        class="modal-form-input font-weight-bold text-danger"
+                        [(ngModel)]="returnFormData.excess_km_charge_amount"
+                        name="excess_km_charge_amount">
+                    </div>
+
+                    <div class="form-group">
+                      <label class="modal-form-label">Late Return Hours</label>
+                      <input
+                        type="number"
+                        class="modal-form-input"
+                        [(ngModel)]="returnFormData.late_return_hours"
+                        name="late_return_hours"
+                        (input)="calculateReturnMetrics()">
+                    </div>
+
+                    <div class="form-group">
+                      <label class="modal-form-label">Late Return Penalty (&#8377;)</label>
+                      <input
+                        type="number"
+                        class="modal-form-input font-weight-bold text-danger"
+                        [(ngModel)]="returnFormData.late_return_fee_amount"
+                        name="late_return_fee_amount">
+                    </div>
+                  </div>
+
+                  <div class="modal-form-grid mt-3">
+                    <div class="form-group">
+                      <label class="modal-form-label">Damage Deduction Amount (&#8377;)</label>
+                      <input
+                        type="number"
+                        class="modal-form-input text-danger font-weight-bold"
+                        [(ngModel)]="returnFormData.damage_deduction_amount"
+                        name="damage_deduction_amount"
+                        placeholder="0">
+                    </div>
+
+                    <div class="form-group">
+                      <label class="modal-form-label">Damage Remarks &amp; Inspection Notes</label>
+                      <input
+                        type="text"
+                        class="modal-form-input"
+                        [(ngModel)]="returnFormData.damage_deduction_notes"
+                        name="damage_deduction_notes"
+                        placeholder="e.g. Scuffed front left alloy rim, bumper scratch...">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group mt-3">
+                <label class="modal-form-label">Return Inspection Remarks</label>
+                <textarea
+                  class="modal-form-textarea"
+                  rows="2"
+                  [(ngModel)]="returnFormData.return_remarks"
+                  name="return_remarks"
+                  placeholder="e.g. Vehicle returned safely. Exterior clean, all accessories and toolkit returned."></textarea>
+              </div>
+
+              <div class="modal-actions mt-4">
+                <button type="button" class="btn btn-outline" (click)="closeBookingDetailModal()">
+                  Cancel
+                </button>
+                <button type="submit" class="btn btn-primary" [disabled]="isOperatingBooking()">
+                  <span *ngIf="!isOperatingBooking()">Complete Return Check-In &amp; Proceed to Refund</span>
+                  <span *ngIf="isOperatingBooking()">Submitting Check-In...</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- TAB 5: DEPOSIT & REFUND SETTLEMENT -->
+          <div *ngIf="bookingDetailActiveTab() === 'refund'" class="refund-tab-content animate-fade-in">
+            <div class="info-alert-box mb-3">
+              <span>💰</span>
+              <div>
+                <strong>Security Deposit Settlement &amp; Electronic Refund</strong>
+                <p class="mb-0">Review total deposit held, apply itemized damage and excess deductions, and release the net refund to the customer.</p>
+              </div>
+            </div>
+
+            <!-- Financial Settlement Breakdown -->
+            <div class="settlement-breakdown-card mb-4">
+              <div class="settlement-row">
+                <span>Security Deposit Held at Booking:</span>
+                <strong>&#8377;{{ selectedBooking()?.security_deposit_amount || 0 | number }}</strong>
+              </div>
+              <div class="settlement-row text-danger" *ngIf="returnFormData.excess_km_charge_amount || selectedBooking()?.excess_km_charge_amount">
+                <span>- Excess Kilometres Charge:</span>
+                <strong>- &#8377;{{ returnFormData.excess_km_charge_amount || selectedBooking()?.excess_km_charge_amount | number }}</strong>
+              </div>
+              <div class="settlement-row text-danger" *ngIf="returnFormData.late_return_fee_amount || selectedBooking()?.late_return_fee_amount">
+                <span>- Late Return Penalty:</span>
+                <strong>- &#8377;{{ returnFormData.late_return_fee_amount || selectedBooking()?.late_return_fee_amount | number }}</strong>
+              </div>
+              <div class="settlement-row text-danger" *ngIf="returnFormData.damage_deduction_amount || selectedBooking()?.damage_deduction_amount">
+                <span>- Vehicle Damage Deductions:</span>
+                <strong>- &#8377;{{ returnFormData.damage_deduction_amount || selectedBooking()?.damage_deduction_amount | number }}</strong>
+              </div>
+              <div class="settlement-divider"></div>
+              <div class="settlement-row settlement-net">
+                <span>Calculated Net Refund to Release:</span>
+                <strong class="text-green font-size-xl">&#8377;{{ refundFormData.refund_amount | number }}</strong>
+              </div>
+            </div>
+
+            <form (ngSubmit)="submitRefund(selectedBooking()?.id)">
+              <div class="modal-form-grid">
+                <div class="form-group">
+                  <label class="modal-form-label">Net Refund Amount (&#8377;) *</label>
+                  <input
+                    type="number"
+                    class="modal-form-input font-weight-bold text-green"
+                    [(ngModel)]="refundFormData.refund_amount"
+                    name="refund_amount"
+                    required>
+                </div>
+
+                <div class="form-group">
+                  <label class="modal-form-label">Deposit Settlement Status</label>
+                  <select
+                    class="modal-form-select"
+                    [(ngModel)]="refundFormData.deposit_settlement_status"
+                    name="deposit_settlement_status">
+                    <option value="refunded_full">Full Refund (100% Released)</option>
+                    <option value="partially_refunded">Partially Refunded (Deductions Applied)</option>
+                    <option value="forfeited">Deposit Forfeited (Major Damage)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group mt-3">
+                <label class="modal-form-label">Refund Settlement Notes &amp; Transaction Reference</label>
+                <textarea
+                  class="modal-form-textarea"
+                  rows="3"
+                  [(ngModel)]="refundFormData.refund_notes"
+                  name="refund_notes"
+                  placeholder="e.g. Processed net refund via Razorpay payout / UPI to customer's linked account."></textarea>
+              </div>
+
+              <div class="modal-actions mt-4">
+                <button type="button" class="btn btn-outline" (click)="closeBookingDetailModal()">
+                  Cancel
+                </button>
+                <button type="submit" class="btn btn-primary" [disabled]="isOperatingBooking()">
+                  <span *ngIf="!isOperatingBooking()">Process &amp; Record Deposit Settlement 💳</span>
+                  <span *ngIf="isOperatingBooking()">Processing Settlement...</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- TAB 6: PRINTABLE AGREEMENT & TAX INVOICE -->
+          <div *ngIf="bookingDetailActiveTab() === 'invoice'" class="invoice-tab-content animate-fade-in">
+            <div class="d-flex justify-content-between align-items-center mb-3 hide-on-print">
+              <span class="text-muted">Official Self-Drive Expedition Agreement &amp; GST Tax Invoice</span>
+              <button class="btn btn-primary btn-sm" (click)="printInvoiceOrAgreement()">
+                🖨️ Print Agreement / Save PDF
+              </button>
+            </div>
+
+            <!-- Professional Printable Letterhead Container -->
+            <div class="printable-invoice-container" id="printableInvoice">
+              <!-- Invoice Header -->
+              <div class="invoice-header">
+                <div class="invoice-brand">
+                  <h2 class="brand-title">DRIVEMATE</h2>
+                  <span class="brand-sub">PREMIUM SELF-DRIVE &amp; OVERLAND EXPEDITIONS</span>
+                  <p class="company-address">
+                    DriveMate Mobility Private Limited<br>
+                    CIN: U63090MH2026PTC394821 &bull; GSTIN: 27AABCV8942K1Z8<br>
+                    Hub: {{ selectedBooking()?.origin_branch?.branch_name || 'Central Fleet Terminal' }}, {{ selectedBooking()?.origin_branch?.city || 'India' }}
+                  </p>
+                </div>
+                <div class="invoice-meta text-right">
+                  <div class="invoice-badge">TAX INVOICE / AGREEMENT</div>
+                  <p class="inv-ref mt-2">
+                    <strong>Ref No:</strong> {{ selectedBooking()?.booking_reference_code }}<br>
+                    <strong>Date:</strong> {{ selectedBooking()?.created_at | date:'mediumDate' }}<br>
+                    <strong>Payment:</strong> <span class="status-pill paid">{{ selectedBooking()?.payment_status | uppercase }}</span>
+                  </p>
+                </div>
+              </div>
+
+              <hr class="inv-divider">
+
+              <!-- Parties Section -->
+              <div class="invoice-parties-grid">
+                <div class="party-col">
+                  <h5>RENTER / LEAD DRIVER DETAILS</h5>
+                  <p>
+                    <strong>{{ selectedBooking()?.user?.first_name }} {{ selectedBooking()?.user?.last_name }}</strong><br>
+                    Phone: {{ formatPhoneNumber(selectedBooking()?.user?.phone_number) }}<br>
+                    Email: {{ selectedBooking()?.user?.email }}<br>
+                    DL No: <span class="font-mono-style">{{ selectedBooking()?.driving_license?.license_number || 'DL Verified on File' }}</span>
+                  </p>
+                </div>
+                <div class="party-col">
+                  <h5>EXPEDITION &amp; FLEET VEHICLE</h5>
+                  <p>
+                    <strong>Expedition:</strong> {{ selectedBooking()?.package?.title }}<br>
+                    <strong>Vehicle Plate:</strong> <span class="font-mono-style">{{ selectedBooking()?.assigned_vehicle?.registration_plate || 'Fleet Assigned Unit' }}</span><br>
+                    <strong>Vehicle Model:</strong> {{ selectedBooking()?.assigned_vehicle?.brand_name }} {{ selectedBooking()?.assigned_vehicle?.model_name }}<br>
+                    <strong>Departure:</strong> {{ selectedBooking()?.slot?.start_date | date:'mediumDate' }} &rarr; {{ selectedBooking()?.slot?.end_date | date:'mediumDate' }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Itemized Table -->
+              <table class="invoice-table mt-3">
+                <thead>
+                  <tr>
+                    <th>Item Description</th>
+                    <th>HSN / SAC</th>
+                    <th>Qty / Days</th>
+                    <th>Rate</th>
+                    <th class="text-right">Amount (&#8377;)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <strong>{{ selectedBooking()?.package?.title }}</strong>
+                      <br><small class="text-muted">Self-drive overland road-trip package with 24/7 telematics &amp; highway roadside support</small>
+                    </td>
+                    <td>996601</td>
+                    <td>{{ selectedBooking()?.package?.duration_days || 5 }} Days</td>
+                    <td>&#8377;{{ selectedBooking()?.total_package_amount | number }}</td>
+                    <td class="text-right">&#8377;{{ selectedBooking()?.total_package_amount | number }}</td>
+                  </tr>
+
+                  <tr *ngFor="let g of selectedBooking()?.add_ons; trackBy: trackById">
+                    <td>
+                      <strong>{{ g.gear_name }}</strong>
+                      <br><small class="text-muted">Curated Expedition Gear Add-on ({{ g.category }})</small>
+                    </td>
+                    <td>997311</td>
+                    <td>{{ g.quantity }} Unit(s)</td>
+                    <td>&#8377;{{ g.unit_price | number }}</td>
+                    <td class="text-right">&#8377;{{ (g.quantity * g.unit_price) | number }}</td>
+                  </tr>
+
+                  <tr *ngIf="selectedBooking()?.security_deposit_amount">
+                    <td>
+                      <strong>Refundable Security Deposit (Held Under Custody)</strong>
+                      <br><small class="text-muted">Adjustable against damage, excess KM or toll tags</small>
+                    </td>
+                    <td>-</td>
+                    <td>1</td>
+                    <td>&#8377;{{ selectedBooking()?.security_deposit_amount | number }}</td>
+                    <td class="text-right">&#8377;{{ selectedBooking()?.security_deposit_amount | number }}</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="4" class="text-right font-weight-bold">Total Gross Amount:</td>
+                    <td class="text-right font-weight-bold">&#8377;{{ (selectedBooking()?.total_package_amount + (selectedBooking()?.security_deposit_amount || 0)) | number }}</td>
+                  </tr>
+                  <tr>
+                    <td colspan="4" class="text-right text-muted"><small>Includes Integrated GST (IGST 18%):</small></td>
+                    <td class="text-right text-muted"><small>&#8377;{{ ((selectedBooking()?.total_package_amount * 0.18) / 1.18) | number:'1.2-2' }}</small></td>
+                  </tr>
+                </tfoot>
+              </table>
+
+              <!-- Rental Terms & Signatures -->
+              <div class="invoice-terms-box mt-4">
+                <h6>TERMS OF SELF-DRIVE LEASE</h6>
+                <ol class="terms-list">
+                  <li>The renter warrants holding a valid Indian / International Driving License and agreeing not to sublease or permit unauthorized drivers.</li>
+                  <li>Commercial speed governors limit speed to state-mandated limits (80 - 120 km/h). Severe overspeeding forfeits safety deposit.</li>
+                  <li>Fuel policy is Same-to-Same. Fastag highway tolls are logged via telematics and billed at vehicle return.</li>
+                </ol>
+              </div>
+
+              <div class="invoice-signatures mt-4">
+                <div class="sig-col">
+                  <div class="sig-line"></div>
+                  <span>Renter / Driver Signature</span>
+                </div>
+                <div class="sig-col text-right">
+                  <div class="sig-line"></div>
+                  <span>Authorized DriveMate Station Officer</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DELETE BRANCH CONFIRMATION MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="deleteBranchConfirmOpen()" (click)="closeDeleteBranchConfirm()">
+      <div class="modal-card-custom delete-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="delete-icon-wrapper">
+          🏢
+        </div>
+        <h3 class="delete-modal-title">Decommission &amp; Delete Hub?</h3>
+        <p class="delete-modal-sub">
+          Are you sure you want to decommission and remove <strong class="text-danger">{{ branchToDelete()?.branch_name }}</strong>
+          ({{ branchToDelete()?.city }}, {{ branchToDelete()?.state }})?
+        </p>
+        <div class="delete-notice-box" *ngIf="(branchToDelete()?.vehicle_count || 0) > 0">
+          <small>⚠️ Caution: There are <strong>{{ branchToDelete()?.vehicle_count }} vehicles</strong> currently stationed at this hub. Please reassign them in Fleet Control before deleting.</small>
+        </div>
+        <div class="delete-notice-box" *ngIf="!branchToDelete()?.vehicle_count">
+          <small>✓ Safe to remove: No active fleet vehicles are stationed at this hub.</small>
+        </div>
+
+        <div class="modal-actions delete-modal-actions">
+          <button class="btn btn-outline" (click)="closeDeleteBranchConfirm()" [disabled]="isDeletingBranch()">
+            Keep Hub Active
+          </button>
+          <button
+            class="btn btn-danger"
+            (click)="confirmDeleteBranch()"
+            [disabled]="isDeletingBranch() || (branchToDelete()?.vehicle_count || 0) > 0">
+            <span *ngIf="!isDeletingBranch()">Yes, Delete Hub</span>
+            <span *ngIf="isDeletingBranch()">Deleting...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CREATE NEW USER MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="userCreateModalOpen()" (click)="closeCreateUserModal()">
+      <div class="modal-card-custom user-modal-dialog" (click)="$event.stopPropagation()">
+        <button class="modal-close-btn" (click)="closeCreateUserModal()">&times;</button>
+        <div class="user-modal-header">
+          <div class="user-modal-icon-badge">
+            👤
+          </div>
+          <div>
+            <h3>Create New User Account</h3>
+            <p class="text-muted mb-0">Register a new customer, fleet staff, support staff, or admin account.</p>
+          </div>
+        </div>
+
+        <form (submit)="submitCreateUser($event)" class="user-form mt-4">
+          <div class="alert alert-danger mb-3" *ngIf="userFormError()">
+            {{ userFormError() }}
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label class="form-label font-weight-bold">First Name *</label>
+              <input
+                type="text"
+                class="form-control"
+                placeholder="e.g. Rahul"
+                [(ngModel)]="userFormData.first_name"
+                name="createUserFirstName"
+                required>
+            </div>
+            <div class="form-group col-6">
+              <label class="form-label font-weight-bold">Last Name *</label>
+              <input
+                type="text"
+                class="form-control"
+                placeholder="e.g. Sharma"
+                [(ngModel)]="userFormData.last_name"
+                name="createUserLastName"
+                required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label class="form-label font-weight-bold">Email Address *</label>
+              <input
+                type="email"
+                class="form-control"
+                placeholder="name@example.com"
+                [(ngModel)]="userFormData.email"
+                name="createUserEmail"
+                required>
+            </div>
+            <div class="form-group col-6">
+              <label class="form-label font-weight-bold">Mobile Phone</label>
+              <input
+                type="tel"
+                class="form-control"
+                placeholder="+91 98765 43210"
+                [(ngModel)]="userFormData.phone_number"
+                name="createUserPhone">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label font-weight-bold">Initial Password *</label>
+            <input
+              type="text"
+              class="form-control"
+              placeholder="Minimum 6 characters"
+              [(ngModel)]="userFormData.password"
+              name="createUserPassword"
+              required>
+            <small class="text-muted">The user can change their password anytime after first login.</small>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-4">
+              <label class="form-label font-weight-bold">Role *</label>
+              <select class="form-control" [(ngModel)]="userFormData.role" name="createUserRole">
+                <option value="customer">Customer (Driver)</option>
+                <option value="staff">Staff (Fleet / Support)</option>
+                <option value="admin">Admin</option>
+                <option value="owner">Executive Owner</option>
+              </select>
+            </div>
+            <div class="form-group col-4">
+              <label class="form-label font-weight-bold">Account Status *</label>
+              <select class="form-control" [(ngModel)]="userFormData.account_status" name="createUserStatus">
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="blocked">Blocked</option>
+              </select>
+            </div>
+            <div class="form-group col-4">
+              <label class="form-label font-weight-bold">KYC Status</label>
+              <select class="form-control" [(ngModel)]="userFormData.kyc_status" name="createUserKyc">
+                <option value="pending">Pending</option>
+                <option value="verified">Verified</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-actions mt-4">
+            <button type="button" class="btn btn-outline" (click)="closeCreateUserModal()" [disabled]="isSavingUser()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="isSavingUser()">
+              <span *ngIf="!isSavingUser()">✓ Create Account</span>
+              <span *ngIf="isSavingUser()">Creating Account...</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- EDIT USER PROFILE MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="userEditModalOpen()" (click)="closeEditUserModal()">
+      <div class="modal-card-custom user-modal-dialog" (click)="$event.stopPropagation()">
+        <button class="modal-close-btn" (click)="closeEditUserModal()">&times;</button>
+        <div class="user-modal-header">
+          <div class="user-modal-icon-badge bg-blue-light">
+            ✏️
+          </div>
+          <div>
+            <h3>Edit User Profile</h3>
+            <p class="text-muted mb-0">Update account details, change role privileges, or modify account status.</p>
+          </div>
+        </div>
+
+        <form (submit)="submitEditUser($event)" class="user-form mt-4">
+          <div class="alert alert-danger mb-3" *ngIf="userFormError()">
+            {{ userFormError() }}
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label class="form-label font-weight-bold">First Name *</label>
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="userFormData.first_name"
+                name="editUserFirstName"
+                required>
+            </div>
+            <div class="form-group col-6">
+              <label class="form-label font-weight-bold">Last Name *</label>
+              <input
+                type="text"
+                class="form-control"
+                [(ngModel)]="userFormData.last_name"
+                name="editUserLastName"
+                required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label class="form-label font-weight-bold">Email Address *</label>
+              <input
+                type="email"
+                class="form-control"
+                [(ngModel)]="userFormData.email"
+                name="editUserEmail"
+                required>
+            </div>
+            <div class="form-group col-6">
+              <label class="form-label font-weight-bold">Mobile Phone</label>
+              <input
+                type="tel"
+                class="form-control"
+                [(ngModel)]="userFormData.phone_number"
+                name="editUserPhone">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-4">
+              <label class="form-label font-weight-bold">Role *</label>
+              <select class="form-control" [(ngModel)]="userFormData.role" name="editUserRole">
+                <option value="customer">Customer (Driver)</option>
+                <option value="staff">Staff (Fleet / Support)</option>
+                <option value="admin">Admin</option>
+                <option value="owner">Executive Owner</option>
+              </select>
+            </div>
+            <div class="form-group col-4">
+              <label class="form-label font-weight-bold">Account Status *</label>
+              <select class="form-control" [(ngModel)]="userFormData.account_status" name="editUserStatus">
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="blocked">Blocked</option>
+              </select>
+            </div>
+            <div class="form-group col-4">
+              <label class="form-label font-weight-bold">KYC Status *</label>
+              <select class="form-control" [(ngModel)]="userFormData.kyc_status" name="editUserKyc">
+                <option value="pending">Pending</option>
+                <option value="verified">Verified</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-actions mt-4">
+            <button type="button" class="btn btn-outline" (click)="closeEditUserModal()" [disabled]="isSavingUser()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="isSavingUser()">
+              <span *ngIf="!isSavingUser()">✓ Save Changes</span>
+              <span *ngIf="isSavingUser()">Saving...</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- PASSWORD RESET MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="userPasswordModalOpen()" (click)="closePasswordResetModal()">
+      <div class="modal-card-custom password-modal-dialog" (click)="$event.stopPropagation()">
+        <button class="modal-close-btn" (click)="closePasswordResetModal()">&times;</button>
+        <div class="user-modal-header">
+          <div class="user-modal-icon-badge bg-gold-light">
+            🔑
+          </div>
+          <div>
+            <h3>Reset User Password</h3>
+            <p class="text-muted mb-0">Set a custom password or auto-generate a secure temporary password.</p>
+          </div>
+        </div>
+
+        <div class="target-user-card mt-3">
+          <strong>{{ selectedUserForAction()?.first_name }} {{ selectedUserForAction()?.last_name }}</strong>
+          <span class="text-muted">&bull; {{ selectedUserForAction()?.email }}</span>
+        </div>
+
+        <form (submit)="submitPasswordReset($event)" class="mt-3">
+          <div class="alert alert-danger mb-3" *ngIf="userFormError()">
+            {{ userFormError() }}
+          </div>
+
+          <div class="alert alert-success mb-3" *ngIf="passwordResetSuccess()">
+            <div class="font-weight-bold mb-1">✓ Password reset successfully!</div>
+            <div>New Temporary Password: <code class="pwd-code">{{ passwordResetSuccess() }}</code></div>
+            <small class="text-muted mt-1 d-block">Please copy and share this password securely with the user.</small>
+          </div>
+
+          <div class="form-group" *ngIf="!passwordResetSuccess()">
+            <label class="form-label font-weight-bold">Custom Password (Optional)</label>
+            <input
+              type="text"
+              class="form-control"
+              placeholder="Leave blank to auto-generate a secure password"
+              [(ngModel)]="passwordResetData.new_password"
+              name="resetNewPassword">
+            <small class="text-muted">Leaving this blank will generate a strong temporary password like <code>DM#AB12!</code></small>
+          </div>
+
+          <div class="modal-actions mt-4">
+            <button type="button" class="btn btn-outline" (click)="closePasswordResetModal()">
+              {{ passwordResetSuccess() ? 'Close' : 'Cancel' }}
+            </button>
+            <button type="submit" class="btn btn-primary" *ngIf="!passwordResetSuccess()" [disabled]="isSavingUser()">
+              <span *ngIf="!isSavingUser()">🔑 Reset Password</span>
+              <span *ngIf="isSavingUser()">Resetting...</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- DELETE USER CONFIRMATION MODAL -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="userDeleteModalOpen()" (click)="closeDeleteUserModal()">
+      <div class="modal-card-custom delete-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="delete-icon-wrapper">
+          👤
+        </div>
+        <h3 class="delete-modal-title">Delete User Account?</h3>
+        <p class="delete-modal-sub">
+          Are you sure you want to permanently delete the account for
+          <strong class="text-danger">{{ selectedUserForAction()?.first_name }} {{ selectedUserForAction()?.last_name }}</strong>
+          ({{ selectedUserForAction()?.email }})?
+        </p>
+
+        <div class="delete-notice-box">
+          <small>⚠️ This will delete associated Driving Licence, KYC identity documents, sessions, and emergency contacts. Active bookings must be completed or cancelled before deletion.</small>
+        </div>
+
+        <div class="alert alert-danger mb-3" *ngIf="userFormError()">
+          {{ userFormError() }}
+        </div>
+
+        <div class="modal-actions delete-modal-actions mt-4">
+          <button class="btn btn-outline" (click)="closeDeleteUserModal()" [disabled]="isSavingUser()">
+            Cancel
+          </button>
+          <button
+            class="btn btn-danger"
+            (click)="confirmDeleteUser()"
+            [disabled]="isSavingUser()">
+            <span *ngIf="!isSavingUser()">Yes, Delete Account</span>
+            <span *ngIf="isSavingUser()">Deleting...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- CREATE / EDIT EXPEDITION MODAL WITH ITINERARY, SLOTS & FLEET WIRING -->
+    <!-- ========================================================================= -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="packageModalOpen()" (click)="closePackageModal()">
+      <div class="modal-card-custom package-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="modal-header-custom">
+          <div class="d-flex align-items-center gap-2">
+            <span class="modal-header-icon">🏔️</span>
+            <div>
+              <h3>{{ isEditingPackage() ? 'Edit Expedition Product' : 'Create New Expedition Product' }}</h3>
+              <p class="modal-sub">Configure route details, day-by-day stages, scheduled departure slots, and eligible vehicles.</p>
+            </div>
+          </div>
+          <button class="btn-close-custom" (click)="closePackageModal()">&times;</button>
+        </div>
+
+        <!-- Expedition Sub-navigation Tabs -->
+        <div class="pkg-modal-nav">
+          <button
+            type="button"
+            class="pkg-tab-btn"
+            [class.active]="packageModalTab() === 'basic'"
+            (click)="switchPackageModalTab('basic')">
+            📑 1. Basic Info &amp; Pricing
+          </button>
+          <button
+            type="button"
+            class="pkg-tab-btn"
+            [class.active]="packageModalTab() === 'itinerary'"
+            (click)="switchPackageModalTab('itinerary')">
+            🗺️ 2. Day-by-Day Itinerary ({{ itineraryDays().length }})
+          </button>
+          <button
+            type="button"
+            class="pkg-tab-btn"
+            [class.active]="packageModalTab() === 'slots'"
+            (click)="switchPackageModalTab('slots')">
+            📅 3. Departure Slots ({{ packageDepartureSlots().length }})
+          </button>
+          <button
+            type="button"
+            class="pkg-tab-btn"
+            [class.active]="packageModalTab() === 'vehicles'"
+            (click)="switchPackageModalTab('vehicles')">
+            🚙 4. Eligible Fleet Models ({{ selectedVehicleModels().length }})
+          </button>
+          <button
+            type="button"
+            class="pkg-tab-btn"
+            [class.active]="packageModalTab() === 'origins'"
+            (click)="switchPackageModalTab('origins')">
+            🏢 5. Origin Hubs ({{ selectedOriginBranches().length }})
+          </button>
+        </div>
+
+        <form (submit)="savePackageForm($event)" class="package-form-body">
+          <!-- ERROR BANNER -->
+          <div class="alert alert-danger mb-3" *ngIf="packageFormError()">
+            {{ packageFormError() }}
+          </div>
+
+          <!-- SUB-TAB 1: BASIC INFO & PRICING -->
+          <div *ngIf="packageModalTab() === 'basic'" class="pkg-tab-content">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>Expedition Title <span class="text-danger">*</span></label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="e.g. Spiti Valley High Altitude Trail"
+                  [(ngModel)]="packageFormData.title"
+                  name="pkgTitle"
+                  required />
+              </div>
+              <div class="form-group">
+                <label>URL Slug (Optional)</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="e.g. spiti-valley-high-altitude-trail"
+                  [(ngModel)]="packageFormData.slug"
+                  name="pkgSlug" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>Destination Region <span class="text-danger">*</span></label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="e.g. Himachal Pradesh / Ladakh / Western Ghats"
+                  [(ngModel)]="packageFormData.destination_region"
+                  name="pkgRegion"
+                  required />
+              </div>
+              <div class="form-group">
+                <label>Difficulty Level</label>
+                <select class="form-control" [(ngModel)]="packageFormData.difficulty_level" name="pkgDifficulty">
+                  <option value="easy">Easy (Paved Highways &amp; Scenic Towns)</option>
+                  <option value="moderate">Moderate (Mountain Passes &amp; Dirt Tracks)</option>
+                  <option value="challenging">Challenging (High Altitude 4x4 Trail &amp; Water Crossings)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="form-group">
+                <label>Duration Days <span class="text-danger">*</span></label>
+                <input
+                  type="number"
+                  class="form-control"
+                  min="1"
+                  placeholder="e.g. 5"
+                  [(ngModel)]="packageFormData.duration_days"
+                  name="pkgDays"
+                  required />
+              </div>
+              <div class="form-group">
+                <label>Duration Nights</label>
+                <input
+                  type="number"
+                  class="form-control"
+                  min="0"
+                  placeholder="e.g. 4"
+                  [(ngModel)]="packageFormData.duration_nights"
+                  name="pkgNights" />
+              </div>
+              <div class="form-group">
+                <label>Base Price / Person (₹) <span class="text-danger">*</span></label>
+                <input
+                  type="number"
+                  class="form-control"
+                  min="0"
+                  placeholder="e.g. 14999"
+                  [(ngModel)]="packageFormData.base_price_per_person"
+                  name="pkgBasePrice"
+                  required />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>Min Travelers</label>
+                <input
+                  type="number"
+                  class="form-control"
+                  min="1"
+                  placeholder="e.g. 1"
+                  [(ngModel)]="packageFormData.min_travelers"
+                  name="pkgMinTravelers" />
+              </div>
+              <div class="form-group">
+                <label>Max Travelers / Batch</label>
+                <input
+                  type="number"
+                  class="form-control"
+                  min="1"
+                  placeholder="e.g. 10"
+                  [(ngModel)]="packageFormData.max_travelers"
+                  name="pkgMaxTravelers" />
+              </div>
+            </div>
+
+            <!-- Expedition Cover Image (Upload from Computer or URL) -->
+            <div class="form-group full-width package-cover-upload-group">
+              <label class="modal-form-label">
+                🖼️ Expedition Cover Image (Upload from Computer or URL)
+              </label>
+
+              <div class="photo-inputs-row">
+                <!-- 1. Local File Upload Button -->
+                <div class="local-upload-box">
+                  <input
+                    type="file"
+                    #packageCoverInput
+                    id="localPackageCoverInput"
+                    class="hidden-file-input"
+                    accept="image/*"
+                    (change)="onPackageCoverSelected($event)"
+                    [disabled]="isUploadingPackageCover()">
+                  <label for="localPackageCoverInput" class="btn-browse-photos" [class.uploading]="isUploadingPackageCover()">
+                    <span *ngIf="!isUploadingPackageCover()">📁 Upload from Computer</span>
+                    <span *ngIf="isUploadingPackageCover()">⏳ Uploading to ImageKit...</span>
+                  </label>
+                </div>
+
+                <!-- 2. Direct URL input -->
+                <div class="url-upload-box">
+                  <input
+                    type="text"
+                    class="form-control url-photo-input"
+                    placeholder="Or paste image URL (e.g. https://...)"
+                    [(ngModel)]="packageFormData.cover_image_url"
+                    name="pkgCoverUrl" />
+                </div>
+              </div>
+
+              <!-- Upload Error Alert -->
+              <div class="photo-upload-error-alert" *ngIf="packageCoverUploadError()">
+                ⚠️ {{ packageCoverUploadError() }}
+              </div>
+
+              <!-- Uploading Progress Indicator -->
+              <div class="photo-uploading-indicator animate-pulse" *ngIf="isUploadingPackageCover()">
+                <div class="spinner-sm"></div>
+                <span>Uploading and optimizing cover image via ImageKit CDN...</span>
+              </div>
+
+              <!-- Cover Image Preview Card (When image is set) -->
+              <div class="package-cover-preview-card" *ngIf="packageFormData.cover_image_url">
+                <div class="package-cover-preview-thumb">
+                  <img
+                    [src]="packageFormData.cover_image_url"
+                    alt="Cover Preview"
+                    class="cover-preview-img"
+                    (error)="onCoverImgError($event)" />
+                </div>
+                <div class="package-cover-preview-details">
+                  <div class="cover-preview-title">Active Custom Cover</div>
+                  <span class="cover-url-text" [title]="packageFormData.cover_image_url">{{ packageFormData.cover_image_url }}</span>
+                  <div class="cover-preview-actions">
+                    <button type="button" class="btn-remove-cover" (click)="removePackageCover()">
+                      ✕ Clear Image
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Placeholder Preview Card (When image field is left empty) -->
+              <div class="package-cover-preview-card is-placeholder" *ngIf="!packageFormData.cover_image_url">
+                <div class="package-cover-preview-thumb">
+                  <img
+                    src="/images/placeholder-expedition.svg"
+                    alt="Default Placeholder Preview"
+                    class="cover-preview-img" />
+                </div>
+                <div class="package-cover-preview-details">
+                  <div class="cover-preview-title">Default Placeholder Active</div>
+                  <span class="cover-placeholder-hint">No custom cover image uploaded. DriveMate will automatically use this standard expedition placeholder image on customer-facing catalog cards.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="checkbox-container">
+                  <input type="checkbox" [(ngModel)]="packageFormData.is_featured" name="pkgFeatured" />
+                  <span class="checkmark"></span>
+                  ⭐ Mark as Featured Showcase Expedition
+                </label>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-container">
+                  <input type="checkbox" [(ngModel)]="packageFormData.is_active" name="pkgActive" />
+                  <span class="checkmark"></span>
+                  ● Active &amp; Published in Customer Catalog
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Expedition Overview &amp; Route Description</label>
+              <textarea
+                class="form-control"
+                rows="3"
+                placeholder="Comprehensive summary of what drivers will experience on this curated expedition..."
+                [(ngModel)]="packageFormData.overview"
+                name="pkgOverview"></textarea>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label>Included Perks &amp; Permits (One per line)</label>
+                <textarea
+                  class="form-control"
+                  rows="4"
+                  placeholder="Self-drive 4x4 with All-India Tourist Permit&#10;Resort and campsite stays&#10;Emergency roadside &amp; mechanic backup&#10;Daily breakfast and dinner"
+                  [(ngModel)]="packageFormData.inclusions_text"
+                  name="pkgInclusions"></textarea>
+              </div>
+              <div class="form-group">
+                <label>Exclusions (One per line)</label>
+                <textarea
+                  class="form-control"
+                  rows="4"
+                  placeholder="Personal expenses &amp; flight transfers&#10;Fuel beyond package allowance&#10;State monument entry passes"
+                  [(ngModel)]="packageFormData.exclusions_text"
+                  name="pkgExclusions"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB 2: DAY-BY-DAY ITINERARY -->
+          <div *ngIf="packageModalTab() === 'itinerary'" class="pkg-tab-content">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <h4 class="m-0">Day-by-Day Expedition Itinerary</h4>
+                <small class="text-muted">Define the daily driving route, highlights, overnight accommodations, and included meals.</small>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="addItineraryDay()">
+                + Add Itinerary Day
+              </button>
+            </div>
+
+            <div class="itinerary-cards-list">
+              <div *ngFor="let day of itineraryDays(); let i = index; trackBy: trackByIndex" class="itinerary-card">
+                <div class="itinerary-card-header">
+                  <span class="day-badge">Day {{ day.day_number }}</span>
+                  <div class="flex-grow-1 mx-3">
+                    <input
+                      type="text"
+                      class="form-control form-control-sm fw-bold"
+                      placeholder="Day Title (e.g. Manali to Kaza via Atal Tunnel)"
+                      [(ngModel)]="day.day_title"
+                      name="dayTitle_{{ i }}"
+                      required />
+                  </div>
+                  <button
+                    type="button"
+                    class="btn-icon-act btn-act-del"
+                    (click)="removeItineraryDay(i)"
+                    title="Remove this day">
+                    ✕
+                  </button>
+                </div>
+
+                <div class="itinerary-card-body">
+                  <div class="form-row-3">
+                    <div class="form-group">
+                      <label class="small text-muted">Start Point</label>
+                      <input
+                        type="text"
+                        class="form-control form-control-sm"
+                        placeholder="e.g. Manali Transit Hub"
+                        [(ngModel)]="day.start_point"
+                        name="dayStart_{{ i }}" />
+                    </div>
+                    <div class="form-group">
+                      <label class="small text-muted">End Destination</label>
+                      <input
+                        type="text"
+                        class="form-control form-control-sm"
+                        placeholder="e.g. Kaza Base Camp"
+                        [(ngModel)]="day.end_point"
+                        name="dayEnd_{{ i }}" />
+                    </div>
+                    <div class="form-group">
+                      <label class="small text-muted">Est. Driving KM</label>
+                      <input
+                        type="number"
+                        class="form-control form-control-sm"
+                        min="0"
+                        [(ngModel)]="day.driving_distance_km"
+                        name="dayKm_{{ i }}" />
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label class="small text-muted">Night Stay Type</label>
+                      <select class="form-control form-control-sm" [(ngModel)]="day.stay_type" name="dayStay_{{ i }}">
+                        <option value="hotel">Hotel</option>
+                        <option value="resort">Luxury Resort</option>
+                        <option value="camping">Alpine Camping / Glamping</option>
+                        <option value="homestay">Heritage Homestay</option>
+                        <option value="none">No Stay (Return / Departure)</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="small text-muted">Meals Included (Comma separated)</label>
+                      <input
+                        type="text"
+                        class="form-control form-control-sm"
+                        placeholder="e.g. Breakfast, Dinner"
+                        [(ngModel)]="day.meals_text"
+                        name="dayMeals_{{ i }}" />
+                    </div>
+                  </div>
+
+                  <div class="form-group mb-0">
+                    <label class="small text-muted">Stage Highlights &amp; Route Notes</label>
+                    <textarea
+                      class="form-control form-control-sm"
+                      rows="2"
+                      placeholder="Details on terrain, photo stops, permits required, and driving conditions..."
+                      [(ngModel)]="day.day_description"
+                      name="dayDesc_{{ i }}"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div *ngIf="!itineraryDays().length" class="text-center py-4 text-muted empty-state-box">
+                <p>No itinerary stages configured yet.</p>
+                <button type="button" class="btn btn-outline btn-sm" (click)="addItineraryDay()">
+                  + Add First Stage / Day
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB 3: DEPARTURE SLOTS -->
+          <div *ngIf="packageModalTab() === 'slots'" class="pkg-tab-content">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <h4 class="m-0">Scheduled Departure Batches &amp; Dates</h4>
+                <small class="text-muted">Set up fixed departure slots with origin hubs, traveler quotas, and operational availability.</small>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="addDepartureSlot()">
+                + Add Departure Batch
+              </button>
+            </div>
+
+            <div class="slots-table-wrap">
+              <table class="table-sub-compact">
+                <thead>
+                  <tr>
+                    <th>Origin Hub</th>
+                    <th>Departure Date</th>
+                    <th>Return Date</th>
+                    <th>Capacity</th>
+                    <th>Booked</th>
+                    <th>Slot Status</th>
+                    <th>Remove</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let slot of packageDepartureSlots(); let si = index; trackBy: trackByIndex">
+                    <td>
+                      <select class="form-control form-control-sm" [(ngModel)]="slot.origin_branch_id" name="slotHub_{{ si }}" required>
+                        <option value="" disabled>Select Hub</option>
+                        <option *ngFor="let b of branches(); trackBy: trackById" [value]="b.id">{{ b.branch_name }} ({{ b.city }})</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input type="date" class="form-control form-control-sm" [(ngModel)]="slot.start_date" name="slotStart_{{ si }}" required />
+                    </td>
+                    <td>
+                      <input type="date" class="form-control form-control-sm" [(ngModel)]="slot.end_date" name="slotEnd_{{ si }}" required />
+                    </td>
+                    <td>
+                      <input type="number" class="form-control form-control-sm" min="1" [(ngModel)]="slot.max_capacity" name="slotCap_{{ si }}" style="width: 80px;" />
+                    </td>
+                    <td>
+                      <span class="badge badge-info">{{ slot.booked_count || 0 }} Pax</span>
+                    </td>
+                    <td>
+                      <select class="form-control form-control-sm" [(ngModel)]="slot.status" name="slotStatus_{{ si }}">
+                        <option value="available">Available</option>
+                        <option value="limited">Limited</option>
+                        <option value="full">Full</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                      </select>
+                    </td>
+                    <td class="text-center">
+                      <button type="button" class="btn-icon-act btn-act-del" (click)="removeDepartureSlot(si)">✕</button>
+                    </td>
+                  </tr>
+                  <tr *ngIf="!packageDepartureSlots().length">
+                    <td colspan="7" class="text-center py-4 text-muted">
+                      No departure batches configured. Drivers will not be able to book until at least one batch is opened.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SUB-TAB 4: ELIGIBLE FLEET VEHICLE MODELS -->
+          <div *ngIf="packageModalTab() === 'vehicles'" class="pkg-tab-content">
+            <div class="mb-3">
+              <h4 class="m-0">Eligible Vehicle Fleet Models</h4>
+              <small class="text-muted">Select which vehicle categories and models are authorized and recommended for this expedition.</small>
+            </div>
+
+            <div class="eligible-models-grid">
+              <div
+                *ngFor="let model of fleetMeta().models; trackBy: trackById"
+                class="eligible-model-card"
+                [class.selected]="isVehicleModelSelected(model.id)">
+                <div class="d-flex align-items-center justify-content-between">
+                  <label class="checkbox-container m-0">
+                    <input
+                      type="checkbox"
+                      [checked]="isVehicleModelSelected(model.id)"
+                      (change)="toggleVehicleModelEligibility(model.id)" />
+                    <span class="checkmark"></span>
+                    <strong>{{ model.brand }} {{ model.model_name }}</strong>
+                  </label>
+                  <span class="badge badge-secondary">{{ model.transmission_type }} • {{ model.fuel_type }}</span>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between mt-2 pt-2 border-top" *ngIf="isVehicleModelSelected(model.id)">
+                  <span class="small text-muted">Recommended for this trail:</span>
+                  <button
+                    type="button"
+                    class="badge"
+                    [class.badge-warning]="isVehicleModelRecommended(model.id)"
+                    [class.badge-outline]="!isVehicleModelRecommended(model.id)"
+                    (click)="toggleVehicleModelRecommended(model.id)">
+                    {{ isVehicleModelRecommended(model.id) ? '⭐ Recommended' : '+ Mark Recommended' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB 5: TRANSIT ORIGIN HUBS -->
+          <div *ngIf="packageModalTab() === 'origins'" class="pkg-tab-content">
+            <div class="mb-3">
+              <h4 class="m-0">Origin Transit Hubs &amp; Regional Pricing</h4>
+              <small class="text-muted">Select which hubs customers can depart from and set optional regional price overrides.</small>
+            </div>
+
+            <div class="origins-list">
+              <div
+                *ngFor="let br of branches(); trackBy: trackById"
+                class="origin-hub-row"
+                [class.selected]="isOriginBranchSelected(br.id)">
+                <div class="d-flex align-items-center gap-3">
+                  <label class="checkbox-container m-0">
+                    <input
+                      type="checkbox"
+                      [checked]="isOriginBranchSelected(br.id)"
+                      (change)="toggleOriginBranch(br.id)" />
+                    <span class="checkmark"></span>
+                    <strong>{{ br.branch_name }}</strong> ({{ br.city }}, {{ br.state }})
+                  </label>
+                </div>
+
+                <div class="d-flex align-items-center gap-2" *ngIf="isOriginBranchSelected(br.id)">
+                  <label class="small text-muted m-0">Custom Base Price (₹):</label>
+                  <input
+                    type="number"
+                    class="form-control form-control-sm"
+                    style="width: 140px;"
+                    [value]="getOriginBranchPrice(br.id)"
+                    (change)="setOriginBranchPrice(br.id, $any($event.target).value)" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODAL ACTIONS -->
+          <div class="modal-actions-custom mt-4 pt-3 border-top d-flex justify-content-between">
+            <button type="button" class="btn btn-outline" (click)="closePackageModal()" [disabled]="isSavingPackage()">
+              Cancel
+            </button>
+            <div class="d-flex gap-2">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                [disabled]="isSavingPackage()">
+                <span *ngIf="!isSavingPackage()">{{ isEditingPackage() ? 'Save Expedition Changes' : 'Publish Expedition Product' }}</span>
+                <span *ngIf="isSavingPackage()">Saving Expedition...</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- DELETE EXPEDITION CONFIRMATION MODAL WITH ACTIVE BOOKINGS COLLISION GUARD -->
+    <!-- ========================================================================= -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="deletePackageConfirmOpen()" (click)="closeDeletePackageConfirm()">
+      <div class="modal-card-custom delete-modal-dialog" (click)="$event.stopPropagation()">
+        <div class="delete-icon-wrapper">
+          🏔️
+        </div>
+        <h3 class="delete-modal-title">Delete Expedition Package?</h3>
+        <p class="delete-modal-sub">
+          Are you sure you want to permanently delete
+          <strong class="text-danger">{{ packageToDelete()?.title }}</strong>?
+        </p>
+
+        <div class="delete-notice-box">
+          <small>
+            ⚠️ <strong>Safety Protection Guard:</strong> If there are any confirmed or in-progress customer bookings for this expedition, deletion will be blocked to protect active travelers. Deletion cascades all day itineraries, departure slots, and vehicle links.
+          </small>
+        </div>
+
+        <div class="alert alert-danger mb-3 mt-3" *ngIf="packageDeleteError()">
+          {{ packageDeleteError() }}
+        </div>
+
+        <div class="modal-actions delete-modal-actions mt-4">
+          <button class="btn btn-outline" (click)="closeDeletePackageConfirm()" [disabled]="isDeletingPackage()">
+            Cancel
+          </button>
+          <button
+            class="btn btn-danger"
+            (click)="confirmDeletePackage()"
+            [disabled]="isDeletingPackage()">
+            <span *ngIf="!isDeletingPackage()">Yes, Delete Expedition</span>
+            <span *ngIf="isDeletingPackage()">Deleting...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

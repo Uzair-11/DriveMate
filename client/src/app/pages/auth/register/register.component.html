@@ -1,0 +1,206 @@
+<div class="auth-page-wrapper">
+  <div class="auth-backdrop-overlay"></div>
+
+  <div class="auth-card-container register-container animate-fade-in">
+    <!-- Brand Header -->
+    <div class="auth-brand-header text-center">
+      <a routerLink="/" class="auth-logo-link" aria-label="DriveMate Home">
+        <img src="/logo/logo-icon-transparent.svg" alt="DriveMate" class="auth-brand-icon" width="44" height="44">
+        <span class="auth-brand-name">DriveMate</span>
+      </a>
+      <p class="auth-tagline">&ldquo;Rent the drive, own the journey.&rdquo;</p>
+      <h1 class="auth-title">Create Your Explorer Account</h1>
+      <p class="auth-subtitle">Join India's premium self-drive car and bike rental community.</p>
+    </div>
+
+    <!-- Alert Messages -->
+    <div *ngIf="errorMessage()" class="alert-box error-alert">
+      <span>&#9888;</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+
+    <div *ngIf="successMessage()" class="alert-box success-alert">
+      <span>&#10003;</span>
+      <span>{{ successMessage() }}</span>
+    </div>
+
+    <!-- Register Form -->
+    <form class="auth-form" (submit)="handleRegister($event)">
+      <!-- Name Row -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="firstName" class="form-label">First Name *</label>
+          <input
+            type="text"
+            id="firstName"
+            name="firstName"
+            [(ngModel)]="firstName"
+            placeholder="e.g. Uzer"
+            required
+            class="form-input">
+        </div>
+
+        <div class="form-group">
+          <label for="lastName" class="form-label">Last Name *</label>
+          <input
+            type="text"
+            id="lastName"
+            name="lastName"
+            [(ngModel)]="lastName"
+            placeholder="e.g. Shaikh"
+            required
+            class="form-input">
+        </div>
+      </div>
+
+      <!-- Email & Phone Row -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="regEmail" class="form-label">Email Address *</label>
+          <input
+            type="email"
+            id="regEmail"
+            name="email"
+            [(ngModel)]="email"
+            placeholder="name@example.com"
+            required
+            class="form-input">
+        </div>
+
+        <div class="form-group">
+          <label for="phoneNumber" class="form-label">Phone Number *</label>
+          <div class="phone-input-wrap">
+            <span class="phone-prefix-addon">🇮🇳 +91</span>
+            <input
+              type="tel"
+              id="phoneNumber"
+              name="phoneNumber"
+              [(ngModel)]="phoneNumber"
+              placeholder="98765 43210"
+              class="form-input phone-input-field">
+          </div>
+        </div>
+      </div>
+
+      <!-- Password Row with Professional SVG Eye Toggles -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="regPassword" class="form-label">Password *</label>
+          <div class="password-input-wrap">
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              id="regPassword"
+              name="password"
+              [(ngModel)]="password"
+              placeholder="Min. 6 characters"
+              required
+              class="form-input password-input">
+            <button
+              type="button"
+              class="password-toggle-btn"
+              (click)="togglePassword()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
+              <!-- SVG Eye -->
+              <svg *ngIf="!showPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <!-- SVG Eye Off -->
+              <svg *ngIf="showPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword" class="form-label">Confirm Password *</label>
+          <div class="password-input-wrap">
+            <input
+              [type]="showPassword() ? 'text' : 'password'"
+              id="confirmPassword"
+              name="confirmPassword"
+              [(ngModel)]="confirmPassword"
+              placeholder="Re-enter password"
+              required
+              class="form-input password-input">
+            <button
+              type="button"
+              class="password-toggle-btn"
+              (click)="togglePassword()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
+              <!-- SVG Eye -->
+              <svg *ngIf="!showPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <!-- SVG Eye Off -->
+              <svg *ngIf="showPassword()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Driving License KYC Add-on (Optional for Instant Approval) -->
+      <div class="license-accordion-box">
+        <div class="accordion-header" (click)="toggleLicenseSection()">
+          <div class="accordion-title-wrap">
+            <span class="badge-tag">&#129530; Faster Rental Approval</span>
+            <strong>Driving Licence Details (Optional)</strong>
+          </div>
+          <span class="accordion-icon">{{ includeLicense() ? '▲' : '▼' }}</span>
+        </div>
+
+        <div *ngIf="includeLicense()" class="accordion-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="licenseNumber" class="form-label">DL Number</label>
+              <input
+                type="text"
+                id="licenseNumber"
+                name="licenseNumber"
+                [(ngModel)]="licenseNumber"
+                placeholder="e.g. MH1420210012345"
+                class="form-input">
+            </div>
+
+            <div class="form-group">
+              <label for="licenseCategory" class="form-label">Permitted Vehicle Class (MoRTH)</label>
+              <select id="licenseCategory" name="licenseCategory" [(ngModel)]="licenseCategory" class="form-input">
+                <option value="LMV + MCWG">LMV + MCWG &bull; Both Cars &amp; Geared Bikes (Recommended)</option>
+                <option value="LMV-NT">LMV-NT &bull; Cars, SUVs &amp; 4x4s (Thar, Fortuner)</option>
+                <option value="MCWG">MCWG &bull; Geared Motorbikes (Himalayan, Hunter 350)</option>
+                <option value="MCWOG">MCWOG &bull; Motorcycle Without Gear (Scooters)</option>
+                <option value="LMV-TR">LMV-TR &bull; Transport Commercial Vehicles</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Terms & Eligibility -->
+      <div class="form-options">
+        <label class="checkbox-label">
+          <input type="checkbox" [(ngModel)]="agreeTerms" name="agreeTerms" class="custom-checkbox">
+          <span>I confirm I am 21+ years old and agree to the DriveMate self-drive rental terms & AITP policy.</span>
+        </label>
+      </div>
+
+      <!-- Submit Button -->
+      <button type="submit" class="btn btn-primary btn-block submit-btn" [disabled]="isLoading()">
+        <span *ngIf="!isLoading()">Create Explorer Account</span>
+        <span *ngIf="isLoading()">Creating Your Profile...</span>
+      </button>
+    </form>
+
+    <!-- Footer Switch Link -->
+    <div class="auth-switch-footer text-center">
+      <p>Already have an account?</p>
+      <a routerLink="/login" class="auth-switch-link">Sign In to Your Account</a>
+    </div>
+  </div>
+</div>

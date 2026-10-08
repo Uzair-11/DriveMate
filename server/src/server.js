@@ -1,0 +1,57 @@
+const express = require('express');
+const cors = require('cors');
+const morgan = require('morgan');
+const dotenv = require('dotenv');
+const connectDB = require('./config/db');
+
+dotenv.config();
+
+const app = express();
+let PORT = parseInt(process.env.PORT, 10) || 5000;
+
+// Connect to MongoDB
+connectDB();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use(morgan('dev'));
+
+// API Routes
+app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/about', require('./routes/about.routes'));
+app.use('/api/fleet', require('./routes/fleet.routes'));
+app.use('/api/branches', require('./routes/branch.routes'));
+app.use('/api/packages', require('./routes/package.routes'));
+app.use('/api/support', require('./routes/support.routes'));
+app.use('/api/owner', require('./routes/owner.routes'));
+app.use('/api/upload', require('./routes/upload.routes'));
+app.use('/api/digilocker', require('./routes/digilocker.routes'));
+app.use('/api/payments', require('./routes/payment.routes'));
+
+// Direct alias for /api/routes
+app.get('/api/routes', (req, res) => {
+  const fleetController = require('./controllers/fleet.controller');
+  return fleetController.getRoutes(req, res);
+});
+
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'online',
+    brand: 'DriveMate',
+    timestamp: new Date().toISOString()
+  });
+});
+
+const server = app.listen(PORT, () => {
+  console.log(`[DriveMate] Backend API server running on http://localhost:${PORT}`);
+});
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`[DriveMate] Port ${PORT} is already in use. Another instance might already be running.`);
+  } else {
+    console.error(`[DriveMate] Server error:`, err);
+  }
+});

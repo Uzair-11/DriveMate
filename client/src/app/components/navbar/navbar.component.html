@@ -1,0 +1,188 @@
+<!-- ==========================================================================
+     DriveMate India - Global Navigation Bar with Functional Profile Dropdown
+     Clean links: Home, Fleet, Road Trips, Support, About Us, Profile Menu
+     ========================================================================== -->
+
+<div class="global-navbar-wrapper">
+  <header class="site-header">
+    <div class="container header-container">
+      <!-- Brand Logo -->
+      <a routerLink="/" class="brand-logo" aria-label="DriveMate Home">
+        <img src="/logo/logo-icon-transparent.svg" alt="DriveMate Logo" class="brand-icon" width="40" height="40">
+        <div class="brand-text-block">
+          <span class="brand-name">DriveMate</span>
+          <span class="brand-subtext">Rent the drive, own the journey.</span>
+        </div>
+      </a>
+
+      <!-- Desktop Navigation Links -->
+      <nav class="desktop-nav" aria-label="Primary Navigation">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-link">Home</a>
+        <a routerLink="/fleet" routerLinkActive="active" class="nav-link">Fleet</a>
+        <a routerLink="/packages" routerLinkActive="active" class="nav-link">Road Trips</a>
+        <a routerLink="/support" routerLinkActive="active" class="nav-link">Support</a>
+        <a routerLink="/about" routerLinkActive="active" class="nav-link">About Us</a>
+      </nav>
+
+      <!-- Desktop Auth Section & Profile Dropdown -->
+      <div class="desktop-auth-section">
+        <!-- 1. Logged In User Profile Pill & Dropdown -->
+        <div class="profile-dropdown-container" *ngIf="authService.isLoggedIn()">
+          <button
+            type="button"
+            class="profile-pill-btn"
+            [class.active]="profileDropdownOpen()"
+            (click)="toggleProfileDropdown($event)"
+            aria-haspopup="true"
+            [attr.aria-expanded]="profileDropdownOpen()"
+            aria-label="User account and profile menu">
+            <div class="user-avatar-circle">
+              {{ getUserInitials() }}
+            </div>
+            <span class="user-name-text">{{ authService.currentUser()?.first_name || 'My Account' }}</span>
+            <svg class="chevron-icon" [class.rotated]="profileDropdownOpen()" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <!-- Floating Dropdown Menu Panel -->
+          <div class="profile-dropdown-menu animate-fade-in" *ngIf="profileDropdownOpen()" (click)="$event.stopPropagation()">
+            <!-- User Summary Header -->
+            <div class="dropdown-user-header">
+              <div class="header-avatar-circle">
+                {{ getUserInitials() }}
+              </div>
+              <div class="header-user-details">
+                <strong class="user-full-name">
+                  {{ authService.currentUser()?.first_name }} {{ authService.currentUser()?.last_name }}
+                </strong>
+                <span class="user-email-text">{{ authService.currentUser()?.email }}</span>
+                <span class="user-kyc-badge" [ngClass]="authService.currentUser()?.kyc_status">
+                  {{ authService.currentUser()?.kyc_status === 'verified' ? '✓ KYC Verified' : '⚠️ KYC Pending' }}
+                </span>
+              </div>
+            </div>
+
+            <div class="dropdown-divider"></div>
+
+            <!-- Navigation Links -->
+            <div class="dropdown-links-list">
+              <!-- Special Owner Dashboard Link -->
+              <a *ngIf="authService.isOwner()" routerLink="/owner" (click)="closeProfileDropdown()" class="dropdown-item owner-item" routerLinkActive="item-active">
+                <span class="item-icon">👑</span>
+                <div class="item-text">
+                  <strong class="text-gold">Owner Command Center</strong>
+                  <small>Business KPIs, fleet control &amp; KYC</small>
+                </div>
+              </a>
+
+              <a routerLink="/my-bookings" (click)="closeProfileDropdown()" class="dropdown-item" routerLinkActive="item-active">
+                <span class="item-icon">🎟️</span>
+                <div class="item-text">
+                  <strong>My Bookings &amp; Trips</strong>
+                  <small>Active expeditions &amp; past trip receipts</small>
+                </div>
+              </a>
+
+              <a routerLink="/profile" (click)="closeProfileDropdown()" class="dropdown-item" routerLinkActive="item-active">
+                <span class="item-icon">👤</span>
+                <div class="item-text">
+                  <strong>My Profile &amp; KYC</strong>
+                  <small>Personal details, license &amp; documents</small>
+                </div>
+              </a>
+
+              <a routerLink="/packages" (click)="closeProfileDropdown()" class="dropdown-item" routerLinkActive="item-active">
+                <span class="item-icon">🗺️</span>
+                <div class="item-text">
+                  <strong>Expeditions &amp; Packages</strong>
+                  <small>Explore curated road trips</small>
+                </div>
+              </a>
+            </div>
+
+            <div class="dropdown-divider"></div>
+
+            <!-- Logout Action Button -->
+            <button class="dropdown-logout-btn" (click)="logout()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Guest User Actions -->
+        <div class="guest-auth-actions" *ngIf="!authService.isLoggedIn()">
+          <a routerLink="/login" class="btn btn-outline-nav">Sign In</a>
+          <a routerLink="/register" class="btn btn-primary-nav">Sign Up</a>
+        </div>
+      </div>
+
+      <!-- Mobile Menu Toggle Button -->
+      <button
+        type="button"
+        class="mobile-toggle"
+        (click)="toggleMobileMenu()"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        aria-label="Toggle navigation menu">
+        <svg *ngIf="!mobileMenuOpen()" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+        <svg *ngIf="mobileMenuOpen()" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer Navigation (Collapsible Menu) -->
+  <div class="mobile-drawer" [class.open]="mobileMenuOpen()" [attr.aria-hidden]="!mobileMenuOpen()">
+    <!-- Mobile Logged In User Card -->
+    <div class="mobile-user-card" *ngIf="authService.isLoggedIn()">
+      <div class="header-avatar-circle">
+        {{ getUserInitials() }}
+      </div>
+      <div class="mobile-user-details">
+        <strong>{{ authService.currentUser()?.first_name }} {{ authService.currentUser()?.last_name }}</strong>
+        <span>{{ authService.currentUser()?.email }}</span>
+        <span class="user-kyc-badge" [ngClass]="authService.currentUser()?.kyc_status">
+          {{ authService.currentUser()?.kyc_status === 'verified' ? '✓ KYC Verified' : '⚠️ KYC Pending' }}
+        </span>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" aria-label="Mobile Navigation">
+      <a *ngIf="authService.isOwner()" routerLink="/owner" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link text-gold">👑 Owner Command Center</a>
+      <a routerLink="/" (click)="closeMobileMenu()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="mobile-link">Home</a>
+      <a routerLink="/fleet" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link">Fleet</a>
+      <a routerLink="/packages" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link">Road Trips</a>
+      <a routerLink="/support" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link">Support</a>
+      <a routerLink="/about" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link">About Us</a>
+      <a *ngIf="authService.isLoggedIn()" routerLink="/my-bookings" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link">🎟️ My Bookings &amp; Trips</a>
+      <a *ngIf="authService.isLoggedIn()" routerLink="/profile" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link">👤 My Profile &amp; KYC</a>
+    </nav>
+
+    <div class="mobile-auth-actions">
+      <button *ngIf="authService.isLoggedIn()" type="button" class="btn-mobile-logout" (click)="logout()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        <span>Sign Out</span>
+      </button>
+
+      <div *ngIf="!authService.isLoggedIn()" class="mobile-guest-buttons">
+        <a routerLink="/login" (click)="closeMobileMenu()" class="btn btn-outline btn-block">Sign In</a>
+        <a routerLink="/register" (click)="closeMobileMenu()" class="btn btn-primary btn-block">Sign Up</a>
+      </div>
+    </div>
+  </div>
+</div>

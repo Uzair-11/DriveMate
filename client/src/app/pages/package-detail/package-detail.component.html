@@ -1,0 +1,849 @@
+<!-- ==========================================================================
+     DriveMate India - Expedition Details & Interactive Package Booking Engine
+     Brand: DriveMate | "Rent the drive, own the journey."
+     ========================================================================== -->
+
+<div class="package-detail-page-wrapper" *ngIf="packageData()">
+  <!-- Breadcrumb Bar -->
+  <div class="detail-breadcrumb-bar">
+    <div class="container">
+      <nav class="breadcrumb-nav">
+        <a routerLink="/" class="bc-link">Home</a>
+        <span class="bc-sep">/</span>
+        <a routerLink="/packages" class="bc-link">Road Trips</a>
+        <span class="bc-sep">/</span>
+        <span class="bc-current">{{ packageData()?.title }}</span>
+      </nav>
+    </div>
+  </div>
+
+  <div class="container package-layout-grid animate-fade-in">
+    <!-- Left Column: Itinerary, Media & Route Details -->
+    <div class="package-main-col">
+      <!-- Media Gallery Showcase -->
+      <div class="pkg-gallery-card">
+        <div class="main-media-viewport">
+          <img [src]="activeMediaUrl() || packageData()?.cover_image_url || '/images/placeholder-expedition.svg'" [alt]="packageData()?.title" class="main-pkg-img">
+          
+          <div class="pkg-floating-meta">
+            <span class="duration-chip">&#9203; {{ packageData()?.duration_days }} Days / {{ packageData()?.duration_nights }} Nights</span>
+            <span class="difficulty-chip" [ngClass]="packageData()?.difficulty_level || 'moderate'">
+              {{ packageData()?.difficulty_level | uppercase }}
+            </span>
+          </div>
+
+          <span class="region-floating-tag">📍 {{ packageData()?.destination_region }}</span>
+        </div>
+
+        <div class="media-thumb-strip" *ngIf="packageData()?.media && packageData()!.media.length > 1">
+          <div
+            *ngFor="let m of packageData()!.media; trackBy: trackByIndex"
+            class="media-thumb"
+            [class.active]="activeMediaUrl() === m.media_url"
+            (click)="activeMediaUrl.set(m.media_url)">
+            <img [src]="m.media_url" [alt]="packageData()?.title">
+          </div>
+        </div>
+      </div>
+
+      <!-- Package Title & Overview -->
+      <div class="pkg-overview-card">
+        <h1 class="pkg-main-title">{{ packageData()?.title }}</h1>
+        <p class="pkg-desc-text">{{ packageData()?.overview }}</p>
+
+        <!-- Quick Summary Ribbon -->
+        <div class="pkg-summary-ribbon">
+          <div class="ribbon-box">
+            <span class="rib-lbl">DURATION</span>
+            <strong class="rib-val">{{ packageData()?.duration_days }}D / {{ packageData()?.duration_nights }}N</strong>
+          </div>
+          <div class="ribbon-divider"></div>
+          <div class="ribbon-box">
+            <span class="rib-lbl">DIFFICULTY</span>
+            <strong class="rib-val capitalize">{{ packageData()?.difficulty_level }}</strong>
+          </div>
+          <div class="ribbon-divider"></div>
+          <div class="ribbon-box">
+            <span class="rib-lbl">GROUP SIZE</span>
+            <strong class="rib-val">{{ packageData()?.min_travelers }} - {{ packageData()?.max_travelers }} Explorers</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Day-by-Day Itinerary Accordion -->
+      <div class="itinerary-section-card">
+        <div class="section-title-row">
+          <h2 class="card-title">Day-by-Day Route Itinerary</h2>
+          <span class="itinerary-total-days">{{ packageData()?.itineraries?.length }} Days Mapped</span>
+        </div>
+
+        <div class="itinerary-timeline">
+          <div
+            class="timeline-item"
+            *ngFor="let item of packageData()?.itineraries; trackBy: trackById"
+            [class.expanded]="expandedDay() === item.day_number">
+            
+            <div class="timeline-header" (click)="toggleDay(item.day_number)">
+              <div class="day-number-badge">Day {{ item.day_number }}</div>
+              <div class="day-title-block">
+                <h3 class="day-title">{{ item.day_title }}</h3>
+                <span class="route-quick-span">{{ item.start_point }} &rarr; {{ item.end_point }} ({{ item.driving_distance_km }} km)</span>
+              </div>
+              <button class="btn-toggle-day">
+                {{ expandedDay() === item.day_number ? '▲' : '▼' }}
+              </button>
+            </div>
+
+            <!-- Expanded Body -->
+            <div class="timeline-body animate-fade-in" *ngIf="expandedDay() === item.day_number">
+              <p class="day-description">{{ item.day_description }}</p>
+
+              <div class="day-meta-row">
+                <div class="meta-tag stay-tag">
+                  <span>🏨 Stay: <strong>{{ item.stay_type | uppercase }}</strong></span>
+                </div>
+                <div class="meta-tag meals-tag" *ngIf="item.meals_included && item.meals_included.length > 0">
+                  <span>🍽️ Meals: <strong>{{ item.meals_included.join(', ') }}</strong></span>
+                </div>
+                <div class="meta-tag dist-tag">
+                  <span>🛣️ Driving: <strong>{{ item.driving_distance_km }} km</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Eligible Paired Self-Drive Vehicles -->
+      <div class="eligible-vehicles-card" *ngIf="packageData()?.eligible_vehicles && packageData()!.eligible_vehicles.length > 0">
+        <h2 class="card-title">Recommended Self-Drive Vehicles for this Circuit</h2>
+        <p class="card-sub">Tested and pre-approved for terrain clearance, mountain passes, and highway permits.</p>
+
+        <div class="eligible-vehicles-grid">
+          <div class="eligible-v-item" *ngFor="let v of packageData()?.eligible_vehicles; trackBy: trackById">
+            <div class="v-img-wrap">
+              <img [src]="v.thumbnail_url || '/images/thar_4x4_india.jpg'" [alt]="v.model_name">
+              <span class="rec-badge" *ngIf="v.is_recommended">&#9733; Recommended</span>
+            </div>
+            <div class="v-details">
+              <h4>{{ v.brand }} {{ v.model_name }}</h4>
+              <span class="v-specs-txt">{{ v.drivetrain }} &bull; {{ v.transmission_type | uppercase }} &bull; {{ v.seating_capacity }} Seats</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inclusions & Exclusions Grid -->
+      <div class="inclusions-exclusions-card">
+        <div class="inc-exc-grid">
+          <!-- Inclusions -->
+          <div class="inc-col">
+            <h3 class="col-title inc-heading">Included in Package</h3>
+            <ul class="inc-list">
+              <li *ngFor="let inc of packageData()?.inclusions; trackBy: trackByValue">
+                <span class="inc-icon">&#10003;</span>
+                <span>{{ inc }}</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Exclusions -->
+          <div class="exc-col">
+            <h3 class="col-title exc-heading">Not Included</h3>
+            <ul class="exc-list">
+              <li *ngFor="let exc of packageData()?.exclusions; trackBy: trackByValue">
+                <span class="exc-icon">&#10005;</span>
+                <span>{{ exc }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Interactive Guided Expedition Booking Engine -->
+    <aside class="package-sidebar-col">
+      <div class="package-booking-card sticky-calc">
+        <!-- Saved Draft Restored Banner -->
+        <div class="draft-restored-pill animate-fade-in" *ngIf="isDraftRestored() && currentStep() < 5">
+          <div class="draft-pill-left">
+            <span class="draft-pill-dot"></span>
+            <span class="draft-pill-text">Draft Restored (Step {{ currentStep() }} of 4)</span>
+          </div>
+          <button type="button" class="btn-reset-draft" (click)="resetBookingProgress()" title="Start a fresh booking">Start Fresh &times;</button>
+        </div>
+
+        <!-- Stepper Progress Tracker -->
+        <div class="booking-stepper-nav">
+          <div class="step-indicator" [class.completed]="currentStep() > 1" [class.current]="currentStep() === 1" [class.active]="currentStep() >= 1" (click)="goToStep(1)">
+            <span class="step-num">1</span>
+            <span class="step-txt">Slot</span>
+          </div>
+          <div class="step-connector" [class.filled]="currentStep() >= 2"></div>
+          <div class="step-indicator" [class.completed]="currentStep() > 2" [class.current]="currentStep() === 2" [class.active]="currentStep() >= 2" (click)="goToStep(2)">
+            <span class="step-num">2</span>
+            <span class="step-txt">Gear</span>
+          </div>
+          <div class="step-connector" [class.filled]="currentStep() >= 3"></div>
+          <div class="step-indicator" [class.completed]="currentStep() > 3" [class.current]="currentStep() === 3" [class.active]="currentStep() >= 3" (click)="goToStep(3)">
+            <span class="step-num">3</span>
+            <span class="step-txt">Driver KYC</span>
+          </div>
+          <div class="step-connector" [class.filled]="currentStep() >= 4"></div>
+          <div class="step-indicator" [class.completed]="currentStep() > 4" [class.current]="currentStep() === 4" [class.active]="currentStep() >= 4" (click)="goToStep(4)">
+            <span class="step-num">4</span>
+            <span class="step-txt">Payment</span>
+          </div>
+        </div>
+
+        <div class="pkg-price-header">
+          <span class="price-top-lbl">Expedition Base Fare</span>
+          <div class="price-amount-row">
+            <span class="cur">&#8377;</span>
+            <strong class="figure">{{ pricePerPerson() }}</strong>
+            <span class="unit">/person</span>
+          </div>
+          <div class="calc-perks-row">
+            <span class="calc-perk-chip">Stays Included</span>
+            <span class="calc-perk-chip">4x4 Convoy</span>
+            <span class="calc-perk-chip">Permits</span>
+            <span class="calc-perk-chip">Meals</span>
+          </div>
+        </div>
+
+        <!-- Booking Error Alert Banner -->
+        <div class="booking-alert-banner animate-fade-in" *ngIf="bookingError()">
+          ⚠️ {{ bookingError() }}
+        </div>
+
+        <!-- STEP 1: ORIGIN HUB, DATES & TRAVELERS -->
+        <div class="stepper-content animate-fade-in" *ngIf="currentStep() === 1">
+          <h4 class="step-section-heading">📍 Starting Hub &amp; Scheduled Slot</h4>
+
+          <!-- Origin Branch -->
+          <div class="form-group">
+            <label class="form-lbl">Starting Origin Hub *</label>
+            <select [(ngModel)]="selectedOriginBranchId" name="originBranch" class="calc-select">
+              <option *ngFor="let ob of packageData()?.origin_branches; trackBy: trackById" [value]="ob.branch_id">
+                📍 {{ ob.branch.branch_name }} ({{ ob.estimated_distance_km }} km) - &#8377;{{ ob.custom_base_price }}
+              </option>
+            </select>
+          </div>
+
+          <!-- Departure Slot -->
+          <div class="form-group">
+            <label class="form-lbl">Select Scheduled Departure Slot *</label>
+            <div class="slots-list-group">
+              <label
+                class="slot-radio-card"
+                *ngFor="let slot of packageData()?.departure_slots; trackBy: trackById"
+                [class.selected]="selectedSlotId() === slot.id">
+                <input
+                  type="radio"
+                  name="departureSlot"
+                  [value]="slot.id"
+                  [checked]="selectedSlotId() === slot.id"
+                  (change)="selectedSlotId.set(slot.id)">
+                
+                <div class="slot-details">
+                  <div class="slot-dates">
+                    <strong>{{ slot.start_date | date:'mediumDate' }}</strong> &rarr; {{ slot.end_date | date:'mediumDate' }}
+                  </div>
+                  <span class="slot-status-pill" [ngClass]="slot.status">
+                    {{ slot.status === 'limited' ? 'Only 2 Slots Left' : 'Available' }}
+                  </span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Number of Travelers -->
+          <div class="form-group">
+            <label class="form-lbl">Number of Explorers</label>
+            <div class="stepper-box">
+              <button
+                type="button"
+                class="stepper-btn"
+                (click)="numTravelers.set(numTravelers() > 1 ? numTravelers() - 1 : 1)">
+                &minus;
+              </button>
+              <span class="stepper-val">{{ numTravelers() }} Explorers</span>
+              <button
+                type="button"
+                class="stepper-btn"
+                (click)="numTravelers.set(numTravelers() < (packageData()?.max_travelers || 8) ? numTravelers() + 1 : (packageData()?.max_travelers || 8))">
+                +
+              </button>
+            </div>
+          </div>
+
+          <!-- Inline Step 1 Error Feedback (Good UX Rule 11) -->
+          <div class="step-inline-error animate-fade-in mb-2" *ngIf="bookingError() && currentStep() === 1">
+            <span>⚠️ {{ bookingError() }}</span>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block mt-3" (click)="nextStep()">
+            Proceed to Expedition Gear
+          </button>
+        </div>
+
+        <!-- STEP 2: EXPEDITION GEAR ADD-ONS -->
+        <div class="stepper-content animate-fade-in" *ngIf="currentStep() === 2">
+          <h4 class="step-section-heading">⛺ Curated Overland Expedition Gear</h4>
+          
+          <div class="gear-addons-block" *ngIf="gearAddOnsList().length > 0">
+            <div class="gear-item-row" *ngFor="let gear of gearAddOnsList(); trackBy: trackById">
+              <div class="gear-info">
+                <strong>{{ gear.item_name }}</strong>
+                <span class="gear-rate">&#8377;{{ gear.daily_rental_rate }}/day</span>
+              </div>
+
+              <div class="gear-stepper">
+                <button
+                  type="button"
+                  class="mini-btn"
+                  (click)="updateGearQuantity(gear.id, -1)"
+                  [disabled]="getGearQty(gear.id) === 0">
+                  &minus;
+                </button>
+                <span class="qty-num">{{ getGearQty(gear.id) }}</span>
+                <button
+                  type="button"
+                  class="mini-btn"
+                  (click)="updateGearQuantity(gear.id, 1)">
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stepper-actions-row mt-3">
+            <button type="button" class="btn btn-outline" (click)="prevStep()">&larr; Back</button>
+            <button type="button" class="btn btn-primary" (click)="nextStep()">Next: Lead Driver KYC</button>
+          </div>
+        </div>
+
+        <!-- STEP 3: LEAD DRIVER KYC & VERIFICATION -->
+        <div class="stepper-content animate-fade-in" *ngIf="currentStep() === 3">
+          <div class="kyc-section-header mb-3">
+            <h4 class="step-section-heading mb-1">Lead Driver &amp; KYC Verification</h4>
+            <span class="kyc-sub-note">Parivahan MoRTH &amp; AITP compliance for overland expedition</span>
+          </div>
+
+          <!-- Login Check Notice -->
+          <div *ngIf="!authService.isLoggedIn()" class="login-req-banner mb-3">
+            <span>🔒 Please <a routerLink="/login" class="text-ochre font-weight-bold">Log In</a> or <a routerLink="/register" class="text-ochre font-weight-bold">Register</a> to complete driver verification.</span>
+          </div>
+
+          <!-- CASE 1: KYC IS APPROVED -> SHOW ONLY APPROVED SIGN & DETAILS -->
+          <div class="kyc-approved-only-card animate-fade-in mb-3" *ngIf="isKycApproved()">
+            <div class="approved-seal-hero">
+              <div class="approved-badge-seal-circle">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+              <div class="approved-hero-text">
+                <div class="d-flex align-items-center gap-2">
+                  <h3 class="approved-hero-title">KYC Approved</h3>
+                  <span class="approved-pill-badge">✓ VERIFIED LEAD DRIVER</span>
+                </div>
+                <p class="approved-hero-sub">Your Parivahan MoRTH &amp; DigiLocker driver credentials are authenticated for this overland expedition.</p>
+              </div>
+            </div>
+
+            <div class="approved-info-grid">
+              <div class="approved-info-item">
+                <span class="appr-lbl">LEAD DRIVER</span>
+                <strong class="appr-val">{{ driverFullName() || authService.currentUser()?.first_name + ' ' + (authService.currentUser()?.last_name || '') }}</strong>
+              </div>
+              <div class="approved-info-item">
+                <span class="appr-lbl">CONTACT NUMBER</span>
+                <strong class="appr-val">{{ driverPhone() || authService.currentUser()?.phone_number || '+91 Verified' }}</strong>
+              </div>
+              <div class="approved-info-item">
+                <span class="appr-lbl">DRIVING LICENCE</span>
+                <strong class="appr-val font-mono-style">{{ drivingLicenseNumber() || 'VERIFIED AITP' }}</strong>
+              </div>
+              <div class="approved-info-item">
+                <span class="appr-lbl">STATUS</span>
+                <strong class="appr-val text-green font-weight-bold">✓ Approved &bull; Instant Departure Clearance</strong>
+              </div>
+            </div>
+
+            <div class="approved-check-notice mt-3">
+              <span>🗺️ <strong>Expedition Clearance:</strong> Your KYC dossier is pre-verified. Key handover and convoy briefing will proceed directly at the departure transit hub.</span>
+            </div>
+
+            <div class="stepper-actions-row mt-4">
+              <button type="button" class="btn btn-outline" (click)="prevStep()">&larr; Back</button>
+              <button type="button" class="btn btn-primary" (click)="nextStep()">Proceed to Payment</button>
+            </div>
+          </div>
+
+          <!-- CASE 2: KYC NOT APPROVED -> SHOW KYC FORM / UPLOADS -->
+          <div *ngIf="!isKycApproved()">
+            <!-- 1. AUTO-POPULATED PROFILE KYC CARD -->
+            <div class="kyc-profile-card mb-3 animate-fade-in" *ngIf="isProfileKycLoaded() && drivingLicenseNumber() && !isEditingKyc()">
+              <div class="kyc-profile-top">
+                <div class="kyc-profile-status">
+                  <span class="status-indicator-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                      <polyline points="9 12 11 14 15 10"></polyline>
+                    </svg>
+                  </span>
+                  <div>
+                    <strong class="kyc-profile-title">Profile Details Auto-Filled</strong>
+                    <span class="kyc-profile-sub">Loaded from your DriveMate account</span>
+                  </div>
+                </div>
+                <button type="button" class="btn-link-edit" (click)="isEditingKyc.set(true)">
+                  Edit Details
+                </button>
+              </div>
+
+              <div class="kyc-profile-grid">
+                <div class="kyc-profile-item">
+                  <span class="kpi-lbl">LEAD DRIVER</span>
+                  <strong class="kpi-val">{{ driverFullName() || 'Lead Driver' }}</strong>
+                </div>
+                <div class="kyc-profile-item">
+                  <span class="kpi-lbl">CONTACT</span>
+                  <strong class="kpi-val">{{ driverPhone() || authService.currentUser()?.phone_number || '+91' }}</strong>
+                </div>
+                <div class="kyc-profile-item">
+                  <span class="kpi-lbl">DRIVING LICENSE</span>
+                  <strong class="kpi-val font-mono-style">{{ drivingLicenseNumber() }} ({{ drivingLicenseState() }})</strong>
+                </div>
+                <div class="kyc-profile-item">
+                  <span class="kpi-lbl">EXPIRY DATE</span>
+                  <strong class="kpi-val">{{ drivingLicenseExpiry() || '2032-12-31' }}</strong>
+                </div>
+              </div>
+
+              <!-- Attached Scans Indicator -->
+              <div class="kyc-scans-status-row" *ngIf="dlFrontUrl() || dlBackUrl()">
+                <span class="scan-status-tag" *ngIf="dlFrontUrl()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  Front DL Scan Attached
+                </span>
+                <span class="scan-status-tag" *ngIf="dlBackUrl()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  Back DL Scan Attached
+                </span>
+              </div>
+            </div>
+
+            <!-- 2. INTERACTIVE KYC FORM -->
+            <div class="kyc-edit-form animate-fade-in" *ngIf="!isProfileKycLoaded() || !drivingLicenseNumber() || isEditingKyc()">
+              <div class="form-row" *ngIf="isEditingKyc()">
+                <div class="d-flex justify-content-between align-items-center mb-2 w-100">
+                  <span class="text-muted font-weight-bold" style="font-size: 0.8rem;">Update License Information</span>
+                  <button type="button" class="btn-cancel-edit" (click)="isEditingKyc.set(false)">Cancel Edit</button>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-lbl">Lead Driver Full Name *</label>
+                  <input
+                    type="text"
+                    [(ngModel)]="driverFullName"
+                    name="driverFullName"
+                    placeholder="As per Government ID"
+                    class="calc-select"
+                    required>
+                </div>
+                <div class="form-group">
+                  <label class="form-lbl">Mobile Number *</label>
+                  <input
+                    type="tel"
+                    [(ngModel)]="driverPhone"
+                    name="driverPhone"
+                    placeholder="+91 98765 43210"
+                    class="calc-select"
+                    required>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-lbl">Driving License Number *</label>
+                <input
+                  type="text"
+                  [(ngModel)]="drivingLicenseNumber"
+                  name="drivingLicenseNumber"
+                  placeholder="e.g. GJ0120230091823"
+                  class="calc-select font-mono-style text-uppercase"
+                  required>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-lbl">Issuing State</label>
+                  <select [(ngModel)]="drivingLicenseState" name="drivingLicenseState" class="calc-select">
+                    <option value="Gujarat">Gujarat</option>
+                    <option value="Maharashtra">Maharashtra</option>
+                    <option value="Delhi">Delhi NCR</option>
+                    <option value="Karnataka">Karnataka</option>
+                    <option value="Rajasthan">Rajasthan</option>
+                    <option value="Himachal Pradesh">Himachal Pradesh</option>
+                    <option value="Ladakh">Ladakh</option>
+                    <option value="Goa">Goa</option>
+                    <option value="Tamil Nadu">Tamil Nadu</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-lbl">License Expiry Date *</label>
+                  <input
+                    type="date"
+                    [(ngModel)]="drivingLicenseExpiry"
+                    name="drivingLicenseExpiry"
+                    class="calc-select"
+                    required>
+                </div>
+              </div>
+
+              <!-- Document Upload Dropzones -->
+              <div class="luxury-upload-section mb-3">
+                <label class="form-lbl mb-2">Driving License Photos (ImageKit Verification)</label>
+                
+                <div class="luxury-upload-grid">
+                  <!-- Front Scan Dropzone Tile -->
+                  <div class="luxury-upload-tile" [class.has-file]="!!dlFrontUrl()" [class.is-uploading]="isUploadingFront()">
+                    <input
+                      type="file"
+                      #frontDlInputPkg
+                      accept="image/*,.pdf"
+                      (change)="uploadDlPhoto($event, 'front')"
+                      class="d-none">
+
+                    <!-- State 1: Uploading Spinner -->
+                    <div class="upload-tile-loading" *ngIf="isUploadingFront()">
+                      <div class="spinner-dot"></div>
+                      <span>Uploading Front Scan...</span>
+                    </div>
+
+                    <!-- State 2: Uploaded Preview -->
+                    <div class="upload-tile-success" *ngIf="!isUploadingFront() && dlFrontUrl()">
+                      <div class="tile-preview-wrap">
+                        <img [src]="dlFrontUrl()" alt="Front DL Scan" class="tile-preview-img">
+                        <span class="tile-check-pill">✓ Attached</span>
+                      </div>
+                      <div class="tile-actions">
+                        <button type="button" class="btn-tile-replace" (click)="frontDlInputPkg.click()">Replace</button>
+                        <a [href]="dlFrontUrl()" target="_blank" class="btn-tile-view">View</a>
+                      </div>
+                    </div>
+
+                    <!-- State 3: Empty Dropzone -->
+                    <div class="upload-tile-empty" *ngIf="!isUploadingFront() && !dlFrontUrl()" (click)="frontDlInputPkg.click()">
+                      <svg class="tile-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                        <circle cx="9" cy="10" r="2"></circle>
+                        <path d="M15 8h2"></path>
+                        <path d="M15 12h2"></path>
+                        <path d="M7 16h10"></path>
+                      </svg>
+                      <strong>Front of License</strong>
+                      <span>Click to browse photo</span>
+                    </div>
+                  </div>
+
+                  <!-- Back Scan Dropzone Tile -->
+                  <div class="luxury-upload-tile" [class.has-file]="!!dlBackUrl()" [class.is-uploading]="isUploadingBack()">
+                    <input
+                      type="file"
+                      #backDlInputPkg
+                      accept="image/*,.pdf"
+                      (change)="uploadDlPhoto($event, 'back')"
+                      class="d-none">
+
+                    <!-- State 1: Uploading Spinner -->
+                    <div class="upload-tile-loading" *ngIf="isUploadingBack()">
+                      <div class="spinner-dot"></div>
+                      <span>Uploading Back Scan...</span>
+                    </div>
+
+                    <!-- State 2: Uploaded Preview -->
+                    <div class="upload-tile-success" *ngIf="!isUploadingBack() && dlBackUrl()">
+                      <div class="tile-preview-wrap">
+                        <img [src]="dlBackUrl()" alt="Back DL Scan" class="tile-preview-img">
+                        <span class="tile-check-pill">✓ Attached</span>
+                      </div>
+                      <div class="tile-actions">
+                        <button type="button" class="btn-tile-replace" (click)="backDlInputPkg.click()">Replace</button>
+                        <a [href]="dlBackUrl()" target="_blank" class="btn-tile-view">View</a>
+                      </div>
+                    </div>
+
+                    <!-- State 3: Empty Dropzone -->
+                    <div class="upload-tile-empty" *ngIf="!isUploadingBack() && !dlBackUrl()" (click)="backDlInputPkg.click()">
+                      <svg class="tile-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                        <path d="M7 8h10"></path>
+                        <path d="M7 12h10"></path>
+                        <path d="M7 16h6"></path>
+                      </svg>
+                      <strong>Back of License</strong>
+                      <span>Click to browse photo</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. SECONDARY CO-DRIVER ACCORDION (OPTIONAL) -->
+            <div class="luxury-co-driver-card mb-3">
+              <div class="co-driver-toggle-header" (click)="showCoDriver.set(!showCoDriver())">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="co-driver-toggle-icon">{{ showCoDriver() ? '−' : '+' }}</span>
+                  <strong class="co-driver-title">Secondary Co-Driver Details (Optional)</strong>
+                </div>
+                <span class="co-driver-status-badge">{{ showCoDriver() ? 'Expanded' : 'Optional' }}</span>
+              </div>
+
+              <div class="co-driver-fields mt-3 animate-fade-in" *ngIf="showCoDriver()">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="form-lbl">Co-Driver Full Name</label>
+                    <input
+                      type="text"
+                      [(ngModel)]="coDriverName"
+                      name="coDriverName"
+                      placeholder="Authorized 2nd driver"
+                      class="calc-select">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-lbl">Co-Driver Mobile Number</label>
+                    <input
+                      type="tel"
+                      [(ngModel)]="coDriverPhone"
+                      name="coDriverPhone"
+                      placeholder="+91 98765 00000"
+                      class="calc-select">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. SPECIAL REQUESTS -->
+            <div class="form-group mb-3">
+              <label class="form-lbl">Special Requests / Dietary Notes</label>
+              <input
+                type="text"
+                [(ngModel)]="specialRequests"
+                name="specialRequests"
+                placeholder="e.g. Vegetarian meals / Twin beds / Roof tent"
+                class="calc-select">
+            </div>
+
+            <!-- Inline Step 3 Error Feedback (Good UX Rule 11) -->
+            <div class="step-inline-error animate-fade-in mb-2" *ngIf="bookingError() && currentStep() === 3">
+              <span>⚠️ {{ bookingError() }}</span>
+            </div>
+
+            <div class="stepper-actions-row mt-4">
+              <button type="button" class="btn btn-outline" (click)="prevStep()">&larr; Back</button>
+              <button type="button" class="btn btn-primary" (click)="nextStep()">Proceed to Payment</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: SUMMARY & PAYMENT -->
+        <div class="stepper-content animate-fade-in" *ngIf="currentStep() === 4">
+          <h4 class="step-section-heading">💳 Expedition Summary &amp; Payment</h4>
+
+          <!-- Live Fare Breakdown -->
+          <div class="pkg-fare-breakdown mb-3">
+            <div class="fare-row">
+              <span>Expedition ({{ numTravelers() }} Travelers &times; &#8377;{{ pricePerPerson() }}):</span>
+              <strong>&#8377;{{ basePackageTotal() }}</strong>
+            </div>
+
+            <div class="fare-row" *ngIf="gearAddOnsTotal() > 0">
+              <span>Expedition Gear Add-ons:</span>
+              <strong>&#8377;{{ gearAddOnsTotal() }}</strong>
+            </div>
+
+            <div class="fare-row">
+              <span>GST (18% Statutory Tax):</span>
+              <strong>&#8377;{{ gstAmount() }}</strong>
+            </div>
+
+            <div class="fare-row" *ngIf="refundableDeposit() > 0">
+              <span>Refundable Security Deposit:</span>
+              <strong>&#8377;{{ refundableDeposit() }}</strong>
+            </div>
+
+            <div class="fare-divider"></div>
+
+            <div class="fare-row grand-total-row">
+              <div>
+                <strong>Total Amount</strong>
+                <span class="instant-txt">⚡ Confirmed Departure Slot</span>
+              </div>
+              <strong class="grand-figure text-green">&#8377;{{ grandTotal() }}</strong>
+            </div>
+          </div>
+
+          <!-- Luxury Payment Gateway Card -->
+          <div class="luxury-payment-gateway-card mb-3">
+            <div class="gateway-header">
+              <div class="gateway-brand">
+                <div class="gateway-logo-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                  </svg>
+                </div>
+                <div class="gateway-brand-text">
+                  <div class="d-flex align-items-center gap-2">
+                    <strong class="gateway-name">Razorpay</strong>
+                    <span class="gateway-shield-badge">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+                      Verified
+                    </span>
+                  </div>
+                  <span class="gateway-subtext">Official Expedition Payment Partner</span>
+                </div>
+              </div>
+              
+              <div class="gateway-mode-pill">
+                <span class="mode-pulse-dot"></span>
+                <span>Sandbox Active</span>
+              </div>
+            </div>
+
+            <!-- Accepted Channels -->
+            <div class="gateway-channels-row">
+              <span class="channel-chip"><span class="chip-icon">⚡</span> UPI / QR Scan</span>
+              <span class="channel-chip"><span class="chip-icon">💳</span> Credit / Debit Cards</span>
+              <span class="channel-chip"><span class="chip-icon">🏦</span> NetBanking (50+ Banks)</span>
+              <span class="channel-chip"><span class="chip-icon">👛</span> Wallets</span>
+            </div>
+
+            <!-- Security Notice -->
+            <div class="gateway-security-notice">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+              <span>PCI-DSS Level 1 &bull; 256-bit Bank-Grade Encryption</span>
+            </div>
+          </div>
+
+          <!-- Step 4 Action Error Card with Direct Recovery (Good UX Rules 4, 10 & 11) -->
+          <div class="booking-action-error-card animate-fade-in mb-3" *ngIf="bookingError() && currentStep() === 4">
+            <div class="d-flex align-items-center gap-2">
+              <span style="font-size: 1.25rem;">⚠️</span>
+              <div>
+                <strong>Payment Action Required</strong>
+                <p class="m-0 text-muted small">{{ bookingError() }}</p>
+              </div>
+            </div>
+            <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between">
+              <span class="small text-muted">Your booking options and details are safely preserved.</span>
+              <button type="button" class="btn btn-sm btn-outline-danger" (click)="handlePackageBooking()" [disabled]="isSubmitting()">
+                Retry Payment
+              </button>
+            </div>
+          </div>
+
+          <div class="stepper-actions-row mt-3">
+            <button type="button" class="btn btn-outline" (click)="prevStep()" [disabled]="isSubmitting()">&larr; Back</button>
+            <button type="button" class="btn btn-primary btn-book-package" (click)="handlePackageBooking()" [disabled]="isSubmitting()">
+              <span *ngIf="!isSubmitting()">Pay &#8377;{{ grandTotal() }} via Razorpay</span>
+              <span *ngIf="isSubmitting()" class="d-flex align-items-center gap-2">
+                <span class="spinner-dot"></span>
+                Processing with Razorpay...
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pkg-guarantee-row mt-3">
+          <span>🔒 Razorpay 256-Bit Encrypted</span>
+          <span>🛣️ 24x7 Convoy Support</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- STEP 5: DIGITAL EXPEDITION BOARDING PASS MODAL -->
+  <div class="modal-backdrop animate-fade-in" *ngIf="bookingSuccess()" (click)="bookingSuccess.set(false)">
+    <div class="modal-card booking-pass-modal" (click)="$event.stopPropagation()">
+      <!-- Pass Header -->
+      <div class="pass-header">
+        <div class="pass-brand">
+          <h2>DRIVEMATE</h2>
+          <span>OFFICIAL EXPEDITION CONVOY PASS</span>
+        </div>
+        <div class="pass-ref-badge">
+          <span class="ref-lbl">EXPEDITION REFERENCE</span>
+          <strong class="font-mono-style">{{ confirmedReferenceCode() }}</strong>
+        </div>
+      </div>
+
+      <div class="pass-body">
+        <div class="pass-hero-row">
+          <div class="pass-vehicle-info">
+            <h3>{{ packageData()?.title }}</h3>
+            <span class="category-badge">{{ packageData()?.destination_region }} &bull; {{ packageData()?.duration_days }} Days &bull; {{ numTravelers() }} Explorers</span>
+            <p class="pickup-hub-text mt-2">
+              📍 <strong>Flag-off Hub:</strong> {{ selectedOriginBranch()?.branch?.branch_name || 'Main Transit Hub' }}<br>
+              📅 <strong>Departure Slot:</strong> {{ selectedSlot()?.start_date | date:'mediumDate' }} &rarr; {{ selectedSlot()?.end_date | date:'mediumDate' }}
+            </p>
+          </div>
+
+          <!-- Digital QR Verification Badge -->
+          <div class="pass-qr-box">
+            <div class="qr-code-placeholder">
+              <svg width="90" height="90" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M2 2h8v8H2V2zm2 2v4h4V4H4zm10-2h8v8h-8V2zm2 2v4h4V4h-4zM2 14h8v8H2v-8zm2 2v4h4v-4H4zm14 2h2v2h-2v-2zm-4-4h2v2h-2v-2zm2 2h2v2h-2v-2zm2-2h2v2h-2v-2zm-2 4h2v2h-2v-2zm2 2h2v2h-2v-2zm0-8h2v2h-2V6zm-2 2h2v2h-2V8z"/>
+              </svg>
+            </div>
+            <small class="qr-label">Scan at Convoy Gate</small>
+          </div>
+        </div>
+
+        <div class="pass-details-grid">
+          <div class="pass-detail-item">
+            <span class="pd-label">Duration</span>
+            <strong class="pd-val">{{ packageData()?.duration_days }}D / {{ packageData()?.duration_nights }}N</strong>
+          </div>
+          <div class="pass-detail-item">
+            <span class="pd-label">Travelers</span>
+            <strong class="pd-val">{{ numTravelers() }} Explorers</strong>
+          </div>
+          <div class="pass-detail-item">
+            <span class="pd-label">Security Deposit</span>
+            <strong class="pd-val">&#8377;{{ refundableDeposit() }} (Refundable)</strong>
+          </div>
+          <div class="pass-detail-item">
+            <span class="pd-label">Total Fare Paid</span>
+            <strong class="pd-val text-green font-weight-bold">&#8377;{{ grandTotal() }}</strong>
+          </div>
+        </div>
+
+        <div class="pass-instructions-box mt-3">
+          <h6>🏁 CONVOY BRIEFING &amp; REQUIREMENTS</h6>
+          <ul>
+            <li>Please bring your original physical Driving License (<strong>{{ drivingLicenseNumber() }}</strong>) and Government ID.</li>
+            <li>Convoy flag-off briefing begins at 06:00 AM on {{ selectedSlot()?.start_date | date:'mediumDate' }} at {{ selectedOriginBranch()?.branch?.branch_name }}.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="modal-actions pass-actions mt-3">
+        <button class="btn btn-outline btn-sm" (click)="printReceipt()">
+          🖨️ Print Boarding Pass
+        </button>
+        <button routerLink="/my-bookings" (click)="bookingSuccess.set(false)" class="btn btn-primary btn-sm">
+          View in My Bookings
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+

@@ -1,0 +1,426 @@
+<!-- ==========================================================================
+     DriveMate India - My Bookings & Past Expeditions Page
+     Brand: DriveMate | "Rent the drive, own the journey."
+     ========================================================================== -->
+
+<div class="my-bookings-page-wrapper">
+  <!-- Hero Header -->
+  <section class="bookings-hero-section">
+    <div class="container bookings-hero-content animate-fade-in">
+      <div class="hero-badge-pill">
+        <span>🗺️ DriveMate Verified Expeditions</span>
+      </div>
+      <h1 class="bookings-hero-title">My Road Trips &amp; Bookings</h1>
+      <p class="bookings-hero-subtitle">
+        Review upcoming departure dates, pickup hubs, assigned vehicles, adventure gear, and download official tax receipts.
+      </p>
+
+      <!-- Status Filter Tabs -->
+      <div class="status-tab-nav">
+        <button
+          class="tab-btn"
+          [class.active]="selectedStatusTab() === 'all'"
+          (click)="filterTab('all')">
+          All Bookings ({{ statusCounts().all }})
+        </button>
+
+        <button
+          class="tab-btn"
+          [class.active]="selectedStatusTab() === 'confirmed'"
+          (click)="filterTab('confirmed')">
+          ⚡ Upcoming &amp; Active ({{ statusCounts().confirmed }})
+        </button>
+
+        <button
+          class="tab-btn"
+          [class.active]="selectedStatusTab() === 'completed'"
+          (click)="filterTab('completed')">
+          ✓ Completed ({{ statusCounts().completed }})
+        </button>
+
+        <button
+          class="tab-btn"
+          [class.active]="selectedStatusTab() === 'cancelled'"
+          (click)="filterTab('cancelled')">
+          ✕ Cancelled ({{ statusCounts().cancelled }})
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="container bookings-main-container">
+    <!-- Single-Line Search & Filter Toolbar -->
+    <div class="bookings-toolbar">
+      <div class="bookings-search-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          placeholder="Search bookings by Reference Code, Route, Vehicle, Hub..."
+          class="bookings-search-input">
+        <button *ngIf="searchQuery()" class="btn-clear-search-inline" (click)="searchQuery.set('')" title="Clear Search">✕</button>
+      </div>
+
+      <div class="bookings-filter-controls">
+        <select
+          [ngModel]="selectedStatusTab()"
+          (ngModelChange)="filterTab($event)"
+          class="bookings-filter-select"
+          title="Filter by Booking Status">
+          <option value="all">📋 All Bookings ({{ statusCounts().all }})</option>
+          <option value="confirmed">⚡ Upcoming &amp; Active ({{ statusCounts().confirmed }})</option>
+          <option value="completed">✓ Completed Trips ({{ statusCounts().completed }})</option>
+          <option value="cancelled">✕ Cancelled ({{ statusCounts().cancelled }})</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Skeleton Loading State (Good UX Rules 5 & 6) -->
+    <div *ngIf="isLoading()" class="bookings-list-grid skeleton-bookings-grid">
+      <div class="booking-card skeleton-booking-card" *ngFor="let s of [1, 2]; trackBy: trackByIndex">
+        <div class="card-top-bar">
+          <div class="skeleton-shimmer" style="width: 140px; height: 26px; border-radius: 4px;"></div>
+          <div class="skeleton-shimmer" style="width: 90px; height: 24px; border-radius: 12px;"></div>
+        </div>
+        <div class="card-main-info">
+          <div class="skeleton-shimmer" style="width: 50%; height: 28px; border-radius: 6px; margin-bottom: 0.6rem;"></div>
+          <div class="skeleton-shimmer" style="width: 35%; height: 16px; border-radius: 4px; margin-bottom: 1.2rem;"></div>
+        </div>
+        <div class="details-grid">
+          <div class="skeleton-shimmer detail-item-skeleton" *ngFor="let d of [1, 2, 3, 4]; trackBy: trackByIndex" style="height: 52px; border-radius: 6px;"></div>
+        </div>
+        <div class="card-footer" style="margin-top: 1.2rem;">
+          <div class="skeleton-shimmer" style="width: 160px; height: 44px; border-radius: 6px;"></div>
+          <div class="d-flex gap-2">
+            <div class="skeleton-shimmer" style="width: 130px; height: 38px; border-radius: 6px;"></div>
+            <div class="skeleton-shimmer" style="width: 90px; height: 38px; border-radius: 6px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error State with Retry (Good UX Rules 1, 10, 11, 26) -->
+    <div *ngIf="!isLoading() && errorMessage()" class="empty-bookings-card error-bookings-card animate-fade-in">
+      <div class="empty-icon-circle">⚠️</div>
+      <h2>Unable to Load Reservations</h2>
+      <p>{{ errorMessage() }}</p>
+      <div class="empty-actions-row">
+        <button (click)="loadMyBookings()" class="btn btn-primary btn-retry">
+          🔄 Retry Fetching Bookings
+        </button>
+        <a routerLink="/support" class="btn btn-outline">
+          Contact Concierge
+        </a>
+      </div>
+    </div>
+
+    <!-- Bookings List -->
+    <div *ngIf="!isLoading() && !errorMessage() && filteredBookings().length > 0" class="bookings-list-grid animate-fade-in">
+      <div class="booking-card" *ngFor="let b of filteredBookings(); trackBy: trackById">
+        <!-- Card Top Bar -->
+        <div class="card-top-bar">
+          <div class="ref-block">
+            <span class="ref-badge">{{ b.booking_reference_code }}</span>
+            <span class="booked-date">Booked on {{ b.created_at | date:'mediumDate' }}</span>
+          </div>
+
+          <div class="status-block">
+            <span class="status-badge" [ngClass]="b.booking_status">
+              {{ b.booking_status | uppercase }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Main Package Info -->
+        <div class="card-main-info">
+          <div class="pkg-title-row">
+            <h2 class="pkg-title">{{ isVehicleBooking(b) ? (b.vehicle_name || b.package?.title || 'Mahindra Thar Self-Drive Rental') : (b.package?.title || b.package_id?.title || 'Curated Road Trip Expedition') }}</h2>
+            <span class="region-pill">{{ isVehicleBooking(b) ? 'Self-Drive Fleet' : (b.package?.destination_region || b.package_id?.destination_region || 'India') }}</span>
+          </div>
+
+          <p class="pkg-sub">
+            <span *ngIf="!isVehicleBooking(b)">&#9201; {{ b.package?.duration_days || b.package_id?.duration_days || 5 }} Days / {{ b.package?.duration_nights || b.package_id?.duration_nights || 4 }} Nights &bull; &#9889; Difficulty: {{ (b.package?.difficulty_level || b.package_id?.difficulty_level || 'Moderate') | uppercase }}</span>
+            <span *ngIf="isVehicleBooking(b)">&#9201; {{ getRentalDays(b) }} Day(s) Self-Drive Rental &bull; ⚡ Unlimited Kilometers &bull; FASTag Equipped</span>
+          </p>
+        </div>
+
+        <!-- Details Grid -->
+        <div class="details-grid">
+          <div class="detail-item">
+            <span class="detail-lbl">📅 DEPARTURE TIMELINE</span>
+            <strong class="detail-val" *ngIf="b.slot?.start_date">
+              {{ b.slot?.start_date | date:'mediumDate' }} &rarr; {{ b.slot?.end_date | date:'mediumDate' }}
+            </strong>
+            <strong class="detail-val" *ngIf="!b.slot?.start_date">
+              Scheduled on Booking Slot
+            </strong>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-lbl">📍 PICKUP HUB / ORIGIN</span>
+            <strong class="detail-val">{{ b.origin_branch?.branch_name || b.origin_branch_id?.branch_name || 'Designated Branch' }} ({{ b.origin_branch?.city || b.origin_branch_id?.city || 'India' }})</strong>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-lbl">{{ isVehicleBooking(b) ? '⏱️ RENTAL DURATION' : '👥 TRAVELERS COUNT' }}</span>
+            <strong class="detail-val" *ngIf="isVehicleBooking(b)">{{ getRentalDays(b) }} Day(s) (Unlimited KMs)</strong>
+            <strong class="detail-val" *ngIf="!isVehicleBooking(b)">{{ b.number_of_travelers }} Person(s)</strong>
+          </div>
+
+          <div class="detail-item">
+            <span class="detail-lbl">🚙 ASSIGNED FLEET</span>
+            <strong class="detail-val text-green" *ngIf="b.assigned_vehicle">
+              {{ b.assigned_vehicle?.registration_number }} (Commercial AITP)
+            </strong>
+            <strong class="detail-val text-muted" *ngIf="!b.assigned_vehicle">
+              {{ isVehicleBooking(b) ? (b.vehicle_name || 'Self-Drive Vehicle') : 'Expedition 4x4 / Cruiser Allocated' }}
+            </strong>
+          </div>
+        </div>
+
+        <!-- Add-on Gear Badges -->
+        <div class="gear-addons-row" *ngIf="b.add_ons && b.add_ons.length > 0">
+          <span class="gear-lbl">{{ isVehicleBooking(b) ? '⛺ SELECTED ADD-ONS &amp; ACCESSORIES:' : '🎒 INCLUDED EXPEDITION GEAR:' }}</span>
+          <div class="gear-tags-list">
+            <span class="gear-tag" *ngFor="let g of b.add_ons; trackBy: trackById">
+              {{ g.gear_name }} &times; {{ g.quantity }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Special Requests -->
+        <div class="special-req-box" *ngIf="b.special_requests">
+          <span class="req-lbl">📝 Notes / Requests:</span>
+          <span class="req-txt">{{ b.special_requests }}</span>
+        </div>
+
+        <!-- Card Footer: Fare & Actions -->
+        <div class="card-footer">
+          <div class="fare-block">
+            <span class="fare-lbl">TOTAL AMOUNT PAID</span>
+            <div class="fare-val-row">
+              <strong class="fare-amount">&#8377;{{ b.total_package_amount | number }}</strong>
+              <span class="fare-gst-note">(Includes 18% GST &bull; &#8377;0 Zero Deposit)</span>
+            </div>
+            <span class="payment-badge" [ngClass]="b.payment_status">&#10003; PAYMENT {{ b.payment_status | uppercase }}</span>
+          </div>
+
+          <div class="action-buttons-group">
+            <button class="btn btn-invoice" (click)="openReceipt(b)">
+              📄 Tax Invoice / Receipt
+            </button>
+
+            <a
+              *ngIf="!isVehicleBooking(b) && (b.package?.id || b.package_id?.id)"
+              [routerLink]="['/packages', b.package?.id || b.package_id?.id]"
+              class="btn btn-view-route">
+              🗺️ Route Map
+            </a>
+
+            <a routerLink="/support" class="btn btn-help-sos">
+              🛡️ Support / SOS
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State (Good UX Rules 14 & 26) -->
+    <div *ngIf="!isLoading() && !errorMessage() && filteredBookings().length === 0" class="empty-bookings-card animate-fade-in">
+      <div class="empty-icon-circle">🗺️</div>
+      <h2 *ngIf="selectedStatusTab() === 'all'">No Reservations Yet</h2>
+      <h2 *ngIf="selectedStatusTab() !== 'all'">No {{ selectedStatusTab() | titlecase }} Reservations</h2>
+      <p *ngIf="selectedStatusTab() === 'all'">
+        You have no active vehicle rentals or expedition bookings yet. Choose an adventure from our self-drive fleet or curated overland road trips.
+      </p>
+      <p *ngIf="selectedStatusTab() !== 'all'">
+        There are currently no bookings with <strong>{{ selectedStatusTab() }}</strong> status in your account.
+      </p>
+      <div class="empty-actions-row">
+        <button *ngIf="selectedStatusTab() !== 'all'" (click)="filterTab('all')" class="btn btn-outline btn-reset-filter">
+          View All Bookings
+        </button>
+        <a routerLink="/fleet" class="btn btn-primary btn-explore">
+          Explore Self-Drive Fleet
+        </a>
+        <a routerLink="/packages" class="btn btn-secondary-sand">
+          Discover Expeditions
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       DIGITAL TAX INVOICE & RECEIPT MODAL
+       ========================================================================== -->
+  <div class="invoice-modal-backdrop" *ngIf="selectedReceipt()" (click)="closeReceipt()">
+    <div class="invoice-modal-card" (click)="$event.stopPropagation()">
+      <!-- Invoice Printable Document -->
+      <div class="invoice-document" id="printable-invoice">
+        <!-- Header -->
+        <div class="invoice-header">
+          <div class="invoice-brand">
+            <div class="brand-row">
+              <img src="/logo/logo-icon-transparent.svg" alt="DriveMate Logo" class="inv-logo" width="36" height="36">
+              <div>
+                <h2>DriveMate India</h2>
+                <p>Rent the drive, own the journey.</p>
+              </div>
+            </div>
+            <small class="gstin-txt">GSTIN: 27AABCD1234F1Z5 &bull; CIN: U63090MH2026PTC123456</small>
+          </div>
+
+          <div class="invoice-meta">
+            <span class="inv-badge">TAX INVOICE / RECEIPT</span>
+            <strong class="inv-ref">REF: {{ selectedReceipt()?.booking_reference_code }}</strong>
+            <span class="inv-date">Date: {{ selectedReceipt()?.created_at | date:'mediumDate' }}</span>
+          </div>
+        </div>
+
+        <div class="inv-divider"></div>
+
+        <!-- Billed To & Trip Details -->
+        <div class="inv-two-col">
+          <div class="inv-col">
+            <span class="col-lbl">BILLED TO (CUSTOMER):</span>
+            <strong class="cust-name">{{ authService.currentUser()?.first_name }} {{ authService.currentUser()?.last_name }}</strong>
+            <span class="cust-detail">{{ authService.currentUser()?.email }}</span>
+            <span class="cust-detail">{{ authService.currentUser()?.phone_number || '+91 Verified Driver' }}</span>
+            <span class="cust-detail">Status: {{ authService.currentUser()?.kyc_status === 'verified' ? 'Verified DigiLocker KYC' : 'Standard KYC' }}</span>
+          </div>
+
+          <div class="inv-col text-right">
+            <!-- Vehicle Rental Header -->
+            <ng-container *ngIf="isVehicleBooking(selectedReceipt())">
+              <span class="col-lbl">VEHICLE RENTAL &amp; PICKUP:</span>
+              <strong class="cust-name">{{ selectedReceipt()?.vehicle_name || selectedReceipt()?.package?.title || 'Self-Drive Vehicle' }}</strong>
+              <span class="cust-detail">Pickup Hub: {{ selectedReceipt()?.origin_branch?.branch_name || selectedReceipt()?.origin_branch_id?.branch_name || 'Designated Yard' }}</span>
+              <span class="cust-detail">Duration: {{ getRentalDays(selectedReceipt()) }} Day(s) (Unlimited KMs)</span>
+              <span class="cust-detail" *ngIf="selectedReceipt()?.slot?.start_date">
+                Dates: {{ selectedReceipt()?.slot?.start_date | date:'mediumDate' }} &rarr; {{ selectedReceipt()?.slot?.end_date | date:'mediumDate' }}
+              </span>
+            </ng-container>
+
+            <!-- Expedition Package Header -->
+            <ng-container *ngIf="!isVehicleBooking(selectedReceipt())">
+              <span class="col-lbl">EXPEDITION &amp; PICKUP:</span>
+              <strong class="cust-name">{{ selectedReceipt()?.package?.title || selectedReceipt()?.package_id?.title }}</strong>
+              <span class="cust-detail">Pickup: {{ selectedReceipt()?.origin_branch?.branch_name || selectedReceipt()?.origin_branch_id?.branch_name }}</span>
+              <span class="cust-detail">Travelers: {{ selectedReceipt()?.number_of_travelers }} Person(s)</span>
+              <span class="cust-detail" *ngIf="selectedReceipt()?.slot?.start_date">
+                Dates: {{ selectedReceipt()?.slot?.start_date | date:'mediumDate' }} &rarr; {{ selectedReceipt()?.slot?.end_date | date:'mediumDate' }}
+              </span>
+            </ng-container>
+          </div>
+        </div>
+
+        <!-- Itemized Table -->
+        <table class="inv-items-table">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th class="text-center">Qty / Days</th>
+              <th class="text-right">Amount (&#8377;)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- Base Line: Vehicle Rental -->
+            <tr *ngIf="isVehicleBooking(selectedReceipt())">
+              <td>
+                <strong>{{ selectedReceipt()?.vehicle_name || selectedReceipt()?.package?.title }}</strong>
+                <br>
+                <small class="text-muted">Self-drive vehicle rental (Unlimited Kilometers) + All-India Permit (AITP) + 24x7 Roadside Assistance</small>
+              </td>
+              <td class="text-center">{{ getRentalDays(selectedReceipt()) }} Day(s)</td>
+              <td class="text-right">&#8377;{{ getBaseRentalTotal(selectedReceipt()) | number:'1.0-0' }}</td>
+            </tr>
+
+            <!-- Base Line: Expedition Package -->
+            <tr *ngIf="!isVehicleBooking(selectedReceipt())">
+              <td>
+                <strong>{{ selectedReceipt()?.package?.title || selectedReceipt()?.package_id?.title }}</strong>
+                <br>
+                <small class="text-muted">Self-drive curated itinerary + AITP permit + Stay inclusions</small>
+              </td>
+              <td class="text-center">{{ selectedReceipt()?.number_of_travelers }} Traveler(s)</td>
+              <td class="text-right">&#8377;{{ getBaseRentalTotal(selectedReceipt()) | number:'1.0-0' }}</td>
+            </tr>
+
+            <!-- Add-ons Line Items -->
+            <tr *ngFor="let g of selectedReceipt()?.add_ons; trackBy: trackById">
+              <td>
+                <strong>{{ g.gear_name }}</strong>
+                <br>
+                <small class="text-muted">{{ g.gear_description || 'Selected expedition add-on accessory' }}</small>
+              </td>
+              <td class="text-center">{{ g.quantity }} &times; {{ getRentalDays(selectedReceipt()) }} Day(s)</td>
+              <td class="text-right">&#8377;{{ g.unit_price * g.quantity * getRentalDays(selectedReceipt()) | number:'1.0-0' }}</td>
+            </tr>
+
+            <!-- Subtotal -->
+            <tr class="inv-subtotal-row">
+              <td colspan="2" class="text-right"><strong>Taxable Subtotal</strong></td>
+              <td class="text-right">&#8377;{{ getTaxableSubtotal(selectedReceipt()) | number:'1.0-0' }}</td>
+            </tr>
+
+            <!-- GST -->
+            <tr>
+              <td colspan="2" class="text-right">CGST (9%) + SGST (9%) / IGST (18%)</td>
+              <td class="text-right">&#8377;{{ getGstTotal(selectedReceipt()) | number:'1.0-0' }}</td>
+            </tr>
+
+            <!-- Refundable Security Deposit -->
+            <tr *ngIf="(selectedReceipt()?.security_deposit_amount || 0) > 0">
+              <td colspan="2" class="text-right">
+                <strong>Refundable Security Deposit</strong>
+                <br>
+                <small class="text-muted">100% Refundable hold released after safe vehicle return</small>
+              </td>
+              <td class="text-right">&#8377;{{ selectedReceipt()?.security_deposit_amount | number:'1.0-0' }}</td>
+            </tr>
+
+            <!-- Zero Deposit Waiver -->
+            <tr *ngIf="(selectedReceipt()?.security_deposit_amount || 0) === 0">
+              <td colspan="2" class="text-right">
+                <strong>Security Deposit (Zero Deposit Waiver)</strong>
+                <br>
+                <small class="text-muted">DigiLocker KYC credit waiver applied</small>
+              </td>
+              <td class="text-right">&#8377;0</td>
+            </tr>
+
+            <!-- Grand Total -->
+            <tr class="inv-grand-total-row">
+              <td colspan="2" class="text-right"><strong>GRAND TOTAL (PAID)</strong></td>
+              <td class="text-right"><strong class="grand-total-val">&#8377;{{ selectedReceipt()?.total_package_amount | number }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Security Deposit Guarantee Note -->
+        <div class="inv-deposit-note">
+          <span *ngIf="(selectedReceipt()?.security_deposit_amount || 0) === 0">
+            &#10003; <strong>&#8377;0 ZERO SECURITY DEPOSIT APPLIED</strong> &bull; DigiLocker verified customer credit waiver. No deposit hold.
+          </span>
+          <span *ngIf="(selectedReceipt()?.security_deposit_amount || 0) > 0">
+            🔒 <strong>&#8377;{{ selectedReceipt()?.security_deposit_amount | number }} REFUNDABLE SECURITY DEPOSIT INCLUDED</strong> &bull; Will be automatically released to original payment source upon safe vehicle return inspection.
+          </span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="invoice-modal-actions">
+        <button class="btn btn-print" (click)="printReceipt()">
+          🖨️ Print / Save PDF
+        </button>
+        <button class="btn btn-close-modal" (click)="closeReceipt()">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

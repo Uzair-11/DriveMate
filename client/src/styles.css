@@ -1,0 +1,442 @@
+/* ==========================================================================
+   DriveMate Brand Design System
+   Brand: DriveMate | "Rent the drive, own the journey."
+   ========================================================================== */
+
+/* Google Fonts Import: Outfit, Plus Jakarta Sans, and Space Mono */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+  /* Brand Color Palette */
+  --bg-sand: #F4F1EA;
+  --bg-sand-light: #FAF8F4;
+  --bg-sand-alt: #EBE6DA;
+  --forest-green: #1E3F20;
+  --forest-green-dark: #142B16;
+  --forest-green-light: #2A542C;
+  --forest-green-subtle: rgba(30, 63, 32, 0.06);
+  --warm-ochre: #D4A373;
+  --warm-ochre-hover: #C28D5A;
+  --warm-ochre-light: rgba(212, 163, 115, 0.15);
+  
+  /* Neutral & Contrast Palette */
+  --card-bg: #FFFFFF;
+  --text-dark: #1A261B;
+  --text-muted: #526354;
+  --text-subtle: #7A8D7C;
+  --text-light: #F4F1EA;
+  --border-light: rgba(30, 63, 32, 0.08);
+  --border-medium: rgba(30, 63, 32, 0.14);
+  --border-ochre: rgba(212, 163, 115, 0.45);
+
+  /* Semantic Status Colors */
+  --status-success-bg: #DEF7EC;
+  --status-success-text: #03543F;
+  --status-success-border: rgba(5, 150, 105, 0.25);
+  --status-warning-bg: #FEF3C7;
+  --status-warning-text: #92400E;
+  --status-warning-border: rgba(217, 119, 6, 0.25);
+  --status-danger-bg: #FEE2E2;
+  --status-danger-text: #991B1B;
+  --status-danger-border: rgba(220, 38, 38, 0.25);
+  --status-info-bg: #EFF6FF;
+  --status-info-text: #1E429F;
+  --status-info-border: rgba(30, 64, 175, 0.25);
+
+  /* Typography */
+  --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Space Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+
+  /* 8-Point Mathematical Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-8: 48px;
+  --space-10: 64px;
+
+  /* Tiered Surface Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 9999px;
+
+  /* Surface Elevation Shadows */
+  --shadow-xs: 0 1px 2px rgba(30, 63, 32, 0.04);
+  --shadow-sm: 0 1px 3px rgba(30, 63, 32, 0.04), 0 2px 8px rgba(30, 63, 32, 0.03);
+  --shadow-md: 0 4px 16px rgba(30, 63, 32, 0.06), 0 1px 3px rgba(30, 63, 32, 0.04);
+  --shadow-lg: 0 12px 32px rgba(30, 63, 32, 0.08);
+  --shadow-modal: 0 24px 60px rgba(15, 34, 18, 0.25);
+
+  /* Transitions */
+  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* CSS Reset & Base */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg-sand);
+  color: var(--text-dark);
+  font-family: var(--font-body);
+  line-height: 1.55;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Global Heading Scale */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  color: var(--forest-green);
+  line-height: 1.22;
+}
+
+h1 {
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+h4 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+p {
+  color: var(--text-muted);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: var(--transition-fast);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Monospace Helpers */
+.font-mono,
+.ref-code,
+.license-plate {
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+/* Containers */
+.container {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.container-narrow {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+/* Badges & Category Tags */
+.badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  background: rgba(212, 163, 115, 0.16);
+  border: 1px solid var(--border-ochre);
+  border-radius: var(--radius-full);
+  color: var(--forest-green);
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.badge-pill.light {
+  background: rgba(244, 241, 234, 0.15);
+  border-color: rgba(244, 241, 234, 0.3);
+  color: var(--text-light);
+}
+
+/* Standardized Status Badges */
+.status-pill,
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--radius-full);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-transform: capitalize;
+}
+
+.status-badge.confirmed,
+.status-badge.verified,
+.status-badge.active,
+.status-badge.paid {
+  background: var(--status-success-bg);
+  color: var(--status-success-text);
+  border: 1px solid var(--status-success-border);
+}
+
+.status-badge.pending,
+.status-badge.warning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  border: 1px solid var(--status-warning-border);
+}
+
+.status-badge.cancelled,
+.status-badge.rejected,
+.status-badge.forfeited {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  border: 1px solid var(--status-danger-border);
+}
+
+.status-badge.completed,
+.status-badge.in_transit {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+  border: 1px solid var(--status-info-border);
+}
+
+/* Button Components */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.45rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-heading);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-align: center;
+  transition: var(--transition-smooth);
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  min-height: 40px;
+  border: 1px solid transparent;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-primary {
+  background-color: var(--warm-ochre);
+  color: #1A261B;
+  border-color: rgba(0, 0, 0, 0.06);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--warm-ochre-hover);
+  box-shadow: 0 4px 14px rgba(212, 163, 115, 0.35);
+  color: #000000;
+}
+
+.btn-forest {
+  background-color: var(--forest-green);
+  color: var(--text-light);
+}
+
+.btn-forest:hover:not(:disabled) {
+  background-color: var(--forest-green-dark);
+  box-shadow: 0 4px 14px rgba(30, 63, 32, 0.25);
+  color: #FFFFFF;
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--forest-green);
+  border: 1.5px solid var(--forest-green);
+  box-shadow: none;
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--forest-green);
+  color: var(--text-light);
+}
+
+.btn-outline-light {
+  background: transparent;
+  color: var(--text-light);
+  border: 1.5px solid rgba(244, 241, 234, 0.6);
+  box-shadow: none;
+}
+
+.btn-outline-light:hover:not(:disabled) {
+  background: var(--text-light);
+  color: var(--forest-green);
+  border-color: var(--text-light);
+}
+
+.btn-pill {
+  border-radius: var(--radius-full);
+}
+
+.btn-sm {
+  padding: 0.4rem 0.95rem;
+  font-size: 0.82rem;
+  min-height: 34px;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* Global Form Controls */
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+input[type="date"],
+input[type="number"],
+input[type="password"],
+select,
+textarea {
+  font-family: var(--font-body);
+  background-color: var(--bg-sand-light);
+  border: 1.5px solid var(--border-medium);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  font-size: 0.88rem;
+  color: var(--text-dark);
+  transition: var(--transition-fast);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--warm-ochre);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(212, 163, 115, 0.16);
+}
+
+/* User Profile Header Badge */
+.user-profile-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: rgba(30, 63, 32, 0.08);
+  padding: 0.35rem 0.8rem 0.35rem 0.4rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-medium);
+}
+
+.user-avatar-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--forest-green);
+  color: var(--warm-ochre);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.user-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.user-profile-link:hover .user-greeting {
+  color: var(--warm-ochre-hover);
+}
+
+.user-greeting {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--forest-green);
+  transition: var(--transition-fast);
+}
+
+.btn-logout-mini {
+  background: transparent;
+  border: none;
+  font-size: 1.1rem;
+  color: #c53030;
+  cursor: pointer;
+  padding: 0 0.2rem;
+  display: flex;
+  align-items: center;
+  transition: transform 0.15s ease;
+}
+
+.btn-logout-mini:hover {
+  transform: scale(1.15);
+}
+
+.signin-link {
+  font-weight: 700;
+  margin-right: 0.5rem;
+}
+
+.mobile-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border-light);
+  margin-top: 0.5rem;
+}
+
+/* Keyframe Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
