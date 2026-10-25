@@ -1175,9 +1175,9 @@ async function seedDriveMate() {
         is_active: true
       },
       {
-        name: 'KYC & DigiLocker Driving Licence Verification',
+        name: 'KYC & DigiLocker Driving Licence Verification (Sandbox)',
         slug: 'kyc-dl-verification',
-        description: 'Parivahan MoRTH Sarathi verification, DigiLocker authentication, and international driving permits.',
+        description: 'Simulated DigiLocker sandbox authentication, driving license verification, and ID validation.',
         default_priority: 'medium',
         is_active: true
       },

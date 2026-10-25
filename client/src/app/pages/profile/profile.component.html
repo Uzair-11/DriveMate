@@ -339,7 +339,7 @@
             </div>
             <div>
               <h4 class="appr-title">Driving Licence Approved</h4>
-              <p class="appr-desc">Official Parivahan MoRTH &amp; DigiLocker authentication completed. Active for all-India self-drive bookings.</p>
+              <p class="appr-desc">DigiLocker Sandbox: Simulated Parivahan MoRTH &amp; UIDAI authentication completed. Active for all-India self-drive bookings.</p>
             </div>
           </div>
 
@@ -938,7 +938,7 @@
             <button type="button" class="btn btn-outline" (click)="digiLockerStep.set('consent')">&larr; Back</button>
             <button type="button" class="btn btn-digilocker-action" [disabled]="digiLockerLoading()" (click)="submitDigiLockerVerification()">
               <span *ngIf="!digiLockerLoading()">&#10003; Authenticate &amp; Pull Documents</span>
-              <span *ngIf="digiLockerLoading()">Verifying with Govt. Servers...</span>
+              <span *ngIf="digiLockerLoading()">Verifying via DigiLocker Sandbox...</span>
             </button>
           </div>
         </div>
@@ -948,7 +948,7 @@
           <div class="digilocker-success-hero">
             <div class="success-seal-badge">🛡️</div>
             <h3>DigiLocker Documents Verified!</h3>
-            <p class="text-muted">Your identity and Driving Licence have been authenticated by the Government of India.</p>
+            <p class="text-muted">Your identity and Driving Licence have been verified via simulated DigiLocker sandbox test credentials.</p>
           </div>
 
           <div class="issued-docs-grid">

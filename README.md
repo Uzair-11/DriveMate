@@ -6,7 +6,7 @@
 
 ## 🌟 Overview
 
-**DriveMate** is a full-stack self-drive car and expedition rental platform tailored for the Indian landscape. From rugged 4x4 SUVs (Mahindra Thar, Toyota Fortuner) tackling high-altitude Himalayan passes to luxury sedans and reliable transit city drives, DriveMate provides seamless booking, transparent pricing in Indian Rupees (₹), active FASTag support, DigiLocker driver KYC verification, and 24/7 highway SOS emergency assistance.
+**DriveMate** is a full-stack self-drive car and expedition rental platform tailored for the Indian landscape. From rugged 4x4 SUVs (Mahindra Thar, Toyota Fortuner) tackling high-altitude Himalayan passes to luxury sedans and reliable transit city drives, DriveMate provides seamless booking, transparent pricing in Indian Rupees (₹), active FASTag support, DigiLocker driver KYC verification (simulated sandbox), and 24/7 highway SOS emergency assistance.
 
 ---
 
@@ -16,7 +16,7 @@
 - **Fleet Discovery Catalog**: Search and filter vehicles across pickup transit hubs, vehicle categories (4x4, Luxury, Sedan, SUV, EV), fuel types, and transmission types in real-time.
 - **Curated Expeditions & Road Trips**: Explore multi-day self-drive itineraries with day-by-day stage breakdowns, departure slots, route maps, and package inclusions/exclusions.
 - **Instant Booking Engine**: Choose transit hubs, travel dates, and optional accessories (dashcam, roof rack, camping tent).
-- **DigiLocker KYC Verification**: Seamless driver identity verification and driving license validation.
+- **DigiLocker KYC Verification (Sandbox Engine)**: Simulated UIDAI Aadhaar and MoRTH driving license verification.
 - **Razorpay Payments**: Secure payment gateway integration supporting UPI, Cards, Netbanking, and security deposit management.
 - **24/7 Roadside SOS**: Emergency roadside breakdown patrol dispatch with GPS tracking across Indian expressways.
 
