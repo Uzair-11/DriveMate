@@ -1,0 +1,472 @@
+<div class="staff-portal-container">
+  <!-- Toast Feedback Notification -->
+  <div *ngIf="actionToast()" class="staff-toast animate-slide-down" [ngClass]="actionToast()!.type">
+    <span class="toast-icon">{{ actionToast()!.type === 'success' ? '✓' : '⚠️' }}</span>
+    <span class="toast-message">{{ actionToast()!.message }}</span>
+  </div>
+
+  <!-- Header Banner -->
+  <header class="staff-header-banner">
+    <div class="header-left">
+      <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem;">
+        <span class="badge-staff-role">🛠️ STATION &amp; FIELD OPERATIONS</span>
+        <span class="badge-hub-pill" *ngIf="hasAssignedHub()">
+          📍 Assigned Hub: <strong>{{ assignedHub()?.branch_name }} ({{ assignedHub()?.city }})</strong>
+        </span>
+        <span class="badge-no-hub-pill" *ngIf="isStaffRole() && !hasAssignedHub()">
+          ⚠️ No Hub Assigned (Contact Admin)
+        </span>
+      </div>
+      <h1>DriveMate Staff Field Portal</h1>
+      <p class="staff-header-desc">
+        Logged in as <strong>{{ authService.currentUser()?.first_name }} {{ authService.currentUser()?.last_name }}</strong> &bull;
+        Authorized station handover dispatcher &amp; roadside patrol.
+      </p>
+    </div>
+
+    <div class="header-right">
+      <button class="btn btn-refresh" (click)="loadStaffWorkflows()" [disabled]="isLoading()">
+        <span [class.spin]="isLoading()">🔄</span> Refresh Live Queues
+      </button>
+    </div>
+  </header>
+
+  <!-- Navigation Mode Tabs -->
+  <nav class="staff-tabs-nav" aria-label="Staff Operations Sections">
+    <button
+      class="tab-btn"
+      [class.active]="activeTab() === 'dispatches_returns'"
+      (click)="activeTab.set('dispatches_returns')">
+      🚗 Station Vehicle Handovers &amp; Returns
+      <span class="tab-count" *ngIf="rentalOperationsConfigured()">{{ readyForDispatch().length + activeTripsToReturn().length }}</span>
+      <span class="tab-count badge-amber" *ngIf="!rentalOperationsConfigured()">Locked</span>
+    </button>
+    <button
+      class="tab-btn"
+      [class.active]="activeTab() === 'emergency_sos'"
+      (click)="activeTab.set('emergency_sos')">
+      🚨 Assigned Highway SOS Missions
+      <span class="tab-count badge-amber">{{ sosDispatches().length }}</span>
+    </button>
+  </nav>
+
+  <!-- Error State -->
+  <div *ngIf="errorMessage()" class="alert-banner alert-danger animate-fade-in">
+    <span>⚠️</span>
+    <div class="flex-grow-1">
+      <strong>Operational Error:</strong> {{ errorMessage() }}
+    </div>
+    <button class="btn btn-sm btn-outline" (click)="loadStaffWorkflows()">Retry</button>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading()" class="staff-loading-card animate-fade-in">
+    <div class="loader-spinner"></div>
+    <p>Loading active field queues and transit schedules...</p>
+  </div>
+
+  <!-- =========================================================================
+       TAB 1: STATION VEHICLE HANDOVERS & RETURNS
+       ========================================================================= -->
+  <div *ngIf="!isLoading() && activeTab() === 'dispatches_returns'" class="tab-content animate-fade-in">
+    
+    <!-- NOTICE: UNCONFIGURED STAFF-TO-HUB ASSIGNMENT -->
+    <div *ngIf="!rentalOperationsConfigured()" class="empty-queue-box assignment-notice-box">
+      <span class="notice-icon">🔒</span>
+      <h3>Station Handover Operations Restricted</h3>
+      <p class="notice-text">
+        Rental dispatch and return operations require an authorized staff station assignment that is not yet configured.
+      </p>
+      <p class="notice-subtext">
+        Your staff account currently has no assigned transit yard hub. An Operations Admin or Executive Owner must assign your transit depot in the Command Center before you can view your station's pickup queue or perform vehicle handovers.
+      </p>
+    </div>
+
+    <!-- OPERATIONS SECTIONS FOR AUTHORIZED HUB -->
+    <ng-container *ngIf="rentalOperationsConfigured()">
+      <!-- Active Hub Operational Strip -->
+      <div class="hub-active-banner animate-fade-in" *ngIf="assignedHub()">
+        <span class="hub-icon">🏢</span>
+        <div>
+          <h4>{{ assignedHub()?.branch_name }}</h4>
+          <p>{{ assignedHub()?.street_address || assignedHub()?.city }} &bull; Station Code: <strong>{{ assignedHub()?.branch_code }}</strong> &bull; Contact: <strong>{{ assignedHub()?.contact_phone || 'Hub Operations' }}</strong></p>
+        </div>
+      </div>
+      <!-- SUB-SECTION 1: READY FOR PICK-UP (DISPATCH) -->
+      <section class="queue-section">
+        <div class="section-title-row">
+          <div>
+            <h2>📦 Ready for Customer Pick-up (Pending Dispatch)</h2>
+            <p class="section-subtext">Confirmed reservations awaiting vehicle odometer verification, key handover, and trip start.</p>
+          </div>
+          <span class="badge badge-success">{{ readyForDispatch().length }} Upcoming</span>
+        </div>
+
+        <div *ngIf="readyForDispatch().length === 0" class="empty-queue-box">
+          <span>✓</span>
+          <p>No confirmed reservations pending departure at this time.</p>
+        </div>
+
+        <div *ngIf="readyForDispatch().length > 0" class="operations-grid">
+          <div class="op-card dispatch-card" *ngFor="let b of readyForDispatch(); trackBy: trackByIndex">
+            <div class="op-card-top">
+              <span class="op-ref-code">{{ b.booking_reference_code }}</span>
+              <span class="badge badge-confirmed">CONFIRMED</span>
+            </div>
+
+            <div class="op-card-main">
+              <h3>{{ b.assigned_vehicle?.model?.brand_name || 'Vehicle' }} {{ b.assigned_vehicle?.model?.model_name || b.package?.title || 'Self-Drive Unit' }}</h3>
+              <div class="op-plate-pill" *ngIf="b.assigned_vehicle?.license_plate_number">
+                Plate: <strong>{{ b.assigned_vehicle?.license_plate_number }}</strong>
+              </div>
+
+              <div class="op-details-list">
+                <div class="op-detail">
+                  <span class="detail-label">Customer</span>
+                  <strong>{{ b.user?.first_name }} {{ b.user?.last_name }} ({{ b.user?.phone_number || 'No phone' }})</strong>
+                </div>
+                <div class="op-detail">
+                  <span class="detail-label">Pick-up Hub</span>
+                  <strong>{{ b.origin_branch?.branch_name || 'Main Station' }}</strong>
+                </div>
+                <div class="op-detail">
+                  <span class="detail-label">Schedule</span>
+                  <span>{{ b.slot?.start_date | date:'mediumDate' }} at {{ b.slot?.start_date | date:'shortTime' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="op-card-footer">
+              <button class="btn btn-dispatch-action" (click)="openDispatchModal(b)">
+                🔑 Dispatch &amp; Hand Over Keys
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SUB-SECTION 2: TRIPS IN PROGRESS (DROP-OFF & RETURN) -->
+      <section class="queue-section mt-4">
+        <div class="section-title-row">
+          <div>
+            <h2>🏁 Active Trips (Pending Return &amp; Check-In)</h2>
+            <p class="section-subtext">Vehicles currently on the road awaiting customer check-in, odometer verification, and fleet return.</p>
+          </div>
+          <span class="badge badge-primary">{{ activeTripsToReturn().length }} In Journey</span>
+        </div>
+
+        <div *ngIf="activeTripsToReturn().length === 0" class="empty-queue-box">
+          <span>✓</span>
+          <p>No active rentals awaiting station return.</p>
+        </div>
+
+        <div *ngIf="activeTripsToReturn().length > 0" class="operations-grid">
+          <div class="op-card return-card" *ngFor="let b of activeTripsToReturn(); trackBy: trackByIndex">
+            <div class="op-card-top">
+              <span class="op-ref-code">{{ b.booking_reference_code }}</span>
+              <span class="badge badge-in-progress">IN PROGRESS</span>
+            </div>
+
+            <div class="op-card-main">
+              <h3>{{ b.assigned_vehicle?.model?.brand_name || 'Vehicle' }} {{ b.assigned_vehicle?.model?.model_name || b.package?.title || 'Self-Drive Unit' }}</h3>
+              <div class="op-plate-pill" *ngIf="b.assigned_vehicle?.license_plate_number">
+                Plate: <strong>{{ b.assigned_vehicle?.license_plate_number }}</strong>
+              </div>
+
+              <div class="op-details-list">
+                <div class="op-detail">
+                  <span class="detail-label">Customer</span>
+                  <strong>{{ b.user?.first_name }} {{ b.user?.last_name }} ({{ b.user?.phone_number || 'N/A' }})</strong>
+                </div>
+                <div class="op-detail">
+                  <span class="detail-label">Dispatched At</span>
+                  <span>{{ (b.dispatch_at || b.slot?.start_date) | date:'mediumDate' }} ({{ b.dispatch_odometer || 0 }} km)</span>
+                </div>
+                <div class="op-detail">
+                  <span class="detail-label">Expected Return</span>
+                  <span>{{ b.slot?.end_date | date:'mediumDate' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="op-card-footer">
+              <button class="btn btn-return-action" (click)="openReturnModal(b)">
+                📋 Check In Vehicle &amp; Close Trip
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </ng-container>
+
+  </div>
+
+  <!-- =========================================================================
+       TAB 2: ASSIGNED EMERGENCY SOS MISSIONS
+       ========================================================================= -->
+  <div *ngIf="!isLoading() && activeTab() === 'emergency_sos'" class="tab-content animate-fade-in">
+    <div class="section-title-row">
+      <div>
+        <h2>🚨 Field Roadside Emergency Assistance Missions</h2>
+        <p class="section-subtext">Active SOS emergency cases assigned to you for field response, vehicle replacement, and recovery.</p>
+      </div>
+      <span class="badge badge-amber">{{ sosDispatches().length }} Cases</span>
+    </div>
+
+    <div *ngIf="sosDispatches().length === 0" class="empty-queue-box">
+      <span>🛡️</span>
+      <p>No active emergency SOS missions currently assigned to your verified employee ID.</p>
+      <p class="section-subtext" style="margin-top: 0.5rem; font-size: 0.85rem;">
+        Emergency SOS dispatches must have your verified employee ID assigned by Operations to appear in your field queue.
+      </p>
+    </div>
+
+    <div *ngIf="sosDispatches().length > 0" class="operations-grid">
+      <div class="op-card sos-card" *ngFor="let s of sosDispatches(); trackBy: trackByIndex">
+        <div class="op-card-top">
+          <span class="op-ref-code">{{ s.ticket_number }}</span>
+          <span class="badge" [ngClass]="s.status === 'closed' ? 'badge-success' : 'badge-amber'">
+            {{ (s.status || 'REPORTED') | uppercase }}
+          </span>
+        </div>
+
+        <div class="op-card-main">
+          <h3>🚨 {{ (s.incident_type || 'Breakdown') | uppercase }}</h3>
+          <p class="sos-location-text">📍 {{ s.location_address || s.location_description || 'Highway Location' }} ({{ s.distance_km }} km from hub)</p>
+
+          <div class="op-details-list">
+            <div class="op-detail">
+              <span class="detail-label">Customer</span>
+              <strong>{{ s.customer_name || 'Driver' }} ({{ s.customer_phone || 'N/A' }})</strong>
+            </div>
+            <div class="op-detail">
+              <span class="detail-label">Broken Vehicle</span>
+              <span>{{ s.vehicle_model }} ({{ s.vehicle_plate }})</span>
+            </div>
+            <div class="op-detail" *ngIf="s.replacement_vehicle">
+              <span class="detail-label">Replacement Assigned</span>
+              <strong class="text-success">{{ s.replacement_vehicle.model_name }} ({{ s.replacement_vehicle.license_plate_number }})</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="op-card-footer d-flex gap-2">
+          <!-- Action 1: Mark Arrived On Scene -->
+          <button
+            *ngIf="s.status === 'employee_en_route' || s.status === 'mechanic_en_route' || s.status === 'vehicle_assigned'"
+            class="btn btn-warning flex-grow-1"
+            (click)="markSosArrived(s)">
+            📍 Mark Arrived On Scene
+          </button>
+
+          <!-- Action 2: Complete Vehicle Handover -->
+          <button
+            *ngIf="s.status === 'employee_arrived' || s.status === 'arrived'"
+            class="btn btn-primary flex-grow-1"
+            (click)="openSosHandoverModal(s)">
+            🔄 Execute Vehicle Handover &amp; Recovery
+          </button>
+
+          <span *ngIf="s.status === 'closed' || s.status === 'resolved'" class="badge badge-success w-100 py-2 text-center">
+            ✓ Handover &amp; Case Resolved
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: RENTAL DISPATCH (PRE-TRIP HANDOVER)
+       ========================================================================= -->
+  <div class="modal-overlay animate-fade-in" *ngIf="selectedDispatchBooking()" (click)="closeDispatchModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>🔑 Vehicle Dispatch &amp; Key Handover</h3>
+        <button class="btn-close-x" (click)="closeDispatchModal()" [disabled]="isSubmittingDispatch()">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-sub">
+          Booking: <strong>{{ selectedDispatchBooking()?.booking_reference_code }}</strong> &bull;
+          Vehicle: <strong>{{ selectedDispatchBooking()?.assigned_vehicle?.license_plate_number }}</strong>
+        </p>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Dispatch Odometer Reading (KM):</label>
+          <input
+            type="number"
+            class="form-control"
+            [ngModel]="dispatchOdometer()"
+            (ngModelChange)="dispatchOdometer.set($event)"
+            min="0">
+        </div>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Current Fuel Level (%):</label>
+          <input
+            type="number"
+            class="form-control"
+            [ngModel]="dispatchFuel()"
+            (ngModelChange)="dispatchFuel.set($event)"
+            min="10"
+            max="100">
+        </div>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Pre-Departure Inspection Remarks:</label>
+          <textarea
+            class="form-control"
+            rows="3"
+            [ngModel]="dispatchRemarks()"
+            (ngModelChange)="dispatchRemarks.set($event)">
+          </textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" (click)="closeDispatchModal()" [disabled]="isSubmittingDispatch()">Cancel</button>
+        <button class="btn btn-primary" (click)="submitDispatch()" [disabled]="isSubmittingDispatch()">
+          <span *ngIf="!isSubmittingDispatch()">✓ Confirm Handover &amp; Activate Trip</span>
+          <span *ngIf="isSubmittingDispatch()">Processing...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: RENTAL RETURN (POST-TRIP CHECK-IN)
+       ========================================================================= -->
+  <div class="modal-overlay animate-fade-in" *ngIf="selectedReturnBooking()" (click)="closeReturnModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>📋 Vehicle Return &amp; Trip Check-In</h3>
+        <button class="btn-close-x" (click)="closeReturnModal()" [disabled]="isSubmittingReturn()">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-sub">
+          Booking: <strong>{{ selectedReturnBooking()?.booking_reference_code }}</strong> &bull;
+          Vehicle: <strong>{{ selectedReturnBooking()?.assigned_vehicle?.license_plate_number }}</strong>
+        </p>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Return Odometer Reading (KM):</label>
+          <input
+            type="number"
+            class="form-control"
+            [ngModel]="returnOdometer()"
+            (ngModelChange)="returnOdometer.set($event)"
+            min="0">
+        </div>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Return Fuel Level (%):</label>
+          <input
+            type="number"
+            class="form-control"
+            [ngModel]="returnFuel()"
+            (ngModelChange)="returnFuel.set($event)"
+            min="0"
+            max="100">
+        </div>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Vehicle Post-Trip Status:</label>
+          <select
+            class="form-control"
+            [ngModel]="vehicleStatusOnReturn()"
+            (ngModelChange)="vehicleStatusOnReturn.set($event)">
+            <option value="available">Available for Next Rental (Clean, zero issues)</option>
+            <option value="inspection">Station Inspection Needed (Washing/Valeting)</option>
+            <option value="maintenance">Maintenance Garage (Mechanical/Bodywork repair)</option>
+          </select>
+        </div>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Return Inspection Remarks:</label>
+          <textarea
+            class="form-control"
+            rows="3"
+            [ngModel]="returnRemarks()"
+            (ngModelChange)="returnRemarks.set($event)">
+          </textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" (click)="closeReturnModal()" [disabled]="isSubmittingReturn()">Cancel</button>
+        <button class="btn btn-return-action" (click)="submitReturn()" [disabled]="isSubmittingReturn()">
+          <span *ngIf="!isSubmittingReturn()">✓ Complete Check-In &amp; Close Trip</span>
+          <span *ngIf="isSubmittingReturn()">Processing...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: SOS VEHICLE HANDOVER (ON-SCENE KEY SWAP)
+       ========================================================================= -->
+  <div class="modal-overlay animate-fade-in" *ngIf="selectedSosHandover()" (click)="closeSosHandoverModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>🔄 Complete SOS Replacement Handover</h3>
+        <button class="btn-close-x" (click)="closeSosHandoverModal()" [disabled]="isSubmittingSosHandover()">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-sub">
+          SOS Ticket: <strong>{{ selectedSosHandover()?.ticket_number }}</strong> &bull;
+          Customer: <strong>{{ selectedSosHandover()?.customer_name }}</strong>
+        </p>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Replacement Vehicle Odometer (KM):</label>
+          <input
+            type="number"
+            class="form-control"
+            [ngModel]="sosReplacementOdo()"
+            (ngModelChange)="sosReplacementOdo.set($event)"
+            min="0">
+        </div>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Broken Vehicle Final Odometer (KM):</label>
+          <input
+            type="number"
+            class="form-control"
+            [ngModel]="sosBrokenOdo()"
+            (ngModelChange)="sosBrokenOdo.set($event)"
+            min="0">
+        </div>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Broken Vehicle Towing Destination / Garage:</label>
+          <input
+            type="text"
+            class="form-control"
+            [ngModel]="sosBrokenDestination()"
+            (ngModelChange)="sosBrokenDestination.set($event)">
+        </div>
+
+        <div class="form-group mb-3">
+          <label class="form-label">Field Handover Notes:</label>
+          <textarea
+            class="form-control"
+            rows="3"
+            [ngModel]="sosHandoverNotes()"
+            (ngModelChange)="sosHandoverNotes.set($event)">
+          </textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" (click)="closeSosHandoverModal()" [disabled]="isSubmittingSosHandover()">Cancel</button>
+        <button class="btn btn-primary" (click)="submitSosHandover()" [disabled]="isSubmittingSosHandover()">
+          <span *ngIf="!isSubmittingSosHandover()">✓ Confirm Vehicle Swap &amp; Close Ticket</span>
+          <span *ngIf="isSubmittingSosHandover()">Processing...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
