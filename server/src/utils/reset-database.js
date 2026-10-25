@@ -24,7 +24,7 @@ const resetDatabase = async () => {
 
     console.log('[Reset] Connecting to MongoDB Atlas...');
     await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10000 });
-    console.log('[Reset] Connected successfully to rovana_db.');
+    console.log(`[Reset] Connected successfully to ${mongoose.connection.name}.`);
 
     const db = mongoose.connection.db;
     const collections = await db.listCollections().toArray();

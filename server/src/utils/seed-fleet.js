@@ -123,7 +123,7 @@ const seedFleet = async () => {
       {
         category_id: catMap['suv-4x4'],
         brand: 'Toyota',
-        model_name: 'Fortuner 4x4 Sigma 4',
+        model_name: 'Fortuner Legender 4x4',
         model_year: 2024,
         transmission_type: 'automatic',
         fuel_type: 'diesel',
@@ -131,9 +131,9 @@ const seedFleet = async () => {
         seating_capacity: 7,
         luggage_capacity: '7 Seater + 296L (Foldable 710L)',
         engine_capacity_cc: 2755,
-        base_daily_rate: 4499,
+        base_daily_rate: 4999,
         security_deposit_amount: 5000,
-        thumbnail_url: '/images/fortuner_suv_india.jpg'
+        thumbnail_url: 'https://ik.imagekit.io/Shaikh11/drivemate/vehicles/FortunerLegenderFrontView.png'
       },
       {
         category_id: catMap['adventure-bikes'],
@@ -223,7 +223,11 @@ const seedFleet = async () => {
     // 6. Insert Model Images
     const modelImages = [
       { vehicle_model_id: models[0].id, image_url: '/images/thar_4x4_india.jpg', display_order: 1, is_primary: true },
-      { vehicle_model_id: models[1].id, image_url: '/images/fortuner_suv_india.jpg', display_order: 1, is_primary: true },
+      // Toyota Fortuner Legender (Multi-view showcase)
+      { vehicle_model_id: models[1].id, image_url: 'https://ik.imagekit.io/Shaikh11/drivemate/vehicles/FortunerLegenderFrontView.png', display_order: 1, is_primary: true },
+      { vehicle_model_id: models[1].id, image_url: 'https://ik.imagekit.io/Shaikh11/drivemate/vehicles/FortunerLegenderLeftView.png', display_order: 2, is_primary: false },
+      { vehicle_model_id: models[1].id, image_url: 'https://ik.imagekit.io/Shaikh11/drivemate/vehicles/FortunerLegenderRightView.png', display_order: 3, is_primary: false },
+      { vehicle_model_id: models[1].id, image_url: 'https://ik.imagekit.io/Shaikh11/drivemate/vehicles/FortunerLegenderRearView.png', display_order: 4, is_primary: false },
       { vehicle_model_id: models[2].id, image_url: '/images/himalayan_bike_india.jpg', display_order: 1, is_primary: true },
       { vehicle_model_id: models[3].id, image_url: '/images/thar_4x4_india.jpg', display_order: 1, is_primary: true },
       { vehicle_model_id: models[4].id, image_url: '/images/fortuner_suv_india.jpg', display_order: 1, is_primary: true }
