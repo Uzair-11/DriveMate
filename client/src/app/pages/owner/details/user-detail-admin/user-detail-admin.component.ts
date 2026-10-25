@@ -41,6 +41,12 @@ export class UserDetailAdminComponent implements OnInit {
   isDeleting = signal<boolean>(false);
   deleteError = signal<string | null>(null);
 
+  // Hub Assignment Modal State
+  isHubModalOpen = signal<boolean>(false);
+  isUpdatingHub = signal<boolean>(false);
+  selectedHubId = signal<string>('');
+  branches = signal<any[]>([]);
+
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
@@ -50,6 +56,14 @@ export class UserDetailAdminComponent implements OnInit {
     }
     this.userId.set(id);
     this.loadUserData(id);
+    this.loadBranches();
+  }
+
+  loadBranches(): void {
+    this.ownerService.getBranches().subscribe({
+      next: (b) => this.branches.set(b || []),
+      error: (err) => console.error('[UserDetailAdmin] Failed to load branches:', err)
+    });
   }
 
   loadUserData(id: string): void {
@@ -75,9 +89,17 @@ export class UserDetailAdminComponent implements OnInit {
     }, 4500);
   }
 
+  isRejectModalOpen = signal<boolean>(false);
+  rejectionReason = signal<string>('Blurry or unreadable Driving Licence photograph');
+
   updateKycStatus(newStatus: 'verified' | 'rejected' | 'pending'): void {
     const u = this.user();
     if (!u) return;
+
+    if (newStatus === 'rejected') {
+      this.isRejectModalOpen.set(true);
+      return;
+    }
 
     this.ownerService.updateCustomerKyc(u.id, newStatus).subscribe({
       next: () => {
@@ -86,6 +108,22 @@ export class UserDetailAdminComponent implements OnInit {
       },
       error: (err) => {
         this.showToast('error', err.error?.message || 'Failed to update KYC status.');
+      }
+    });
+  }
+
+  confirmRejectKyc(): void {
+    const u = this.user();
+    if (!u) return;
+
+    this.ownerService.updateCustomerKyc(u.id, 'rejected', undefined, undefined, this.rejectionReason()).subscribe({
+      next: () => {
+        this.isRejectModalOpen.set(false);
+        this.showToast('success', 'Customer KYC marked as REJECTED with explanation recorded.');
+        this.loadUserData(u.id);
+      },
+      error: (err) => {
+        this.showToast('error', err.error?.message || 'Failed to reject KYC.');
       }
     });
   }
@@ -128,6 +166,32 @@ export class UserDetailAdminComponent implements OnInit {
       error: (err) => {
         this.isUpdatingRole.set(false);
         this.showToast('error', err.error?.message || 'Failed to change role.');
+      }
+    });
+  }
+
+  openHubModal(): void {
+    const u = this.user();
+    if (!u) return;
+    this.selectedHubId.set(u.assigned_branch_id || '');
+    this.isHubModalOpen.set(true);
+  }
+
+  confirmHubUpdate(): void {
+    const u = this.user();
+    if (!u) return;
+
+    this.isUpdatingHub.set(true);
+    this.ownerService.updateUser(u.id, { assigned_branch_id: this.selectedHubId() || null }).subscribe({
+      next: () => {
+        this.isUpdatingHub.set(false);
+        this.isHubModalOpen.set(false);
+        this.showToast('success', 'Staff transit hub assignment updated successfully.');
+        this.loadUserData(u.id);
+      },
+      error: (err) => {
+        this.isUpdatingHub.set(false);
+        this.showToast('error', err.error?.message || 'Failed to update hub assignment.');
       }
     });
   }

@@ -55,9 +55,9 @@
 
         <!-- Right: Status Badges -->
         <div class="profile-hero-badges">
-          <div class="kyc-badge-pill" [ngClass]="authService.currentUser()?.kyc_status || 'pending'">
+          <div class="kyc-badge-pill" [ngClass]="isKycRejected() ? 'rejected' : (authService.currentUser()?.kyc_status || 'pending')">
             <span class="kyc-dot"></span>
-            <span>KYC: {{ (authService.currentUser()?.kyc_status || 'Pending') | uppercase }}</span>
+            <span>KYC: {{ (isKycRejected() ? 'FAILED / REJECTED' : (authService.currentUser()?.kyc_status || 'Pending')) | uppercase }}</span>
           </div>
 
           <div class="license-status-badge" [ngClass]="drivingLicenseInfo()?.status || 'pending'">
@@ -93,6 +93,35 @@
           <span class="ribbon-num">{{ (explorerPoints() || 0) | number }}</span>
           <span class="ribbon-label">Explorer Points</span>
         </div>
+      </div>
+    </div>
+
+    <!-- KYC Verification Failed / Rejected Alert Banner -->
+    <div *ngIf="isKycRejected()" class="kyc-rejected-alert-banner animate-fade-in">
+      <div class="kyc-rejected-banner-content">
+        <div class="kyc-rejected-icon-wrap">🚨</div>
+        <div class="kyc-rejected-text-wrap">
+          <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+            <h3 class="kyc-rejected-title">KYC Verification Failed</h3>
+            <span class="badge-kyc-failed">ACTION REQUIRED</span>
+          </div>
+          <p class="kyc-rejected-reason">
+            <strong>Reason:</strong> {{ kycRejectionReason() }}
+          </p>
+          <p class="kyc-rejected-sub">
+            Self-drive vehicle bookings across Indian highways require a verified Driving Licence under statutory insurance regulations. Please restart the process and submit clear, valid documents or verify instantly via DigiLocker.
+          </p>
+        </div>
+      </div>
+      <div class="kyc-rejected-actions">
+        <button
+          type="button"
+          class="btn btn-restart-kyc"
+          (click)="restartKycProcess()"
+          [disabled]="isRestartingKyc()">
+          <span *ngIf="!isRestartingKyc()">🔄 Restart KYC Process</span>
+          <span *ngIf="isRestartingKyc()">Restarting KYC...</span>
+        </button>
       </div>
     </div>
 
@@ -296,8 +325,8 @@
               <h2 class="panel-title">Driving Licence &amp; Self-Drive Permissions</h2>
               <p class="panel-subtitle">Mandatory for self-drive car and bike rentals across all Indian states and highways.</p>
             </div>
-            <div class="license-status-pill" [ngClass]="isKycApproved() ? 'verified' : (drivingLicenseInfo()?.status || 'pending')">
-              {{ (isKycApproved() ? 'VERIFIED & APPROVED' : (drivingLicenseInfo()?.status || 'Pending Verification')) | uppercase }}
+            <div class="license-status-pill" [ngClass]="isKycApproved() ? 'verified' : (isKycRejected() ? 'rejected' : (drivingLicenseInfo()?.status || 'pending'))">
+              {{ (isKycApproved() ? 'VERIFIED & APPROVED' : (isKycRejected() ? 'VERIFICATION REJECTED' : (drivingLicenseInfo()?.status || 'Pending Verification'))) | uppercase }}
             </div>
           </div>
 
@@ -311,6 +340,25 @@
             <div>
               <h4 class="appr-title">Driving Licence Approved</h4>
               <p class="appr-desc">Official Parivahan MoRTH &amp; DigiLocker authentication completed. Active for all-India self-drive bookings.</p>
+            </div>
+          </div>
+
+          <!-- Rejected Sign Banner (Shown when Rejected) -->
+          <div class="kyc-rejected-banner-box animate-fade-in mb-3" *ngIf="isKycRejected()">
+            <div class="rejected-badge-seal-circle">✕</div>
+            <div class="flex-grow-1">
+              <h4 class="rejr-title">Driving Licence Verification Rejected</h4>
+              <p class="rejr-desc">
+                <strong>Reason:</strong> {{ kycRejectionReason() }}
+              </p>
+              <div class="d-flex gap-2 flex-wrap mt-2">
+                <button type="button" class="btn btn-primary btn-sm" (click)="restartKycProcess()" [disabled]="isRestartingKyc()">
+                  🔄 Clear Rejection &amp; Restart
+                </button>
+                <button type="button" class="btn btn-digilocker btn-sm" (click)="openDigiLockerModal()">
+                  🇮🇳 Instant DigiLocker Re-fetch
+                </button>
+              </div>
             </div>
           </div>
 
@@ -427,6 +475,25 @@
             <div>
               <h4 class="appr-title">Identity &amp; KYC Approved</h4>
               <p class="appr-desc">Government UIDAI &amp; MoRTH digital verification completed. Account is fully active for ₹0 Zero Deposit rentals.</p>
+            </div>
+          </div>
+
+          <!-- Rejected Sign Banner (Shown when Rejected) -->
+          <div class="kyc-rejected-banner-box animate-fade-in mb-3" *ngIf="isKycRejected()">
+            <div class="rejected-badge-seal-circle">✕</div>
+            <div class="flex-grow-1">
+              <h4 class="rejr-title">KYC Document Verification Rejected</h4>
+              <p class="rejr-desc">
+                <strong>Reason:</strong> {{ kycRejectionReason() }}
+              </p>
+              <div class="d-flex gap-2 flex-wrap mt-2">
+                <button type="button" class="btn btn-primary btn-sm" (click)="restartKycProcess()" [disabled]="isRestartingKyc()">
+                  🔄 Restart KYC Process
+                </button>
+                <button type="button" class="btn btn-digilocker btn-sm" (click)="openDigiLockerModal()">
+                  🛡️ Instant DigiLocker Verification
+                </button>
+              </div>
             </div>
           </div>
 

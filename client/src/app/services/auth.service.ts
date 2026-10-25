@@ -41,6 +41,7 @@ export interface DrivingLicenseInfo {
   is_digilocker_verified?: boolean;
   digilocker_uri?: string;
   issuer_name?: string;
+  rejection_reason?: string;
 }
 
 export interface UserSessionInfo {
@@ -68,7 +69,16 @@ export interface UserProfile {
   is_email_verified?: boolean;
   is_phone_verified?: boolean;
   kyc_status: 'pending' | 'verified' | 'rejected';
+  kyc_rejection_reason?: string;
   account_status: 'active' | 'suspended' | 'blocked' | 'deleted';
+  assigned_branch_id?: string | null;
+  assigned_branch?: {
+    id: string;
+    branch_name: string;
+    branch_code: string;
+    city: string;
+    state?: string;
+  } | null;
   last_login_at?: string;
   created_at?: string;
   driving_license?: DrivingLicenseInfo | null;
@@ -102,6 +112,10 @@ export class AuthService {
   token = signal<string | null>(null);
   isLoggedIn = computed(() => !!this.currentUser());
   isOwner = computed(() => this.currentUser()?.role === 'owner');
+  isAdmin = computed(() => this.currentUser()?.role === 'admin');
+  isStaff = computed(() => this.currentUser()?.role === 'staff');
+  isOwnerOrAdmin = computed(() => ['owner', 'admin'].includes(this.currentUser()?.role || ''));
+  isStaffOrAbove = computed(() => ['staff', 'admin', 'owner'].includes(this.currentUser()?.role || ''));
 
   constructor() {
     this.loadFromStorage();
@@ -270,6 +284,24 @@ export class AuthService {
     return this.http.post<{ success: boolean; message: string; license: DrivingLicenseInfo }>(`${this.apiUrl}/driving-license`, licenseData, {
       headers: this.getAuthHeaders()
     });
+  }
+
+  restartKyc(): Observable<{ success: boolean; message: string; user?: UserProfile; driving_license?: DrivingLicenseInfo }> {
+    return this.http.post<{ success: boolean; message: string; user?: UserProfile; driving_license?: DrivingLicenseInfo }>(
+      `${this.apiUrl}/restart-kyc`,
+      {},
+      { headers: this.getAuthHeaders() }
+    ).pipe(
+      tap(res => {
+        if (res.user) {
+          const merged = { ...this.currentUser(), ...res.user, kyc_status: 'pending' as const, kyc_rejection_reason: undefined };
+          this.currentUser.set(merged);
+          try {
+            localStorage.setItem('drivemate_user', JSON.stringify(merged));
+          } catch (e) {}
+        }
+      })
+    );
   }
 
   addEmergencyContact(contact: { contact_name: string; relationship: string; phone_number: string }): Observable<{ success: boolean; message: string; contact: UserEmergencyContact }> {

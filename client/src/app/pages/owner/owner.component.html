@@ -15,23 +15,25 @@
     <div class="container owner-header-container">
       <div class="owner-header-left">
         <div class="owner-badge-pill">
-          <span>👑 EXECUTIVE OWNER COMMAND CENTER</span>
+          <span>{{ authService.isOwner() ? '👑 EXECUTIVE OWNER COMMAND CENTER' : '🛡️ OPERATIONS COMMAND CENTER' }}</span>
         </div>
-        <h1 class="owner-title">Business Operations &amp; Intelligence</h1>
+        <h1 class="owner-title">{{ authService.isOwner() ? 'Business Operations & Intelligence' : 'Fleet & Customer Operations' }}</h1>
         <p class="owner-subtitle">
-          Real-time oversight of fleet operations, revenue, driver KYC verifications, and highway SOS dispatches.
+          {{ authService.isOwner() 
+            ? 'Real-time oversight of fleet operations, revenue, driver KYC verifications, and highway SOS dispatches.' 
+            : 'Operational management of vehicle fleet, customer bookings, KYC approvals, and highway SOS dispatches.' }}
         </p>
       </div>
 
       <div class="owner-header-right">
         <div class="owner-user-card">
           <div class="owner-avatar">
-            👑
+            {{ authService.isOwner() ? '👑' : '🛡️' }}
           </div>
           <div class="owner-details">
             <strong>{{ authService.currentUser()?.first_name }} {{ authService.currentUser()?.last_name }}</strong>
             <span>{{ authService.currentUser()?.email }}</span>
-            <span class="role-badge">ROOT OWNER PRIVILEGES</span>
+            <span class="role-badge">{{ authService.isOwner() ? 'ROOT OWNER PRIVILEGES' : 'OPERATIONS ADMIN' }}</span>
           </div>
         </div>
       </div>
@@ -53,6 +55,7 @@
 
       <div class="owner-tabs-bar" #tabsContainer (scroll)="onTabsScroll()">
         <button
+          *ngIf="authService.isOwner()"
           class="owner-tab-btn"
           [class.active]="activeTab() === 'overview'"
           (click)="switchTab('overview')">
@@ -98,6 +101,15 @@
 
         <button
           class="owner-tab-btn"
+          [class.active]="activeTab() === 'addons'"
+          (click)="switchTab('addons')">
+          <span class="tab-icon">⛺</span>
+          <span class="tab-label">Add-ons &amp; Gear</span>
+          <span class="tab-count-badge">{{ addons().length }}</span>
+        </button>
+
+        <button
+          class="owner-tab-btn"
           [class.active]="activeTab() === 'customers'"
           (click)="switchTab('customers')">
           <span class="tab-icon">👥</span>
@@ -127,8 +139,8 @@
       </button>
     </div>
 
-    <!-- TAB 1: EXECUTIVE OVERVIEW -->
-    <div *ngIf="activeTab() === 'overview'" class="tab-pane animate-fade-in">
+    <!-- TAB 1: EXECUTIVE OVERVIEW (Strict Owner-Only) -->
+    <div *ngIf="activeTab() === 'overview' && authService.isOwner()" class="tab-pane animate-fade-in">
       <!-- Top Business KPI Stat Cards -->
       <div class="kpi-metrics-grid mb-4">
         <!-- 1. Total Gross Revenue -->
@@ -972,6 +984,179 @@
       </div>
     </div>
 
+    <!-- TAB: ADD-ONS & EXPEDITION GEAR CATALOG -->
+    <div *ngIf="activeTab() === 'addons'" class="tab-pane animate-fade-in">
+      <div class="dashboard-panel">
+        <div class="panel-header">
+          <div>
+            <h3>⛺ Curated Booking Add-ons &amp; Gear Catalog</h3>
+            <p class="panel-sub">Manage expedition gear, rooftop tents, camping equipment, and safety add-ons dynamically available during customer booking.</p>
+          </div>
+          <button class="btn btn-primary" (click)="openCreateAddonModal()">
+            <span>+</span> Add New Add-on
+          </button>
+        </div>
+
+        <!-- Add-on Stats Ribbon -->
+        <div class="user-stats-ribbon mb-3">
+          <div class="ustat-item">
+            <span class="ustat-lbl">Total Catalog Gear</span>
+            <span class="ustat-val">{{ addonStats().total }} Items</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Active &amp; In Checkout</span>
+            <span class="ustat-val" style="color: #059669;">{{ addonStats().active }} Active</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Hidden / Inactive</span>
+            <span class="ustat-val" style="color: #64748B;">{{ addonStats().inactive }} Hidden</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Times Booked</span>
+            <span class="ustat-val" style="color: #2563EB;">{{ addonStats().totalRentals }} Rented</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Add-on Revenue</span>
+            <span class="ustat-val" style="color: #D97706;">₹{{ addonStats().totalRevenue | number }}</span>
+          </div>
+        </div>
+
+        <!-- Add-on Filters Toolbar -->
+        <div class="fleet-controls-bar">
+          <div class="fleet-search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              [ngModel]="addonSearch()"
+              (ngModelChange)="addonSearch.set($event)"
+              placeholder="Search gear by item name, category, or description..."
+              class="fleet-search-input">
+            <button *ngIf="addonSearch()" class="btn-clear-search" (click)="addonSearch.set('')">✕</button>
+          </div>
+
+          <div class="fleet-filter-selects">
+            <select
+              [ngModel]="addonCategoryFilter()"
+              (ngModelChange)="addonCategoryFilter.set($event)"
+              class="fleet-select-filter">
+              <option value="all">📂 All Categories</option>
+              <option value="camping">⛺ Camping</option>
+              <option value="safety">🦺 Safety</option>
+              <option value="outdoor">🌲 Outdoor</option>
+              <option value="comfort">🛋️ Comfort</option>
+              <option value="navigation">🧭 Navigation</option>
+              <option value="other">📦 Other</option>
+            </select>
+
+            <select
+              [ngModel]="addonStatusFilter()"
+              (ngModelChange)="addonStatusFilter.set($event)"
+              class="fleet-select-filter">
+              <option value="all">📋 All Statuses</option>
+              <option value="available">🟢 Available (In Checkout)</option>
+              <option value="unavailable">⚪ Hidden / Inactive</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Add-ons Table -->
+        <div class="table-responsive">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th>Add-on &amp; Specifications</th>
+                <th>Category</th>
+                <th>Daily Rental Rate</th>
+                <th>Availability</th>
+                <th>Usage &amp; Demand</th>
+                <th>Revenue Generated</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of filteredAddons(); trackBy: trackById">
+                <td>
+                  <div class="addon-cell-wrap">
+                    <span class="addon-cell-icon">{{ item.icon_name || '⛺' }}</span>
+                    <div class="addon-cell-text">
+                      <strong class="addon-item-name">{{ item.item_name }}</strong>
+                      <p class="addon-item-desc">{{ item.description || 'No description provided' }}</p>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="addon-category-tag" [ngClass]="'category-' + item.category">
+                    {{ item.category | uppercase }}
+                  </span>
+                </td>
+                <td>
+                  <div class="addon-rate-cell">
+                    <strong class="text-green font-mono-style">₹{{ item.daily_rental_rate | number }}</strong>
+                    <span class="text-muted small"> / day</span>
+                  </div>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="badge btn-status-toggle"
+                    [class.badge-success]="item.is_available"
+                    [class.badge-secondary]="!item.is_available"
+                    (click)="toggleAddonStatus(item)"
+                    title="Click to toggle customer booking availability">
+                    {{ item.is_available ? '● AVAILABLE' : '○ HIDDEN' }}
+                  </button>
+                </td>
+                <td>
+                  <div class="addon-usage-cell">
+                    <span class="addon-usage-count">{{ item.times_booked || 0 }}</span>
+                    <span class="text-muted small"> bookings ({{ item.total_units_rented || 0 }} units)</span>
+                  </div>
+                </td>
+                <td>
+                  <strong class="text-ochre font-mono-style">₹{{ (item.total_revenue_generated || 0) | number }}</strong>
+                </td>
+                <td class="text-right">
+                  <div class="fleet-actions-row justify-content-end">
+                    <button
+                      class="btn-action-icon btn-edit"
+                      title="Edit Add-on Details"
+                      (click)="openEditAddonModal(item)">
+                      ✏️ Edit
+                    </button>
+                    <button
+                      class="btn-action-icon btn-delete"
+                      title="Delete Add-on"
+                      (click)="deleteAddon(item)">
+                      🗑️
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              <tr *ngIf="filteredAddons().length === 0">
+                <td colspan="7" class="text-center py-5">
+                  <div class="empty-fleet-state">
+                    <span>⛺</span>
+                    <p class="text-muted mb-2">No add-on equipment found matching your criteria.</p>
+                    <button class="btn btn-secondary btn-sm" (click)="addonSearch.set(''); addonCategoryFilter.set('all'); addonStatusFilter.set('all')">
+                      Reset Filters
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- TAB 4: USER & MEMBER MANAGEMENT (KYC & ROLES) -->
     <div *ngIf="activeTab() === 'customers'" class="tab-pane animate-fade-in">
       <div class="dashboard-panel">
@@ -1284,8 +1469,41 @@
       <div class="dashboard-panel">
         <div class="panel-header">
           <div>
-            <h3>24/7 Highway Emergency Patrol Dispatches</h3>
-            <p class="panel-sub">Real-time roadside SOS breakdown dispatches across Indian expressways.</p>
+            <h3>🚨 24/7 Highway Emergency Breakdown Dispatches</h3>
+            <p class="panel-sub">Real-time telemetric distance radar, buffer zone reviews, vehicle replacement handovers, and out-of-range refund resolutions.</p>
+          </div>
+        </div>
+
+        <!-- SOS Telemetry Stats Ribbon -->
+        <div class="user-stats-ribbon mb-3">
+          <div class="ustat-item">
+            <span class="ustat-lbl">Total Incidents</span>
+            <span class="ustat-val">{{ sosStats().total }} Cases</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Active Emergencies</span>
+            <span class="ustat-val" style="color: #DC2626;">{{ sosStats().active }} Active</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Standard (0–50 km)</span>
+            <span class="ustat-val" style="color: #059669;">{{ sosStats().standardZone }} Units</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Buffer Review (50–60 km)</span>
+            <span class="ustat-val" style="color: #D97706;">{{ sosStats().bufferZone }} Cases</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Out of Range (&gt;60 km)</span>
+            <span class="ustat-val" style="color: #7C3AED;">{{ sosStats().outOfRange }} Cases</span>
+          </div>
+          <div class="ustat-divider"></div>
+          <div class="ustat-item">
+            <span class="ustat-lbl">Resolved &amp; Safe</span>
+            <span class="ustat-val" style="color: #2563EB;">{{ sosStats().resolved }} Closed</span>
           </div>
         </div>
 
@@ -1298,34 +1516,49 @@
             </svg>
             <input
               type="text"
-              placeholder="Search by ticket ID, location, highway, mechanic..."
+              placeholder="Search by ticket ID, customer, plate, landmark, staff..."
               [(ngModel)]="sosSearch"
               class="fleet-search-input" />
             <button *ngIf="sosSearch()" class="btn-clear-search" (click)="sosSearch.set('')">✕</button>
           </div>
 
           <div class="fleet-filter-selects">
+            <!-- Zone Filter -->
+            <select
+              [(ngModel)]="sosZoneFilter"
+              class="fleet-select-filter">
+              <option value="all">🌐 All Coverage Zones</option>
+              <option value="standard">🟢 Standard (0–50 km)</option>
+              <option value="buffer">🟡 Buffer Zone (50–60 km)</option>
+              <option value="out_of_range">🔴 Out of Range (&gt;60 km)</option>
+              <option value="manual_verification">🔵 Manual Verification</option>
+            </select>
+
+            <!-- Status Filter -->
             <select
               [(ngModel)]="sosStatusFilter"
               class="fleet-select-filter">
               <option value="all">⚡ All Statuses</option>
-              <option value="pending">⏳ Pending Dispatch</option>
-              <option value="mechanic_en_route">🚚 Mechanic En-Route</option>
-              <option value="arrived_on_scene">🔧 Arrived On Scene</option>
-              <option value="resolved">✅ Resolved</option>
+              <option value="location_verified">📍 Location Verified</option>
+              <option value="review_pending">⏳ Review Pending</option>
+              <option value="employee_en_route">🚚 Patrol En-Route</option>
+              <option value="employee_arrived">🔧 Arrived on Scene</option>
+              <option value="closed">✅ Closed / Handed Over</option>
             </select>
           </div>
         </div>
 
+        <!-- Dispatches Table -->
         <div class="table-responsive">
           <table class="owner-table">
             <thead>
               <tr>
-                <th>Dispatch Ref / Ticket</th>
-                <th>Highway Location</th>
-                <th>Assigned Patrol Mechanic</th>
-                <th>Dispatch Status</th>
-                <th>Update Patrol Status</th>
+                <th>Emergency Incident</th>
+                <th>Highway Location &amp; Distance</th>
+                <th>Assistance Zone</th>
+                <th>Driver &amp; Broken Vehicle</th>
+                <th>Patrol Crew / Replacement</th>
+                <th>Stage Status</th>
                 <th class="chevron-col"></th>
               </tr>
             </thead>
@@ -1334,53 +1567,69 @@
                   class="clickable-row"
                   tabindex="0"
                   role="link"
-                  [attr.aria-label]="'View SOS dispatch #' + (d.id?.slice(0,8) || d.ticket_id)"
+                  [attr.aria-label]="'Inspect SOS dispatch ' + (d.ticket_number || d.id)"
                   (click)="navigateToDetail('dispatches', d.id)"
                   (keydown.enter)="navigateToDetail('dispatches', d.id)"
                   (keydown.space)="navigateToDetail('dispatches', d.id); $event.preventDefault()">
                 <td>
-                  <code class="ref-code">SOS #{{ d.id?.slice(0,8) }}</code>
-                  <br><small class="text-muted">Ticket ID: {{ d.ticket_id }}</small>
-                </td>
-                <td>
-                  <strong class="text-red">🚨 {{ d.location_description || 'Indian Highway Milepost' }}</strong>
-                  <br><small class="text-muted">GPS: {{ d.gps_latitude }}, {{ d.gps_longitude }}</small>
-                </td>
-                <td>
-                  <strong>{{ d.mechanic_name || 'Highway Patrol Unit' }}</strong>
-                  <br><small class="text-muted">{{ formatPhoneNumber(d.mechanic_phone) }}</small>
-                </td>
-                <td>
-                  <span class="status-pill" [ngClass]="d.status">{{ d.status | uppercase }}</span>
-                </td>
-                <td (click)="$event.stopPropagation()">
-                  <div class="status-btn-group">
-                    <button
-                      class="btn-status-act btn-rent"
-                      [disabled]="d.status === 'mechanic_en_route'"
-                      (click)="changeDispatchStatus(d, 'mechanic_en_route'); $event.stopPropagation()">
-                      En-Route
-                    </button>
-                    <button
-                      class="btn-status-act btn-avail"
-                      [disabled]="d.status === 'arrived_on_scene'"
-                      (click)="changeDispatchStatus(d, 'arrived_on_scene'); $event.stopPropagation()">
-                      On Scene
-                    </button>
-                    <button
-                      class="btn-status-act btn-avail"
-                      [disabled]="d.status === 'resolved'"
-                      (click)="changeDispatchStatus(d, 'resolved'); $event.stopPropagation()">
-                      Resolved
-                    </button>
+                  <div class="d-flex align-items-center gap-2">
+                    <span style="font-size: 1.4rem;">🚨</span>
+                    <div>
+                      <code class="ref-code">{{ d.ticket_number || d.ticket_id || ('SOS #' + d.id?.slice(0,8)) }}</code>
+                      <br><strong class="small text-dark text-capitalize">{{ (d.incident_type || 'breakdown').replace('_', ' ') }}</strong>
+                    </div>
                   </div>
+                </td>
+                <td>
+                  <strong class="text-dark">📍 {{ d.location_address || d.location_description }}</strong>
+                  <br><small class="text-muted">Hub: {{ d.branch_name }} &bull; <strong>{{ d.distance_km }} km</strong> away</small>
+                </td>
+                <td>
+                  <span class="zone-pill" [ngClass]="'zone-' + (d.coverage_zone || 'standard')">
+                    <ng-container [ngSwitch]="d.coverage_zone">
+                      <span *ngSwitchCase="'standard'">🟢 Standard (0–50 km)</span>
+                      <span *ngSwitchCase="'buffer'">🟡 Buffer (50–60 km)</span>
+                      <span *ngSwitchCase="'out_of_range'">🔴 Out of Range</span>
+                      <span *ngSwitchDefault>🔵 Manual Check</span>
+                    </ng-container>
+                  </span>
+                </td>
+                <td>
+                  <strong>{{ d.customer_name || 'Driver' }}</strong>
+                  <div class="plate-code-pill small mt-1">{{ d.vehicle_plate }}</div>
+                  <small class="text-muted d-block mt-0">{{ d.vehicle_model }} ({{ d.seating_capacity || 5 }}S)</small>
+                </td>
+                <td>
+                  <div *ngIf="d.replacement_details?.assigned_employee_name || d.mechanic_name">
+                    <strong>👨‍🔧 {{ d.replacement_details?.assigned_employee_name || d.mechanic_name }}</strong>
+                    <br><small class="text-muted">{{ formatPhoneNumber(d.replacement_details?.assigned_employee_phone || d.mechanic_phone) }}</small>
+                  </div>
+                  <div *ngIf="!d.replacement_details?.assigned_employee_name && !d.mechanic_name" class="text-muted small">
+                    <span *ngIf="d.coverage_zone === 'out_of_range'">💳 Refund Policy Applies</span>
+                    <span *ngIf="d.coverage_zone === 'buffer' && d.operational_review?.status === 'pending'">⏳ Pending Ops Review</span>
+                    <span *ngIf="d.coverage_zone === 'standard'">⚡ Standby for Assignment</span>
+                  </div>
+                </td>
+                <td>
+                  <span class="status-pill" [ngClass]="d.case_status || d.status">
+                    {{ (d.case_status || d.status || 'reported').replace('_', ' ') | uppercase }}
+                  </span>
                 </td>
                 <td class="chevron-col">
                   <span class="row-chevron" aria-hidden="true">›</span>
                 </td>
               </tr>
+
               <tr *ngIf="!filteredDispatches().length">
-                <td colspan="6" class="text-center py-4 text-muted">No emergency dispatches found matching your search and filter criteria.</td>
+                <td colspan="7" class="text-center py-5 text-muted">
+                  <div class="empty-fleet-state">
+                    <span>🚨</span>
+                    <p class="mb-2">No emergency roadside dispatches found matching your search and filter criteria.</p>
+                    <button class="btn btn-secondary btn-sm" (click)="sosSearch.set(''); sosZoneFilter.set('all'); sosStatusFilter.set('all')">
+                      Reset Filters
+                    </button>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -3283,6 +3532,15 @@
             </div>
           </div>
 
+          <div class="form-group mt-3" *ngIf="userFormData.role === 'staff'">
+            <label class="form-label font-weight-bold">Assigned Transit Hub Station</label>
+            <select class="form-control" [(ngModel)]="userFormData.assigned_branch_id" name="createUserBranch">
+              <option value="">-- No Hub Assigned (Operations Locked) --</option>
+              <option *ngFor="let b of branches()" [value]="b.id">{{ b.branch_name }} ({{ b.city }}) - {{ b.branch_code }}</option>
+            </select>
+            <small class="text-muted">Staff members require an authorized hub to perform vehicle dispatch and return check-ins.</small>
+          </div>
+
           <div class="modal-actions mt-4">
             <button type="button" class="btn btn-outline" (click)="closeCreateUserModal()" [disabled]="isSavingUser()">
               Cancel
@@ -3382,6 +3640,15 @@
                 <option value="rejected">Rejected</option>
               </select>
             </div>
+          </div>
+
+          <div class="form-group mt-3" *ngIf="userFormData.role === 'staff'">
+            <label class="form-label font-weight-bold">Assigned Transit Hub Station</label>
+            <select class="form-control" [(ngModel)]="userFormData.assigned_branch_id" name="editUserBranch">
+              <option value="">-- No Hub Assigned (Operations Locked) --</option>
+              <option *ngFor="let b of branches()" [value]="b.id">{{ b.branch_name }} ({{ b.city }}) - {{ b.branch_code }}</option>
+            </select>
+            <small class="text-muted">Staff members require an authorized hub to perform vehicle dispatch and return check-ins.</small>
           </div>
 
           <div class="modal-actions mt-4">
@@ -4086,6 +4353,110 @@
             <span *ngIf="isDeletingPackage()">Deleting...</span>
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- ADD-ON CREATE / EDIT MODAL DIALOG -->
+    <!-- ========================================================================= -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="addonModalOpen()" (click)="closeAddonModal()">
+      <div class="modal-card-custom addon-modal-dialog" (click)="$event.stopPropagation()" style="max-width: 600px;">
+        <div class="modal-header-custom">
+          <div>
+            <h2 class="modal-title">{{ isEditingAddon() ? 'Edit Add-on Item' : 'Create New Booking Add-on' }}</h2>
+            <p class="modal-subtitle">Configure pricing, details, and booking availability.</p>
+          </div>
+          <button type="button" class="btn-close-modal" (click)="closeAddonModal()">✕</button>
+        </div>
+
+        <form (ngSubmit)="saveAddon()" class="modal-body-custom">
+          <div class="alert alert-danger mb-3" *ngIf="addonFormError()">
+            {{ addonFormError() }}
+          </div>
+
+          <div class="form-group mb-3">
+            <label class="modal-form-label">Item Name *</label>
+            <input
+              type="text"
+              class="modal-form-input"
+              [(ngModel)]="addonFormData.item_name"
+              name="item_name"
+              placeholder="e.g. Roof-Top Expedition Tent (2-Person)"
+              required>
+          </div>
+
+          <div class="modal-form-grid mb-3">
+            <div class="form-group">
+              <label class="modal-form-label">Category *</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="addonFormData.category"
+                name="category">
+                <option value="camping">Camping</option>
+                <option value="safety">Safety</option>
+                <option value="outdoor">Outdoor</option>
+                <option value="comfort">Comfort</option>
+                <option value="navigation">Navigation</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="modal-form-label">Daily Rental Rate (₹/day) *</label>
+              <input
+                type="number"
+                min="0"
+                class="modal-form-input"
+                [(ngModel)]="addonFormData.daily_rental_rate"
+                name="daily_rental_rate"
+                placeholder="e.g. 700"
+                required>
+            </div>
+          </div>
+
+          <div class="modal-form-grid mb-3">
+            <div class="form-group">
+              <label class="modal-form-label">Icon / Emoji</label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="addonFormData.icon_name"
+                name="icon_name"
+                placeholder="e.g. ⛺, 📷, 💺, 🪖, 🪝, 🫁">
+            </div>
+
+            <div class="form-group">
+              <label class="modal-form-label">Availability in Booking</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="addonFormData.is_available"
+                name="is_available">
+                <option [ngValue]="true">Available (Active in customer checkout)</option>
+                <option [ngValue]="false">Unavailable (Hidden from customers)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group mb-3">
+            <label class="modal-form-label">Description / Specifications</label>
+            <textarea
+              class="modal-form-textarea"
+              rows="3"
+              [(ngModel)]="addonFormData.description"
+              name="description"
+              placeholder="Brief details about the equipment, inclusions, and mounting..."></textarea>
+          </div>
+
+          <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline" (click)="closeAddonModal()" [disabled]="isSavingAddon()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="isSavingAddon()">
+              <span *ngIf="!isSavingAddon()">{{ isEditingAddon() ? 'Save Add-on Changes' : 'Create Add-on' }}</span>
+              <span *ngIf="isSavingAddon()">Saving Add-on...</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

@@ -59,6 +59,16 @@ export interface HubItem {
   vehicleCount: number;
 }
 
+export interface FleetAddOnItem {
+  id: string;
+  item_name: string;
+  category: string;
+  daily_rental_rate: number;
+  description?: string;
+  icon_name?: string;
+  is_available: boolean;
+}
+
 export interface ScenicRouteItem {
   id: string;
   name: string;
@@ -122,6 +132,94 @@ export class FleetService {
   getRoutes(): Observable<ScenicRouteItem[]> {
     return this.http.get<{ success: boolean; data: ScenicRouteItem[] }>(`${this.apiUrl}/routes`).pipe(
       map(res => res.data || [])
+    );
+  }
+
+  getAddOns(): Observable<FleetAddOnItem[]> {
+    return this.http.get<{ success: boolean; data: FleetAddOnItem[] }>(`${this.apiUrl}/addons`).pipe(
+      map(res => res.data || [])
+    );
+  }
+
+  checkAvailability(payload: any): Observable<{
+    success: boolean;
+    available: boolean;
+    vehicle_id?: string;
+    branch_id?: string;
+    branch_name?: string;
+    pricing?: {
+      rental_days: number;
+      daily_rate: number;
+      base_rental_total: number;
+      addons_total: number;
+      protection_total: number;
+      taxable_amount: number;
+      gst_amount: number;
+      security_deposit: number;
+      grand_total: number;
+    };
+    message?: string;
+  }> {
+    return this.http.post<any>(`${this.apiUrl}/check-availability`, payload);
+  }
+
+  reserveHold(payload: any): Observable<{
+    success: boolean;
+    message: string;
+    booking_id: string;
+    booking_reference_code: string;
+    assigned_vehicle_id: string;
+    vehicle_name: string;
+    hold_expires_at: string;
+    hold_duration_seconds: number;
+    pricing: {
+      rental_days: number;
+      daily_rate: number;
+      base_rental_total: number;
+      addons_total: number;
+      protection_total: number;
+      taxable_amount: number;
+      gst_amount: number;
+      security_deposit: number;
+      grand_total: number;
+    };
+    razorpay: {
+      key_id: string;
+      order_id: string;
+      amount: number;
+      currency: string;
+    };
+  }> {
+    return this.http.post<any>(
+      `${this.apiUrl}/reserve-hold`,
+      payload,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  confirmBooking(payload: any): Observable<{
+    success: boolean;
+    message: string;
+    booking_reference_code: string;
+    booking: any;
+  }> {
+    return this.http.post<{
+      success: boolean;
+      message: string;
+      booking_reference_code: string;
+      booking: any;
+    }>(
+      `${this.apiUrl}/confirm-booking`,
+      payload,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  releaseHold(bookingId: string): Observable<{ success: boolean; message: string }> {
+    return this.http.post<{ success: boolean; message: string }>(
+      `${this.apiUrl}/release-hold`,
+      { booking_id: bookingId },
+      { headers: this.getAuthHeaders() }
     );
   }
 

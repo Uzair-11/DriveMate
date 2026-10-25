@@ -1130,8 +1130,40 @@ exports.assignVehicleToBooking = async (req, res) => {
         return res.status(404).json({ success: false, message: 'Selected vehicle not found in fleet.' });
       }
 
+      // Check date-range overlap if this booking has an active slot
+      const currentSlot = await PackageDepartureSlot.findOne({ id: booking.slot_id }).lean();
+      if (currentSlot && currentSlot.start_date && currentSlot.end_date) {
+        const reqStart = new Date(currentSlot.start_date);
+        const reqEnd = new Date(currentSlot.end_date);
+
+        const otherBookings = await PackageBooking.find({
+          id: { $ne: booking.id },
+          assigned_vehicle_id: vehicle_id,
+          booking_status: { $in: ['confirmed', 'in_progress', 'pending'] }
+        }).select('id slot_id booking_reference_code').lean();
+
+        if (otherBookings.length > 0) {
+          const otherSlotIds = otherBookings.map(ob => ob.slot_id).filter(Boolean);
+          const otherSlots = await PackageDepartureSlot.find({ id: { $in: otherSlotIds } }).lean();
+
+          for (const ob of otherBookings) {
+            const os = otherSlots.find(s => s.id === ob.slot_id);
+            if (os && os.start_date && os.end_date) {
+              const osStart = new Date(os.start_date);
+              const osEnd = new Date(os.end_date);
+              if (osStart < reqEnd && osEnd > reqStart) {
+                return res.status(409).json({
+                  success: false,
+                  message: `Vehicle ${newVehicle.license_plate_number} has an overlapping booking (${ob.booking_reference_code}) during this schedule.`
+                });
+              }
+            }
+          }
+        }
+      }
+
       booking.assigned_vehicle_id = vehicle_id;
-      // If booking is already confirmed, mark vehicle reserved
+      // If booking is already in progress, mark vehicle rented; otherwise reserved
       if (booking.booking_status === 'in_progress') {
         newVehicle.operational_status = 'rented';
       } else {
@@ -1353,12 +1385,61 @@ exports.updateBookingStatus = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Booking not found.' });
     }
 
+    // If booking was cancelled, release assigned vehicle back to available
+    if (booking_status === 'cancelled' && booking.assigned_vehicle_id) {
+      await Vehicle.findOneAndUpdate(
+        { id: booking.assigned_vehicle_id, operational_status: { $in: ['reserved', 'rented'] } },
+        { $set: { operational_status: 'available' } }
+      );
+    }
+
     return res.status(200).json({ success: true, message: `Booking status updated to ${booking_status || payment_status}.`, booking });
   } catch (error) {
     console.error('[OwnerController] updateBookingStatus error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update booking status.' });
   }
 };
+
+// 5.1 PUT /api/owner/bookings/:id/reconcile - Financial Reconciliation of Gateway Discrepancy
+exports.reconcileBookingPayment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reconciled_total_amount, gateway_payment_id, audit_reason } = req.body;
+
+    if (!reconciled_total_amount || Number(reconciled_total_amount) <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid reconciled total amount is required.' });
+    }
+
+    const booking = await PackageBooking.findOne({
+      $or: [{ id }, { booking_reference_code: id }]
+    });
+
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found.' });
+    }
+
+    const previousAmount = booking.total_package_amount;
+    const userEmail = req.user ? req.user.email : 'system-admin';
+    const auditStamp = `[Audit Reconciliation ${new Date().toISOString()} by ${userEmail}]: Reconciled total from ₹${previousAmount} to ₹${reconciled_total_amount}. Reason: ${audit_reason || 'Gateway settlement reconciliation'}. Payment Ref: ${gateway_payment_id || booking.payment_id || 'N/A'}`;
+
+    booking.total_package_amount = Number(reconciled_total_amount);
+    if (gateway_payment_id) {
+      booking.payment_id = gateway_payment_id;
+    }
+    booking.operator_notes = [booking.operator_notes, auditStamp].filter(Boolean).join(' | ');
+    await booking.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Booking ${booking.booking_reference_code} reconciled successfully. Amount updated to ₹${booking.total_package_amount}.`,
+      booking
+    });
+  } catch (error) {
+    console.error('[OwnerController] reconcileBookingPayment error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to reconcile booking payment.' });
+  }
+};
+
 
 // 6. GET /api/owner/customers - Driver Accounts & Submitted Documents
 exports.getCustomers = async (req, res) => {
@@ -1407,10 +1488,16 @@ exports.getUserById = async (req, res) => {
       package: packages.find(p => p.id === b.package_id) || null
     }));
 
+    let assignedBranch = null;
+    if (user.assigned_branch_id) {
+      assignedBranch = await Branch.findOne({ id: user.assigned_branch_id }).lean();
+    }
+
     return res.status(200).json({
       success: true,
       user: {
         ...user,
+        assigned_branch: assignedBranch,
         driving_license: license,
         documents: documents || [],
         emergency_contact: emergencyContact,
@@ -1429,10 +1516,17 @@ exports.getUserById = async (req, res) => {
 exports.updateCustomerKyc = async (req, res) => {
   try {
     const { id } = req.params;
-    const { kyc_status, account_status, role } = req.body;
+    const { kyc_status, account_status, role, rejection_reason } = req.body;
 
     const updateObj = {};
-    if (kyc_status) updateObj.kyc_status = kyc_status;
+    if (kyc_status) {
+      updateObj.kyc_status = kyc_status;
+      if (kyc_status === 'rejected') {
+        updateObj.kyc_rejection_reason = rejection_reason || 'Submitted documents did not meet regulatory standards.';
+      } else if (kyc_status === 'verified') {
+        updateObj.kyc_rejection_reason = null;
+      }
+    }
     if (account_status) updateObj.account_status = account_status;
     if (role) updateObj.role = role;
 
@@ -1448,9 +1542,15 @@ exports.updateCustomerKyc = async (req, res) => {
 
     // Cascade approval/rejection to user's DL and KYC documents
     if (kyc_status) {
+      const docUpdate = { verification_status: kyc_status };
+      if (kyc_status === 'rejected') {
+        docUpdate.rejection_reason = rejection_reason || 'Document verification failed.';
+      } else if (kyc_status === 'verified') {
+        docUpdate.rejection_reason = null;
+      }
       await Promise.all([
-        DrivingLicense.updateMany({ user_id: id }, { $set: { verification_status: kyc_status } }),
-        UserDocument.updateMany({ user_id: id }, { $set: { verification_status: kyc_status } })
+        DrivingLicense.updateMany({ user_id: id }, { $set: docUpdate }),
+        UserDocument.updateMany({ user_id: id }, { $set: docUpdate })
       ]);
     }
 
@@ -1476,7 +1576,8 @@ exports.createUser = async (req, res) => {
       password,
       role = 'customer',
       account_status = 'active',
-      kyc_status = 'pending'
+      kyc_status = 'pending',
+      assigned_branch_id
     } = req.body;
 
     if (!first_name || !last_name || !email || !password) {
@@ -1498,6 +1599,18 @@ exports.createUser = async (req, res) => {
     const password_hash = await bcrypt.hash(password, 10);
     const userId = crypto.randomUUID();
 
+    let finalAssignedBranchId = null;
+    if (assigned_branch_id && typeof assigned_branch_id === 'string' && assigned_branch_id.trim() !== '') {
+      const branchExists = await Branch.findOne({ id: assigned_branch_id.trim(), is_active: true });
+      if (!branchExists) {
+        return res.status(400).json({
+          success: false,
+          message: 'Selected transit hub is invalid or inactive.'
+        });
+      }
+      finalAssignedBranchId = branchExists.id;
+    }
+
     const newUser = await User.create({
       id: userId,
       first_name: first_name.trim(),
@@ -1508,6 +1621,7 @@ exports.createUser = async (req, res) => {
       role,
       account_status,
       kyc_status,
+      assigned_branch_id: finalAssignedBranchId,
       is_email_verified: true,
       country: 'India'
     });
@@ -1539,7 +1653,8 @@ exports.updateUser = async (req, res) => {
       phone_number,
       role,
       account_status,
-      kyc_status
+      kyc_status,
+      assigned_branch_id
     } = req.body;
 
     const user = await User.findOne({ id });
@@ -1562,6 +1677,21 @@ exports.updateUser = async (req, res) => {
     if (role) updateObj.role = role;
     if (account_status) updateObj.account_status = account_status;
     if (kyc_status) updateObj.kyc_status = kyc_status;
+
+    if (assigned_branch_id !== undefined) {
+      if (assigned_branch_id) {
+        const branchExists = await Branch.findOne({ id: assigned_branch_id, is_active: true });
+        if (!branchExists) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid or inactive transit branch selected.'
+          });
+        }
+        updateObj.assigned_branch_id = assigned_branch_id;
+      } else {
+        updateObj.assigned_branch_id = null;
+      }
+    }
 
     if (email) {
       const normalizedEmail = email.toLowerCase().trim();
@@ -1640,6 +1770,13 @@ exports.updateUserStatus = async (req, res) => {
 // 7.4 PUT /api/owner/users/:id/role - Update User Role
 exports.updateUserRole = async (req, res) => {
   try {
+    if (req.user?.role !== 'owner') {
+      return res.status(403).json({
+        success: false,
+        message: 'Executive Security Protection: Only an Owner can change account roles.'
+      });
+    }
+
     const { id } = req.params;
     const { role } = req.body;
 
@@ -1715,6 +1852,13 @@ exports.resetUserPassword = async (req, res) => {
 // 7.6 DELETE /api/owner/users/:id - Delete User Account
 exports.deleteUser = async (req, res) => {
   try {
+    if (req.user?.role !== 'owner') {
+      return res.status(403).json({
+        success: false,
+        message: 'Executive Security Protection: Only an Owner can delete user accounts.'
+      });
+    }
+
     const { id } = req.params;
 
     if (req.user.id === id) {
@@ -1766,10 +1910,37 @@ exports.deleteUser = async (req, res) => {
 exports.getDispatches = async (req, res) => {
   try {
     const dispatches = await RoadsideEmergencyDispatch.find().sort({ created_at: -1 }).lean();
-    const enrichedDispatches = dispatches.map(d => ({
-      ...d,
-      status: d.dispatch_status || 'reported'
-    }));
+    const userIds = dispatches.map(d => d.user_id || d.reported_by_user_id).filter(Boolean);
+    const vehicleIds = dispatches.map(d => d.vehicle_id).filter(Boolean);
+    const branchIds = dispatches.map(d => d.assigned_branch_id).filter(Boolean);
+
+    const [users, vehicles, branches, models] = await Promise.all([
+      User.find({ id: { $in: userIds } }).select('id first_name last_name email phone_number').lean(),
+      Vehicle.find({ id: { $in: vehicleIds } }).lean(),
+      Branch.find({ id: { $in: branchIds } }).lean(),
+      VehicleModel.find().lean()
+    ]);
+
+    const enrichedDispatches = dispatches.map(d => {
+      const u = users.find(user => user.id === (d.user_id || d.reported_by_user_id));
+      const v = vehicles.find(veh => veh.id === d.vehicle_id);
+      const m = v ? models.find(mod => mod.id === v.model_id) : null;
+      const b = branches.find(br => br.id === d.assigned_branch_id);
+
+      return {
+        ...d,
+        status: d.case_status || d.dispatch_status || 'reported',
+        customer_name: u ? `${u.first_name} ${u.last_name}`.trim() : 'Explorer',
+        customer_phone: u ? u.phone_number : '',
+        vehicle_plate: v ? v.license_plate_number : 'MH 14 DX 0000',
+        vehicle_model: m ? `${m.brand} ${m.model_name}` : 'Rental SUV',
+        seating_capacity: m ? m.seating_capacity : 5,
+        branch_name: b ? b.branch_name : 'Nearest Transit Hub',
+        coverage_zone: d.coverage_zone || 'standard',
+        distance_km: d.distance_km || 0
+      };
+    });
+
     return res.status(200).json({ success: true, count: enrichedDispatches.length, dispatches: enrichedDispatches });
   } catch (error) {
     console.error('[OwnerController] getDispatches error:', error);
@@ -1781,24 +1952,42 @@ exports.getDispatches = async (req, res) => {
 exports.getDispatchById = async (req, res) => {
   try {
     const { id } = req.params;
-    const dispatch = await RoadsideEmergencyDispatch.findOne({ id }).lean() || await RoadsideEmergencyDispatch.findById(id).lean().catch(() => null);
+    const dispatch = await RoadsideEmergencyDispatch.findOne({
+      $or: [{ id }, { ticket_number: id }]
+    }).lean() || await RoadsideEmergencyDispatch.findById(id).lean().catch(() => null);
+
     if (!dispatch) {
       return res.status(404).json({ success: false, message: 'Roadside dispatch record not found.' });
     }
 
     let user = null;
     let vehicle = null;
+    let replacementVehicle = null;
+    let branch = null;
     let booking = null;
 
-    if (dispatch.user_id) {
-      user = await User.findOne({ id: dispatch.user_id }).select('id first_name last_name email phone_number').lean();
+    const targetUserId = dispatch.user_id || dispatch.reported_by_user_id;
+    if (targetUserId) {
+      user = await User.findOne({ id: targetUserId }).select('id first_name last_name email phone_number').lean();
     }
     if (dispatch.vehicle_id) {
       vehicle = await Vehicle.findOne({ id: dispatch.vehicle_id }).lean();
       if (vehicle && vehicle.model_id) {
         const m = await VehicleModel.findOne({ id: vehicle.model_id }).lean();
         vehicle.model_name = m ? `${m.brand} ${m.model_name}` : 'Fleet Unit';
+        vehicle.seating_capacity = m ? m.seating_capacity : 5;
       }
+    }
+    if (dispatch.replacement_details?.assigned_replacement_vehicle_id) {
+      replacementVehicle = await Vehicle.findOne({ id: dispatch.replacement_details.assigned_replacement_vehicle_id }).lean();
+      if (replacementVehicle && replacementVehicle.model_id) {
+        const rm = await VehicleModel.findOne({ id: replacementVehicle.model_id }).lean();
+        replacementVehicle.model_name = rm ? `${rm.brand} ${rm.model_name}` : 'Standby Unit';
+        replacementVehicle.seating_capacity = rm ? rm.seating_capacity : 5;
+      }
+    }
+    if (dispatch.assigned_branch_id) {
+      branch = await Branch.findOne({ id: dispatch.assigned_branch_id }).lean();
     }
     if (dispatch.booking_id) {
       booking = await PackageBooking.findOne({ id: dispatch.booking_id }).lean();
@@ -1808,9 +1997,11 @@ exports.getDispatchById = async (req, res) => {
       success: true,
       dispatch: {
         ...dispatch,
-        status: dispatch.dispatch_status || dispatch.status || 'reported',
+        status: dispatch.case_status || dispatch.dispatch_status || 'reported',
         user,
         vehicle,
+        replacement_vehicle: replacementVehicle,
+        branch,
         booking
       }
     });
@@ -2720,5 +2911,190 @@ exports.deletePackage = async (req, res) => {
   } catch (error) {
     console.error('[OwnerController] deletePackage error:', error);
     return res.status(500).json({ success: false, message: 'Failed to delete expedition package.' });
+  }
+};
+
+// =========================================================================
+// 15. CURATED BOOKING & EXPEDITION ADD-ONS MANAGEMENT (FULL CRUD)
+// =========================================================================
+
+// 15.1 GET /api/owner/addons - List all add-ons with usage metrics
+exports.getAddOns = async (req, res) => {
+  try {
+    const addons = await PackageGearAddOn.find().sort({ created_at: -1 }).lean();
+
+    // Calculate usage statistics for each add-on
+    const bookingAddOns = await PackageBookingAddOn.find().lean();
+
+    const enriched = addons.map(addon => {
+      const uses = bookingAddOns.filter(b => b.add_on_id === addon.id);
+      const timesBooked = uses.length;
+      const totalUnitsRented = uses.reduce((acc, u) => acc + (u.quantity || 1), 0);
+      const totalRevenue = uses.reduce((acc, u) => acc + ((u.unit_price || addon.daily_rental_rate) * (u.quantity || 1)), 0);
+
+      return {
+        ...addon,
+        times_booked: timesBooked,
+        total_units_rented: totalUnitsRented,
+        total_revenue_generated: totalRevenue
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: enriched.length,
+      addons: enriched
+    });
+  } catch (error) {
+    console.error('[OwnerController] getAddOns error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch add-ons.' });
+  }
+};
+
+// 15.2 POST /api/owner/addons - Create new Add-on
+exports.createAddOn = async (req, res) => {
+  try {
+    const {
+      item_name,
+      category,
+      daily_rental_rate,
+      description,
+      icon_name,
+      is_available
+    } = req.body;
+
+    if (!item_name || !item_name.trim()) {
+      return res.status(400).json({ success: false, message: 'Add-on item name is required.' });
+    }
+
+    if (daily_rental_rate === undefined || daily_rental_rate < 0) {
+      return res.status(400).json({ success: false, message: 'Valid daily rental rate (>= 0) is required.' });
+    }
+
+    // Check duplicate
+    const existing = await PackageGearAddOn.findOne({ item_name: item_name.trim() });
+    if (existing) {
+      return res.status(409).json({ success: false, message: `An add-on named '${item_name.trim()}' already exists.` });
+    }
+
+    const newAddon = await PackageGearAddOn.create({
+      id: crypto.randomUUID(),
+      item_name: item_name.trim(),
+      category: category || 'outdoor',
+      daily_rental_rate: Number(daily_rental_rate),
+      description: description ? description.trim() : '',
+      icon_name: icon_name ? icon_name.trim() : '⛺',
+      is_available: is_available !== undefined ? Boolean(is_available) : true
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Add-on '${newAddon.item_name}' created successfully.`,
+      addon: newAddon
+    });
+  } catch (error) {
+    console.error('[OwnerController] createAddOn error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to create add-on.' });
+  }
+};
+
+// 15.3 PUT /api/owner/addons/:id - Update Add-on
+exports.updateAddOn = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      item_name,
+      category,
+      daily_rental_rate,
+      description,
+      icon_name,
+      is_available
+    } = req.body;
+
+    const addon = await PackageGearAddOn.findOne({ id });
+    if (!addon) {
+      return res.status(404).json({ success: false, message: 'Add-on not found.' });
+    }
+
+    if (item_name && item_name.trim() !== addon.item_name) {
+      const duplicate = await PackageGearAddOn.findOne({ item_name: item_name.trim(), id: { $ne: id } });
+      if (duplicate) {
+        return res.status(409).json({ success: false, message: `An add-on named '${item_name.trim()}' already exists.` });
+      }
+      addon.item_name = item_name.trim();
+    }
+
+    if (category) addon.category = category;
+    if (daily_rental_rate !== undefined) addon.daily_rental_rate = Number(daily_rental_rate);
+    if (description !== undefined) addon.description = description ? description.trim() : '';
+    if (icon_name !== undefined) addon.icon_name = icon_name ? icon_name.trim() : '⛺';
+    if (is_available !== undefined) addon.is_available = Boolean(is_available);
+
+    await addon.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Add-on '${addon.item_name}' updated successfully.`,
+      addon
+    });
+  } catch (error) {
+    console.error('[OwnerController] updateAddOn error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update add-on.' });
+  }
+};
+
+// 15.4 PUT /api/owner/addons/:id/status - Quick Toggle Availability Status
+exports.toggleAddOnStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { is_available } = req.body;
+
+    const addon = await PackageGearAddOn.findOne({ id });
+    if (!addon) {
+      return res.status(404).json({ success: false, message: 'Add-on not found.' });
+    }
+
+    addon.is_available = is_available !== undefined ? Boolean(is_available) : !addon.is_available;
+    await addon.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Add-on '${addon.item_name}' is now ${addon.is_available ? 'Available' : 'Unavailable'}.`,
+      addon
+    });
+  } catch (error) {
+    console.error('[OwnerController] toggleAddOnStatus error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update add-on status.' });
+  }
+};
+
+// 15.5 DELETE /api/owner/addons/:id - Delete Add-on with safety guard
+exports.deleteAddOn = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const addon = await PackageGearAddOn.findOne({ id });
+    if (!addon) {
+      return res.status(404).json({ success: false, message: 'Add-on not found.' });
+    }
+
+    // Safety guard: check if used in active bookings
+    const activeUsage = await PackageBookingAddOn.findOne({ add_on_id: id });
+    if (activeUsage) {
+      return res.status(400).json({
+        success: false,
+        message: `Safety Guard: Add-on '${addon.item_name}' cannot be permanently deleted because it has historical booking records. You can toggle its status to 'Unavailable' instead.`
+      });
+    }
+
+    await PackageGearAddOn.deleteOne({ id });
+
+    return res.status(200).json({
+      success: true,
+      message: `Add-on '${addon.item_name}' deleted successfully.`
+    });
+  } catch (error) {
+    console.error('[OwnerController] deleteAddOn error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to delete add-on.' });
   }
 };

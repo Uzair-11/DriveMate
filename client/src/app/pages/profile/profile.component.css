@@ -183,6 +183,12 @@
   border: 1.5px solid #FBBF24;
 }
 
+.kyc-badge-pill.rejected {
+  background: rgba(239, 68, 68, 0.3);
+  color: #FECDD3;
+  border: 1.5px solid #F87171;
+}
+
 .kyc-dot {
   width: 8px;
   height: 8px;
@@ -645,6 +651,11 @@
 .license-status-pill.pending {
   background: #FEF08A;
   color: #713F12;
+}
+
+.license-status-pill.rejected {
+  background: #FEE2E2;
+  color: #B91C1C;
 }
 
 /* Documents Grid */
@@ -1125,6 +1136,150 @@
 
 .btn-verify-now:hover {
   background-color: #B45309;
+}
+
+/* ==========================================================================
+   KYC Verification Failed Alert Banner & Tab Components
+   ========================================================================== */
+.kyc-rejected-alert-banner {
+  background: linear-gradient(135deg, #FEF2F2 0%, #FFF1F2 100%);
+  border: 1.5px solid #FCA5A5;
+  border-left: 6px solid #DC2626;
+  border-radius: var(--radius-md, 10px);
+  padding: 1.35rem 1.6rem;
+  margin-bottom: 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.4rem;
+  flex-wrap: wrap;
+  box-shadow: 0 4px 16px rgba(220, 38, 38, 0.08);
+}
+
+.kyc-rejected-banner-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.1rem;
+  flex: 1 1 500px;
+}
+
+.kyc-rejected-icon-wrap {
+  font-size: 2.2rem;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.kyc-rejected-text-wrap {
+  flex: 1;
+}
+
+.kyc-rejected-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #991B1B;
+  margin: 0;
+}
+
+.badge-kyc-failed {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #DC2626;
+  color: #FFFFFF;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+}
+
+.kyc-rejected-reason {
+  margin: 0.4rem 0 0.3rem;
+  font-size: 0.92rem;
+  color: #7F1D1D;
+  background: #FEE2E2;
+  padding: 0.45rem 0.75rem;
+  border-radius: 6px;
+  border: 1px dashed #F87171;
+}
+
+.kyc-rejected-sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.84rem;
+  color: #991B1B;
+  line-height: 1.4;
+}
+
+.kyc-rejected-actions {
+  flex-shrink: 0;
+}
+
+.btn-restart-kyc {
+  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
+  color: #FFFFFF;
+  border: none;
+  font-weight: 800;
+  font-size: 0.92rem;
+  padding: 0.75rem 1.4rem;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+}
+
+.btn-restart-kyc:hover {
+  background: linear-gradient(135deg, #B91C1C 0%, #991B1B 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.4);
+}
+
+.btn-restart-kyc:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* In-Tab Rejection Box */
+.kyc-rejected-banner-box {
+  background: linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%);
+  border: 1.5px solid #F87171;
+  border-radius: var(--radius-md, 8px);
+  padding: 1.1rem 1.4rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1.1rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.08);
+}
+
+.kyc-rejected-banner-box .rejected-badge-seal-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #DC2626;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  font-weight: 900;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(220, 38, 38, 0.3);
+}
+
+.kyc-rejected-banner-box .rejr-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #991B1B;
+}
+
+.kyc-rejected-banner-box .rejr-desc {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  color: #7F1D1D;
+  line-height: 1.4;
 }
 
 /* ==========================================================================

@@ -375,10 +375,10 @@ export class OwnerService {
     );
   }
 
-  updateCustomerKyc(id: string, kyc_status?: string, account_status?: string, role?: string): Observable<any> {
+  updateCustomerKyc(id: string, kyc_status?: string, account_status?: string, role?: string, rejection_reason?: string): Observable<any> {
     return this.http.put<{ success: boolean; message: string; user: any }>(
       `${this.apiUrl}/customers/${id}/kyc`,
-      { kyc_status, account_status, role },
+      { kyc_status, account_status, role, rejection_reason },
       { headers: this.getAuthHeaders() }
     );
   }
@@ -392,6 +392,7 @@ export class OwnerService {
     role?: string;
     account_status?: string;
     kyc_status?: string;
+    assigned_branch_id?: string | null;
   }): Observable<any> {
     return this.http.post<{ success: boolean; message: string; user: any }>(
       `${this.apiUrl}/users`,
@@ -408,6 +409,7 @@ export class OwnerService {
     role?: string;
     account_status?: string;
     kyc_status?: string;
+    assigned_branch_id?: string | null;
   }): Observable<any> {
     return this.http.put<{ success: boolean; message: string; user: any }>(
       `${this.apiUrl}/users/${id}`,
@@ -595,6 +597,48 @@ export class OwnerService {
   deletePackage(id: string): Observable<any> {
     return this.http.delete<{ success: boolean; message: string }>(
       `${this.apiUrl}/packages/${id}`,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  // --- Add-ons & Equipment Catalog Management (Full CRUD) ---
+
+  getAddOns(): Observable<any[]> {
+    return this.http.get<{ success: boolean; count: number; addons: any[] }>(
+      `${this.apiUrl}/addons`,
+      { headers: this.getAuthHeaders() }
+    ).pipe(
+      map(res => res.addons || [])
+    );
+  }
+
+  createAddOn(payload: any): Observable<any> {
+    return this.http.post<{ success: boolean; message: string; addon: any }>(
+      `${this.apiUrl}/addons`,
+      payload,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  updateAddOn(id: string, payload: any): Observable<any> {
+    return this.http.put<{ success: boolean; message: string; addon: any }>(
+      `${this.apiUrl}/addons/${id}`,
+      payload,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  toggleAddOnStatus(id: string, is_available: boolean): Observable<any> {
+    return this.http.put<{ success: boolean; message: string; addon: any }>(
+      `${this.apiUrl}/addons/${id}/status`,
+      { is_available },
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  deleteAddOn(id: string): Observable<any> {
+    return this.http.delete<{ success: boolean; message: string }>(
+      `${this.apiUrl}/addons/${id}`,
       { headers: this.getAuthHeaders() }
     );
   }

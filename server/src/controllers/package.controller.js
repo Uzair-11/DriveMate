@@ -239,24 +239,123 @@ exports.createPackageBooking = async (req, res) => {
       await User.findOneAndUpdate({ id: userId }, { $set: { kyc_status: 'verified' } });
     }
 
-    // Allocate physical vehicle if available
-    let allocatedVehicleId = assigned_vehicle_id || null;
-    if (!allocatedVehicleId) {
-      const availVeh = await Vehicle.findOne({
-        branch_id: resolvedBranchId,
-        operational_status: 'available'
-      }) || await Vehicle.findOne({ operational_status: 'available' });
+    // Allocate physical vehicle if available, ensuring no date-range booking overlap
+    const requestedSlotStart = slot.start_date ? new Date(slot.start_date) : null;
+    const requestedSlotEnd = slot.end_date ? new Date(slot.end_date) : null;
 
-      if (availVeh) {
-        allocatedVehicleId = availVeh.id;
-        availVeh.operational_status = 'reserved';
-        await availVeh.save();
+    let allocatedVehicleId = assigned_vehicle_id || null;
+
+    if (allocatedVehicleId) {
+      // If a specific vehicle was explicitly requested, verify existence and check for conflicting active bookings
+      const targetVeh = await Vehicle.findOne({ id: allocatedVehicleId });
+      if (!targetVeh) {
+        return res.status(404).json({ success: false, message: 'Requested vehicle not found in fleet.' });
       }
-    } else {
+
+      if (['maintenance', 'inspection', 'retired', 'inactive'].includes(targetVeh.operational_status)) {
+        return res.status(409).json({
+          success: false,
+          message: `Requested vehicle (${targetVeh.license_plate_number}) is currently in ${targetVeh.operational_status} and cannot be assigned.`
+        });
+      }
+
+      if (requestedSlotStart && requestedSlotEnd) {
+        const conflictingBookings = await PackageBooking.find({
+          assigned_vehicle_id: allocatedVehicleId,
+          booking_status: { $in: ['confirmed', 'in_progress', 'pending'] }
+        }).select('id slot_id booking_reference_code').lean();
+
+        if (conflictingBookings.length > 0) {
+          const conflictingSlotIds = conflictingBookings.map(b => b.slot_id).filter(Boolean);
+          const activeSlots = await PackageDepartureSlot.find({ id: { $in: conflictingSlotIds } }).select('id start_date end_date').lean();
+
+          for (const cb of conflictingBookings) {
+            const cs = activeSlots.find(s => s.id === cb.slot_id);
+            if (cs && cs.start_date && cs.end_date) {
+              const csStart = new Date(cs.start_date);
+              const csEnd = new Date(cs.end_date);
+              if (csStart < requestedSlotEnd && csEnd > requestedSlotStart) {
+                return res.status(409).json({
+                  success: false,
+                  message: `Requested vehicle (${targetVeh.license_plate_number}) is already committed to an overlapping booking (${cb.booking_reference_code}) during this expedition.`
+                });
+              }
+            }
+          }
+        }
+      }
+
       await Vehicle.findOneAndUpdate(
         { id: allocatedVehicleId },
         { $set: { operational_status: 'reserved' } }
       );
+    } else {
+      // Find candidate vehicles that can be assigned to this expedition
+      // 1. Check eligible vehicle models for this package
+      const eligibleModels = await PackageEligibleVehicle.find({ package_id: pkg.id }).lean();
+      const eligibleModelIds = eligibleModels.map(em => em.vehicle_model_id);
+
+      const candidateQuery = {
+        operational_status: { $nin: ['maintenance', 'inspection', 'retired', 'inactive'] }
+      };
+      if (eligibleModelIds.length > 0) {
+        candidateQuery.model_id = { $in: eligibleModelIds };
+      }
+
+      let candidateVehicles = await Vehicle.find(candidateQuery).lean();
+
+      // If no eligible model vehicles found, fall back to any operational fleet vehicle
+      if (candidateVehicles.length === 0) {
+        candidateVehicles = await Vehicle.find({
+          operational_status: { $nin: ['maintenance', 'inspection', 'retired', 'inactive'] }
+        }).lean();
+      }
+
+      // Prioritize vehicles at the origin hub/branch
+      candidateVehicles.sort((a, b) => {
+        const aHubMatch = a.branch_id === resolvedBranchId ? 0 : 1;
+        const bHubMatch = b.branch_id === resolvedBranchId ? 0 : 1;
+        return aHubMatch - bHubMatch;
+      });
+
+      // Find overlapping vehicle IDs
+      const candidateVehicleIds = candidateVehicles.map(v => v.id);
+      const activeOccupyingBookings = await PackageBooking.find({
+        assigned_vehicle_id: { $in: candidateVehicleIds },
+        booking_status: { $in: ['confirmed', 'in_progress', 'pending'] }
+      }).select('id assigned_vehicle_id slot_id booking_reference_code').lean();
+
+      const activeSlotIds = activeOccupyingBookings.map(b => b.slot_id).filter(Boolean);
+      const activeSlots = await PackageDepartureSlot.find({
+        id: { $in: activeSlotIds }
+      }).select('id start_date end_date').lean();
+
+      const overlappingVehicleIds = new Set();
+      if (requestedSlotStart && requestedSlotEnd) {
+        for (const b of activeOccupyingBookings) {
+          const s = activeSlots.find(slotItem => slotItem.id === b.slot_id);
+          if (s && s.start_date && s.end_date) {
+            const slotStart = new Date(s.start_date);
+            const slotEnd = new Date(s.end_date);
+            if (slotStart < requestedSlotEnd && slotEnd > requestedSlotStart) {
+              overlappingVehicleIds.add(b.assigned_vehicle_id);
+            }
+          }
+        }
+      }
+
+      // Select first vehicle free of overlaps
+      const chosenVehicle = candidateVehicles.find(v => !overlappingVehicleIds.has(v.id));
+
+      if (chosenVehicle) {
+        allocatedVehicleId = chosenVehicle.id;
+        await Vehicle.findOneAndUpdate(
+          { id: chosenVehicle.id },
+          { $set: { operational_status: 'reserved' } }
+        );
+      }
+      // If no fleet vehicle is free of overlaps right now, allocatedVehicleId remains null.
+      // The expedition booking is preserved and operations can allocate/reassign via Command Center.
     }
 
     // Generate unique reference code: DM-EXP-XXXX
@@ -446,5 +545,150 @@ exports.getMyPackageBookings = async (req, res) => {
   } catch (error) {
     console.error('[PackageController] getMyPackageBookings error:', error);
     return res.status(500).json({ success: false, message: 'Error retrieving your package bookings.' });
+  }
+};
+
+// 6. POST /api/packages/bookings/:id/cancel - Customer self-service cancellation with refund calculation
+exports.cancelBooking = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { cancellation_reason } = req.body;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+
+    // 1. Fetch booking and enforce strict customer ownership
+    const booking = await PackageBooking.findOne({ id });
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Reservation not found.' });
+    }
+
+    if (booking.user_id !== userId) {
+      return res.status(403).json({ success: false, message: 'Access denied: You do not have permission to cancel this booking.' });
+    }
+
+    // 2. Validate current booking status eligibility
+    if (booking.booking_status === 'cancelled') {
+      return res.status(400).json({ success: false, message: 'This reservation is already cancelled.' });
+    }
+
+    if (booking.booking_status === 'completed') {
+      return res.status(400).json({ success: false, message: 'Completed trips cannot be cancelled.' });
+    }
+
+    if (booking.booking_status === 'in_progress') {
+      return res.status(400).json({
+        success: false,
+        message: 'Trips currently in progress cannot be cancelled online. Please contact concierge or road assistance support.'
+      });
+    }
+
+    if (!['confirmed', 'pending'].includes(booking.booking_status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Bookings with status "${booking.booking_status}" are not eligible for cancellation.`
+      });
+    }
+
+    // 3. Check schedule & compute refund policy based on hours prior to pickup/start
+    let slot = null;
+    let hoursBeforePickup = 999; // default ample notice if slot not specified
+
+    if (booking.slot_id) {
+      slot = await PackageDepartureSlot.findOne({ id: booking.slot_id });
+      if (slot && slot.start_date) {
+        const pickupTime = new Date(slot.start_date).getTime();
+        const now = Date.now();
+        hoursBeforePickup = (pickupTime - now) / (1000 * 60 * 60);
+
+        if (hoursBeforePickup <= 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Trip scheduled pick-up time has already passed. Online cancellation is no longer available.'
+          });
+        }
+      }
+    }
+
+    // Cancellation & Refund Calculation:
+    // - Security deposit is 100% refundable on cancellation
+    // - >= 24h prior to start: 100% full refund (Standard DriveMate Policy)
+    // - < 24h prior to start: 50% rental refund + 100% deposit refund
+    const totalPaid = Number(booking.total_package_amount) || 0;
+    const securityDeposit = Number(booking.security_deposit_amount) || 0;
+    const rentalPaid = Math.max(0, totalPaid - securityDeposit);
+
+    let refundPercentage = 100;
+    let refundAmount = totalPaid;
+    let deductionFee = 0;
+
+    if (hoursBeforePickup < 24) {
+      refundPercentage = 50;
+      deductionFee = Math.round(rentalPaid * 0.50);
+      refundAmount = (rentalPaid - deductionFee) + securityDeposit;
+    }
+
+    // 4. Update Booking Document
+    booking.booking_status = 'cancelled';
+    booking.refund_amount = refundAmount;
+    // Accurate payment status handling:
+    // When money was paid by the customer, cancelling the booking queues an operational refund.
+    // We mark refund_status as 'pending' (or 'none' if 0 refund) and deposit settlement as 'held'
+    // until operations or banking gateway actually executes and credits the payout.
+    // payment_status remains as it was ('paid') because funds have not left DriveMate yet.
+    booking.refund_status = refundAmount > 0 ? 'pending' : 'none';
+    booking.deposit_settlement_status = 'held';
+    booking.refund_processed_at = null;
+
+    const reasonNote = cancellation_reason ? `Reason: ${cancellation_reason}. ` : '';
+    const policyNote = hoursBeforePickup >= 24
+      ? `Full 100% refund calculated (cancelled >24h before trip). Refund queued for operational disbursement.`
+      : `50% late-cancellation fee applied (₹${deductionFee} retained; ₹${refundAmount} refund queued).`;
+
+    booking.refund_notes = `${reasonNote}${policyNote}`;
+    booking.operator_notes = [
+      booking.operator_notes,
+      `Cancelled by customer on ${new Date().toISOString()}. ${reasonNote}${policyNote}`
+    ].filter(Boolean).join(' | ');
+
+    await booking.save();
+
+    // 5. Release assigned physical vehicle back to 'available' if held
+    if (booking.assigned_vehicle_id) {
+      await Vehicle.findOneAndUpdate(
+        { id: booking.assigned_vehicle_id, operational_status: { $in: ['reserved', 'rented'] } },
+        { $set: { operational_status: 'available' } }
+      );
+    }
+
+    // 6. Release slot booked capacity if applicable
+    if (slot) {
+      const travelersToRelease = Number(booking.number_of_travelers) || 1;
+      slot.booked_count = Math.max(0, (slot.booked_count || 0) - travelersToRelease);
+      if (slot.status === 'full' && slot.booked_count < slot.max_capacity) {
+        slot.status = slot.booked_count >= slot.max_capacity - 2 ? 'limited' : 'available';
+      }
+      await slot.save();
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Reservation ${booking.booking_reference_code} has been successfully cancelled. Your eligible refund of ₹${refundAmount.toLocaleString('en-IN')} is pending manual processing and has not yet been sent.`,
+      data: {
+        booking_id: booking.id,
+        booking_reference_code: booking.booking_reference_code,
+        booking_status: booking.booking_status,
+        refund_amount: refundAmount,
+        refund_percentage: refundPercentage,
+        deduction_fee: deductionFee,
+        refund_status: booking.refund_status,
+        refund_notes: booking.refund_notes
+      }
+    });
+  } catch (error) {
+    console.error('[PackageController] cancelBooking error:', error);
+    return res.status(500).json({ success: false, message: 'Server error while processing booking cancellation.' });
   }
 };

@@ -49,6 +49,22 @@
   </section>
 
   <div class="container bookings-main-container">
+    <!-- KYC Rejection Alert for Active Drivers -->
+    <div *ngIf="authService.currentUser()?.kyc_status === 'rejected'" class="kyc-failed-booking-alert animate-fade-in mb-4">
+      <div class="kyc-alert-left">
+        <span class="kyc-alert-icon">🚨</span>
+        <div>
+          <h4 class="kyc-alert-title">KYC Verification Failed &bull; Action Required</h4>
+          <p class="kyc-alert-desc">
+            Your identity verification was rejected: <strong>{{ authService.currentUser()?.kyc_rejection_reason || 'Driving Licence or ID verification did not meet standards' }}</strong>. Vehicle keys cannot be handed over until KYC is restarted and approved.
+          </p>
+        </div>
+      </div>
+      <a routerLink="/profile" [queryParams]="{ tab: 'license', restart: '1' }" class="btn btn-restart-booking-kyc">
+        Restart KYC Verification &rarr;
+      </a>
+    </div>
+
     <!-- Single-Line Search & Filter Toolbar -->
     <div class="bookings-toolbar">
       <div class="bookings-search-box">
@@ -221,9 +237,21 @@
               🗺️ Route Map
             </a>
 
-            <a routerLink="/support" class="btn btn-help-sos">
-              🛡️ Support / SOS
+            <a
+              *ngIf="b.booking_status === 'confirmed' || b.booking_status === 'in_progress'"
+              routerLink="/support"
+              [queryParams]="{ sos: '1', booking_id: b.id }"
+              class="btn btn-help-sos btn-sos-alert"
+              title="Raise 24/7 Roadside Breakdown Emergency SOS">
+              🚨 Highway SOS
             </a>
+            <button
+              *ngIf="isEligibleForCancellation(b)"
+              class="btn btn-cancel-booking"
+              (click)="openCancelModal(b)"
+              title="Cancel reservation with instant refund calculation">
+              ✕ Cancel Booking
+            </button>
           </div>
         </div>
       </div>
@@ -419,6 +447,149 @@
         </button>
         <button class="btn btn-close-modal" (click)="closeReceipt()">
           Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       CUSTOMER CANCELLATION CONFIRMATION MODAL
+       ========================================================================== -->
+  <div class="modal-overlay animate-fade-in" *ngIf="cancellingBooking()" (click)="closeCancelModal()">
+    <div class="modal-card cancel-modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header cancel-modal-header">
+        <div class="cancel-modal-title-row">
+          <span class="cancel-warning-icon">⚠️</span>
+          <div>
+            <h3>Cancel Reservation</h3>
+            <span class="cancel-ref-sub">Reference: {{ cancellingBooking()?.booking_reference_code }}</span>
+          </div>
+        </div>
+        <button class="btn-close-x" (click)="closeCancelModal()" [disabled]="isCancelling()">&times;</button>
+      </div>
+
+      <div class="modal-body cancel-modal-body">
+        <!-- Success Alert -->
+        <div *ngIf="cancelSuccessMessage()" class="cancel-alert alert-success animate-fade-in">
+          <span class="alert-icon">✓</span>
+          <div>
+            <strong>Cancellation Confirmed</strong>
+            <p>{{ cancelSuccessMessage() }}</p>
+          </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div *ngIf="cancelError()" class="cancel-alert alert-danger animate-fade-in">
+          <span class="alert-icon">⚠️</span>
+          <div>
+            <strong>Unable to Cancel</strong>
+            <p>{{ cancelError() }}</p>
+          </div>
+        </div>
+
+        <div *ngIf="!cancelSuccessMessage()">
+          <!-- Trip Summary Box -->
+          <div class="cancel-trip-summary">
+            <div class="cancel-summary-col">
+              <span class="summary-lbl">Vehicle / Package</span>
+              <strong>{{ cancellingBooking()?.vehicle_name || cancellingBooking()?.package?.title || 'Daily Rental' }}</strong>
+            </div>
+            <div class="cancel-summary-col">
+              <span class="summary-lbl">Scheduled Pick-up</span>
+              <strong>{{ cancellingBooking()?.slot?.start_date | date:'mediumDate' }} {{ cancellingBooking()?.slot?.start_date | date:'shortTime' }}</strong>
+            </div>
+          </div>
+
+          <!-- Refund Policy Breakdown -->
+          <div class="cancel-policy-card">
+            <h4>Cancellation &amp; Refund Policy</h4>
+            
+            <div class="policy-timeline-info" *ngIf="getHoursUntilPickup(cancellingBooking()) >= 24">
+              <div class="policy-badge-full">✓ 100% Full Refund Eligible</div>
+              <p class="policy-desc">
+                Your pick-up is <strong>{{ getHoursUntilPickup(cancellingBooking()) | number:'1.0-0' }} hours away</strong> (more than 24h notice).
+                You are eligible for a <strong>100% full refund</strong> of all payments made, including any security deposits.
+                Once cancelled, your refund request will be pending manual operational processing and has not yet been disbursed.
+              </p>
+            </div>
+
+            <div class="policy-timeline-info" *ngIf="getHoursUntilPickup(cancellingBooking()) < 24">
+              <div class="policy-badge-partial">⚠️ Late Cancellation Notice (&lt; 24h)</div>
+              <p class="policy-desc">
+                Your pick-up is in <strong>{{ getHoursUntilPickup(cancellingBooking()) | number:'1.0-0' }} hours</strong>.
+                As per DriveMate policy, <strong>50% of the rental fee</strong> is retained as an operational preparation fee.
+                100% of your security deposit (&#8377;{{ cancellingBooking()?.security_deposit_amount || 0 }}) is eligible for return.
+                Once cancelled, your eligible refund is pending manual operational processing and has not yet been disbursed.
+              </p>
+            </div>
+
+            <div class="cancel-refund-calc-table">
+              <div class="calc-row">
+                <span>Total Paid:</span>
+                <strong>&#8377;{{ cancellingBooking()?.total_package_amount | number }}</strong>
+              </div>
+              <div class="calc-row" *ngIf="getHoursUntilPickup(cancellingBooking()) < 24">
+                <span class="text-danger">Late Cancellation Fee (50%):</span>
+                <span class="text-danger">-&#8377;{{ (((cancellingBooking()?.total_package_amount || 0) - (cancellingBooking()?.security_deposit_amount || 0)) * 0.5) | number:'1.0-0' }}</span>
+              </div>
+              <div class="calc-row est-refund-row">
+                <span>Estimated Refund Payable:</span>
+                <strong class="text-success" *ngIf="getHoursUntilPickup(cancellingBooking()) >= 24">
+                  &#8377;{{ cancellingBooking()?.total_package_amount | number }}
+                </strong>
+                <strong class="text-success" *ngIf="getHoursUntilPickup(cancellingBooking()) < 24">
+                  &#8377;{{ (((cancellingBooking()?.total_package_amount || 0) - (((cancellingBooking()?.total_package_amount || 0) - (cancellingBooking()?.security_deposit_amount || 0)) * 0.5))) | number:'1.0-0' }}
+                </strong>
+              </div>
+            </div>
+            <div class="cancel-processing-note">
+              ℹ️ <em>Important: The booking is cancelled upon confirmation, but refunds are not issued automatically. Your eligible refund is pending manual review and processing by our operations team and has not yet been sent.</em>
+            </div>
+          </div>
+
+          <!-- Reason Selector -->
+          <div class="cancel-reason-group">
+            <label for="cancelReasonSelect" class="form-label">Reason for Cancellation:</label>
+            <select
+              id="cancelReasonSelect"
+              class="form-select"
+              [ngModel]="cancellationReason()"
+              (ngModelChange)="cancellationReason.set($event)">
+              <option value="Change of plans">Change of travel plans</option>
+              <option value="Trip rescheduled">Trip postponed / rescheduled</option>
+              <option value="Booked by mistake">Booked by mistake or incorrect dates</option>
+              <option value="Emergency or medical">Personal or medical emergency</option>
+              <option value="Vehicle model preference">Selected different vehicle / route</option>
+              <option value="Other">Other reason...</option>
+            </select>
+
+            <textarea
+              *ngIf="cancellationReason() === 'Other'"
+              class="form-textarea mt-2"
+              placeholder="Please provide details..."
+              rows="2"
+              [ngModel]="customReasonText()"
+              (ngModelChange)="customReasonText.set($event)">
+            </textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer cancel-modal-footer" *ngIf="!cancelSuccessMessage()">
+        <button
+          type="button"
+          class="btn btn-outline"
+          (click)="closeCancelModal()"
+          [disabled]="isCancelling()">
+          Keep Reservation
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger-cancel"
+          (click)="confirmCancellation()"
+          [disabled]="isCancelling()">
+          <span *ngIf="!isCancelling()">✕ Confirm Cancellation &amp; Refund</span>
+          <span *ngIf="isCancelling()">⏳ Processing Cancellation...</span>
         </button>
       </div>
     </div>

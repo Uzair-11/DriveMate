@@ -440,3 +440,16 @@ textarea:focus {
 .animate-fade-in {
   animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Global Media Print Rule to Suppress Navigation & Footer chrome */
+@media print {
+  app-navbar,
+  app-footer,
+  .site-navbar,
+  .site-footer,
+  .navbar,
+  .footer {
+    display: none !important;
+  }
+}
+

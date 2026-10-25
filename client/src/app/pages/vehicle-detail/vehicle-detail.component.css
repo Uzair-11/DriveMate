@@ -1705,14 +1705,55 @@ button.slot-chip:disabled {
   background: linear-gradient(135deg, #244C26 0%, #326B36 100%);
 }
 
-/* DIGITAL BOARDING PASS MODAL */
-.booking-pass-modal {
-  max-width: 620px;
+/* DIGITAL BOARDING PASS MODAL DIALOG (Issues 3 & 4) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
   background: #FFFFFF;
-  border-radius: var(--radius-lg);
+  border-radius: 16px;
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalScaleIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.booking-pass-modal {
+  max-width: 640px;
+  background: #FFFFFF;
+  border-radius: var(--radius-lg, 12px);
   overflow: hidden;
   padding: 0;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
   border: 1px solid var(--border-medium);
 }
 
@@ -1739,6 +1780,12 @@ button.slot-chip:disabled {
   opacity: 0.85;
 }
 
+.pass-header-right {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
 .pass-ref-badge {
   text-align: right;
 }
@@ -1753,6 +1800,28 @@ button.slot-chip:disabled {
 .pass-ref-badge strong {
   font-size: 1.1rem;
   color: #FFFFFF;
+}
+
+.pass-close-btn {
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #FFFFFF;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 1.4rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+}
+
+.pass-close-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+  transform: scale(1.08);
 }
 
 .pass-body {
@@ -1789,6 +1858,7 @@ button.slot-chip:disabled {
   padding: 0.6rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-light);
+  flex-shrink: 0;
 }
 
 .qr-code-placeholder {
@@ -1876,6 +1946,59 @@ button.slot-chip:disabled {
   line-height: 1.4;
 }
 
+/* Itemized Tax Invoice & Pricing Breakdown */
+.pass-invoice-box {
+  background: var(--bg-sand, #F4EFE6);
+  border: 1px solid var(--border-medium, #E5E7EB);
+  border-radius: var(--radius-sm, 6px);
+  padding: 0.85rem 1rem;
+}
+
+.pass-invoice-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--forest-green, #1E3F20);
+  margin-bottom: 0.5rem;
+}
+
+.pass-invoice-table {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.pass-invoice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--text-muted, #4B5563);
+}
+
+.pass-invoice-row strong {
+  color: #111827;
+}
+
+.pass-invoice-row.subtotal-row {
+  border-top: 1px dashed var(--border-medium, #D1D5DB);
+  padding-top: 0.35rem;
+  font-weight: 600;
+}
+
+.pass-invoice-divider {
+  height: 1px;
+  background: var(--border-medium, #D1D5DB);
+  margin: 0.35rem 0;
+}
+
+.pass-invoice-row.grand-total-row {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--forest-green, #1E3F20);
+}
+
 .pass-actions {
   padding: 1rem 1.8rem;
   background: var(--bg-sand-light);
@@ -1885,23 +2008,92 @@ button.slot-chip:disabled {
   gap: 0.8rem;
 }
 
+/* Chrome Pristine Single-Page Print Layout (Issue 4) */
 @media print {
-  body * {
-    visibility: hidden;
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm;
   }
-  .booking-pass-modal, .booking-pass-modal * {
-    visibility: visible;
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
+  /* Hide background vehicle page, breadcrumbs, showroom col, and buttons */
+  .vehicle-detail-wrapper > *:not(.modal-backdrop),
+  .pass-actions,
+  .pass-close-btn,
+  .guarantee-pills-footer {
+    display: none !important;
+  }
+
+  html, body {
+    background: #FFFFFF !important;
+    color: #111827 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  .modal-card,
   .booking-pass-modal {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    box-shadow: none;
-    border: 1px solid #000;
+    position: static !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: 1.5px solid #1E3F20 !important;
+    border-radius: 8px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    overflow: visible !important;
   }
-  .pass-actions {
-    display: none;
+
+  .pass-header {
+    background: #1A2E1C !important;
+    color: #FFFFFF !important;
+    padding: 1.2rem 1.6rem !important;
+  }
+
+  .pass-brand h2 {
+    color: #E29D47 !important;
+  }
+
+  .pass-body {
+    padding: 1.4rem 1.6rem !important;
+  }
+
+  .pass-details-grid {
+    background: #F4EFE6 !important;
+    margin-top: 1rem !important;
+  }
+
+  .pass-invoice-box {
+    background: #F8FAFC !important;
+    border: 1px solid #CBD5E1 !important;
+    margin-top: 0.8rem !important;
+  }
+
+  .pass-instructions-box {
+    background: #FFFBEB !important;
+    border: 1px solid #FCD34D !important;
+    margin-top: 0.8rem !important;
   }
 }
 
@@ -2086,5 +2278,29 @@ select:focus-visible {
 .period-tab,
 .step-indicator {
   min-height: 40px;
+}
+
+/* Guest Login Notice */
+.guest-login-notice {
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  border-radius: var(--radius-sm, 6px);
+  padding: 0.75rem 0.9rem;
+  color: #92400E;
+}
+
+.guest-login-notice .lock-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.guest-login-notice strong {
+  font-size: 0.85rem;
+  color: #78350F;
+  display: block;
+}
+
+.guest-login-notice p {
+  line-height: 1.35;
 }
 

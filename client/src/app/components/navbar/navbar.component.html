@@ -22,6 +22,7 @@
         <a routerLink="/packages" routerLinkActive="active" class="nav-link">Road Trips</a>
         <a routerLink="/support" routerLinkActive="active" class="nav-link">Support</a>
         <a routerLink="/about" routerLinkActive="active" class="nav-link">About Us</a>
+        <a *ngIf="authService.isStaffOrAbove()" routerLink="/staff" routerLinkActive="active" class="nav-link staff-nav-pill">🛠️ Staff Portal</a>
       </nav>
 
       <!-- Desktop Auth Section & Profile Dropdown -->
@@ -67,12 +68,21 @@
 
             <!-- Navigation Links -->
             <div class="dropdown-links-list">
-              <!-- Special Owner Dashboard Link -->
-              <a *ngIf="authService.isOwner()" routerLink="/owner" (click)="closeProfileDropdown()" class="dropdown-item owner-item" routerLinkActive="item-active">
-                <span class="item-icon">👑</span>
+              <!-- Command Center Link (Owner & Admin) -->
+              <a *ngIf="authService.isOwnerOrAdmin()" routerLink="/owner" (click)="closeProfileDropdown()" class="dropdown-item owner-item" routerLinkActive="item-active">
+                <span class="item-icon">{{ authService.isOwner() ? '👑' : '🛡️' }}</span>
                 <div class="item-text">
-                  <strong class="text-gold">Owner Command Center</strong>
-                  <small>Business KPIs, fleet control &amp; KYC</small>
+                  <strong class="text-gold">{{ authService.isOwner() ? 'Owner Command Center' : 'Operations Command Center' }}</strong>
+                  <small>{{ authService.isOwner() ? 'Business KPIs, fleet control & KYC' : 'Fleet control, bookings & KYC' }}</small>
+                </div>
+              </a>
+
+              <!-- Staff Field Portal Link (Staff, Admin, Owner) -->
+              <a *ngIf="authService.isStaffOrAbove()" routerLink="/staff" (click)="closeProfileDropdown()" class="dropdown-item staff-item" routerLinkActive="item-active">
+                <span class="item-icon">🛠️</span>
+                <div class="item-text">
+                  <strong class="text-purple">Staff Field Portal</strong>
+                  <small>Vehicle handovers, check-ins &amp; SOS dispatches</small>
                 </div>
               </a>
 
@@ -159,7 +169,9 @@
     </div>
 
     <nav class="mobile-nav" aria-label="Mobile Navigation">
-      <a *ngIf="authService.isOwner()" routerLink="/owner" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link text-gold">👑 Owner Command Center</a>
+      <a *ngIf="authService.isOwnerOrAdmin()" routerLink="/owner" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link text-gold">
+        {{ authService.isOwner() ? '👑 Owner Command Center' : '🛡️ Operations Command Center' }}
+      </a>
       <a routerLink="/" (click)="closeMobileMenu()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="mobile-link">Home</a>
       <a routerLink="/fleet" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link">Fleet</a>
       <a routerLink="/packages" (click)="closeMobileMenu()" routerLinkActive="active" class="mobile-link">Road Trips</a>

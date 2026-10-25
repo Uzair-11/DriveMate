@@ -479,8 +479,20 @@
             <span>⚠️ {{ bookingError() }}</span>
           </div>
 
+          <!-- Guest User Notice -->
+          <div class="guest-login-notice animate-fade-in mt-3" *ngIf="!authService.isLoggedIn()">
+            <div class="d-flex align-items-center gap-2">
+              <span class="lock-icon">&#128274;</span>
+              <div class="notice-text">
+                <strong>Login Required to Reserve</strong>
+                <p class="mb-0 text-muted small">You can explore specs and check availability, but must log in to proceed with booking.</p>
+              </div>
+            </div>
+          </div>
+
           <button type="button" class="btn btn-primary btn-block mt-3" (click)="nextStep()">
-            Proceed to Add-ons &amp; Cover
+            <span *ngIf="authService.isLoggedIn()">Proceed to Add-ons &amp; Cover &rarr;</span>
+            <span *ngIf="!authService.isLoggedIn()">&#128274; Log In to Book Vehicle</span>
           </button>
         </div>
 
@@ -517,39 +529,59 @@
 
           <!-- Add-ons Selection -->
           <div class="addons-section">
-            <label class="calc-form-lbl">Curated Expedition Add-ons</label>
+            <label class="calc-form-lbl">Curated Expedition Add-ons &amp; Gear</label>
             
-            <label class="addon-checkbox-label" [class.active]="addonRoofTent()">
-              <input type="checkbox" [(ngModel)]="addonRoofTent" name="addonRoofTent">
-              <div>
-                <strong>⛺ Roof-Top Expedition Tent (2-Person)</strong>
-                <span class="addon-sub">&#8377;700/day &bull; Weatherproof hardshell mounting</span>
-              </div>
-            </label>
+            <!-- Dynamic Add-ons Loaded from Database -->
+            <div *ngIf="availableAddons().length > 0" class="dynamic-addons-list">
+              <label
+                *ngFor="let addon of availableAddons(); trackBy: trackById"
+                class="addon-checkbox-label"
+                [class.active]="isAddonSelected(addon.id)">
+                <input
+                  type="checkbox"
+                  [checked]="isAddonSelected(addon.id)"
+                  (change)="toggleAddon(addon.id)">
+                <div>
+                  <strong>{{ addon.icon_name || '⛺' }} {{ addon.item_name }}</strong>
+                  <span class="addon-sub">&#8377;{{ addon.daily_rental_rate }}/day &bull; {{ addon.description || (addon.category | uppercase) }}</span>
+                </div>
+              </label>
+            </div>
 
-            <label class="addon-checkbox-label" [class.active]="addonHelmet()">
-              <input type="checkbox" [(ngModel)]="addonHelmet" name="addonHelmet">
-              <div>
-                <strong>🪖 Riding Helmet &amp; Armor Pack</strong>
-                <span class="addon-sub">&#8377;200/day &bull; ECE certified safety gear</span>
-              </div>
-            </label>
+            <!-- Fallback Static Add-ons if list not loaded yet -->
+            <div *ngIf="availableAddons().length === 0">
+              <label class="addon-checkbox-label" [class.active]="addonRoofTent()">
+                <input type="checkbox" [(ngModel)]="addonRoofTent" name="addonRoofTent">
+                <div>
+                  <strong>⛺ Roof-Top Expedition Tent (2-Person)</strong>
+                  <span class="addon-sub">&#8377;700/day &bull; Weatherproof hardshell mounting</span>
+                </div>
+              </label>
 
-            <label class="addon-checkbox-label" [class.active]="addonActionCam()">
-              <input type="checkbox" [(ngModel)]="addonActionCam" name="addonActionCam">
-              <div>
-                <strong>📷 GoPro 4K Action Camera Kit</strong>
-                <span class="addon-sub">&#8377;450/day &bull; Dashboard mount + 128GB SD Card</span>
-              </div>
-            </label>
+              <label class="addon-checkbox-label" [class.active]="addonHelmet()">
+                <input type="checkbox" [(ngModel)]="addonHelmet" name="addonHelmet">
+                <div>
+                  <strong>🪖 Riding Helmet &amp; Armor Pack</strong>
+                  <span class="addon-sub">&#8377;200/day &bull; ECE certified safety gear</span>
+                </div>
+              </label>
 
-            <label class="addon-checkbox-label" [class.active]="addonChildSeat()">
-              <input type="checkbox" [(ngModel)]="addonChildSeat" name="addonChildSeat">
-              <div>
-                <strong>💺 Child Safety Booster Seat</strong>
-                <span class="addon-sub">&#8377;300/day &bull; ISOFIX crash-tested safety</span>
-              </div>
-            </label>
+              <label class="addon-checkbox-label" [class.active]="addonActionCam()">
+                <input type="checkbox" [(ngModel)]="addonActionCam" name="addonActionCam">
+                <div>
+                  <strong>📷 GoPro 4K Action Camera Kit</strong>
+                  <span class="addon-sub">&#8377;450/day &bull; Dashboard mount + 128GB SD Card</span>
+                </div>
+              </label>
+
+              <label class="addon-checkbox-label" [class.active]="addonChildSeat()">
+                <input type="checkbox" [(ngModel)]="addonChildSeat" name="addonChildSeat">
+                <div>
+                  <strong>💺 Child Safety Booster Seat</strong>
+                  <span class="addon-sub">&#8377;300/day &bull; ISOFIX crash-tested safety</span>
+                </div>
+              </label>
+            </div>
           </div>
 
           <div class="stepper-actions-row mt-3">
@@ -568,6 +600,20 @@
           <!-- Login Check Notice if guest -->
           <div *ngIf="!authService.isLoggedIn()" class="login-req-banner mb-3">
             <span>🔒 Please <a routerLink="/login" class="text-ochre font-weight-bold">Log In</a> or <a routerLink="/register" class="text-ochre font-weight-bold">Register</a> to complete driver verification.</span>
+          </div>
+
+          <!-- KYC Rejected Warning in Booking Stepper -->
+          <div *ngIf="authService.currentUser()?.kyc_status === 'rejected'" class="alert alert-danger mb-3 animate-fade-in" style="background: #FFF1F2; border: 1.5px solid #FECDD3; color: #991B1B; border-radius: 8px; padding: 1rem 1.25rem;">
+            <div class="d-flex align-items-center gap-3">
+              <span style="font-size: 1.6rem; flex-shrink: 0;">🚨</span>
+              <div>
+                <strong style="color: #991B1B; display: block; margin-bottom: 0.2rem;">KYC Verification Failed</strong>
+                <span style="font-size: 0.88rem; color: #7F1D1D;">Reason: {{ authService.currentUser()?.kyc_rejection_reason || 'Previous document verification was rejected.' }}</span>
+                <p class="mb-0 mt-1" style="font-size: 0.84rem;">
+                  Please <a routerLink="/profile" [queryParams]="{ tab: 'license', restart: '1' }" style="color: #B91C1C; font-weight: 800; text-decoration: underline;">Restart KYC in your Profile</a> or re-submit a valid Driving Licence below.
+                </p>
+              </div>
+            </div>
           </div>
 
           <!-- CASE 1: KYC IS APPROVED -> SHOW ONLY APPROVED SIGN & DETAILS -->
@@ -1011,7 +1057,7 @@
   </div>
 
   <!-- STEP 5: DIGITAL BOOKING CONFIRMATION PASS MODAL -->
-  <div class="modal-backdrop animate-fade-in" *ngIf="showSuccessModal()" (click)="showSuccessModal.set(false)">
+  <div class="modal-backdrop animate-fade-in" *ngIf="showSuccessModal()" (click)="closeSuccessModal()">
     <div class="modal-card booking-pass-modal" (click)="$event.stopPropagation()">
       <!-- Pass Header -->
       <div class="pass-header">
@@ -1019,9 +1065,14 @@
           <h2>DRIVEMATE</h2>
           <span>OFFICIAL SELF-DRIVE EXPEDITION PASS</span>
         </div>
-        <div class="pass-ref-badge">
-          <span class="ref-lbl">REFERENCE CODE</span>
-          <strong class="font-mono-style">{{ bookingReferenceNumber() }}</strong>
+        <div class="pass-header-right">
+          <div class="pass-ref-badge">
+            <span class="ref-lbl">REFERENCE CODE</span>
+            <strong class="font-mono-style">{{ bookingReferenceNumber() }}</strong>
+          </div>
+          <button type="button" class="pass-close-btn" (click)="closeSuccessModal()" aria-label="Close Confirmation Modal" title="Close Pass">
+            &times;
+          </button>
         </div>
       </div>
 
@@ -1031,8 +1082,8 @@
             <h3>{{ vehicle()?.name }}</h3>
             <span class="category-badge">{{ vehicle()?.categoryLabel }} &bull; {{ vehicle()?.specs?.drivetrain }} &bull; {{ vehicle()?.specs?.transmission }}</span>
             <p class="pickup-hub-text mt-2">
-              📍 <strong>Pick-up Hub:</strong> {{ pickupHub() }} Yard<br>
-              📅 <strong>Schedule:</strong> {{ pickupDate() }} ({{ pickupTime() }}) &rarr; {{ dropoffDate() }} ({{ dropoffTime() }})
+              📍 <strong>Pick-up Hub:</strong> {{ pickupHubName() }}<br>
+              📅 <strong>Schedule:</strong> {{ pickupDate() }} ({{ formatTime12(pickupTime()) }}) &rarr; {{ dropoffDate() }} ({{ formatTime12(dropoffTime()) }})
             </p>
           </div>
 
@@ -1050,7 +1101,7 @@
         <div class="pass-details-grid">
           <div class="pass-detail-item">
             <span class="pd-label">Rental Duration</span>
-            <strong class="pd-val">{{ rentalDays() }} Day(s)</strong>
+            <strong class="pd-val">{{ confirmedBooking()?.rental_days || rentalDays() }} Day(s)</strong>
           </div>
           <div class="pass-detail-item">
             <span class="pd-label">Kilometer Allowance</span>
@@ -1058,11 +1109,47 @@
           </div>
           <div class="pass-detail-item">
             <span class="pd-label">Security Deposit</span>
-            <strong class="pd-val">&#8377;{{ refundableDeposit() }} (Refundable)</strong>
+            <strong class="pd-val">&#8377;{{ (confirmedBooking()?.security_deposit_amount !== undefined ? confirmedBooking()?.security_deposit_amount : refundableDeposit()) | number }} (Refundable)</strong>
           </div>
           <div class="pass-detail-item">
             <span class="pd-label">Total Fare Paid</span>
-            <strong class="pd-val text-green font-weight-bold">&#8377;{{ grandTotal() }}</strong>
+            <strong class="pd-val text-green font-weight-bold">&#8377;{{ (confirmedBooking()?.total_package_amount || grandTotal()) | number }}</strong>
+          </div>
+        </div>
+
+        <!-- Itemized Tax Invoice & Pricing Breakdown -->
+        <div class="pass-invoice-box mt-3">
+          <div class="pass-invoice-title">Tax Invoice &amp; Fare Summary</div>
+          <div class="pass-invoice-table">
+            <div class="pass-invoice-row">
+              <span>Base Vehicle Rental ({{ confirmedBooking()?.rental_days || rentalDays() }} Day(s) &times; &#8377;{{ (confirmedBooking()?.pricing?.daily_rate || vehicle()?.pricePerDay) | number }}):</span>
+              <strong>&#8377;{{ (confirmedBooking()?.pricing?.base_rental_total || baseRentalTotal()) | number }}</strong>
+            </div>
+            <div class="pass-invoice-row" *ngIf="(confirmedBooking()?.pricing?.addons_total || addonsTotal()) > 0">
+              <span>Expedition Gear &amp; Add-ons:</span>
+              <strong>&#8377;{{ (confirmedBooking()?.pricing?.addons_total || addonsTotal()) | number }}</strong>
+            </div>
+            <div class="pass-invoice-row" *ngIf="(confirmedBooking()?.pricing?.protection_total || protectionAmount()) > 0">
+              <span>Zero-Dep Protection (&#8377;499 &times; {{ confirmedBooking()?.rental_days || rentalDays() }} Day(s)):</span>
+              <strong>&#8377;{{ (confirmedBooking()?.pricing?.protection_total || protectionAmount()) | number }}</strong>
+            </div>
+            <div class="pass-invoice-row subtotal-row">
+              <span>Taxable Subtotal:</span>
+              <strong>&#8377;{{ (confirmedBooking()?.pricing?.taxable_amount || (baseRentalTotal() + addonsTotal() + protectionAmount())) | number }}</strong>
+            </div>
+            <div class="pass-invoice-row">
+              <span>Statutory GST (18% CGST + SGST):</span>
+              <strong>&#8377;{{ (confirmedBooking()?.pricing?.gst_amount || gstAmount()) | number }}</strong>
+            </div>
+            <div class="pass-invoice-row" *ngIf="(confirmedBooking()?.security_deposit_amount !== undefined ? confirmedBooking()?.security_deposit_amount : refundableDeposit()) > 0">
+              <span>Refundable Security Deposit:</span>
+              <strong>&#8377;{{ (confirmedBooking()?.security_deposit_amount !== undefined ? confirmedBooking()?.security_deposit_amount : refundableDeposit()) | number }}</strong>
+            </div>
+            <div class="pass-invoice-divider"></div>
+            <div class="pass-invoice-row grand-total-row">
+              <span>Total Amount Paid (via Razorpay):</span>
+              <strong class="text-green">&#8377;{{ (confirmedBooking()?.total_package_amount || grandTotal()) | number }}</strong>
+            </div>
           </div>
         </div>
 
@@ -1082,17 +1169,20 @@
           <h6>🏁 PRE-DEPARTURE CHECKLIST</h6>
           <ul>
             <li>Please carry your original physical Driving License (<strong>{{ drivingLicenseNumber() }}</strong>) and Aadhaar/Passport at vehicle pickup.</li>
-            <li>Arrive at {{ pickupHub() }} Hub 15 minutes before {{ pickupTime() }} for vehicle key handover &amp; pre-trip odometer inspection.</li>
+            <li>Arrive at {{ pickupHubName() }} 15 minutes before {{ formatTime12(pickupTime()) }} for vehicle key handover &amp; pre-trip odometer inspection.</li>
           </ul>
         </div>
       </div>
 
       <div class="modal-actions pass-actions mt-3">
-        <button class="btn btn-outline btn-sm" (click)="printReceipt()">
+        <button type="button" class="btn btn-outline btn-sm" (click)="printReceipt()">
           🖨️ Print Pass / Receipt
         </button>
-        <button routerLink="/my-bookings" (click)="showSuccessModal.set(false)" class="btn btn-primary btn-sm">
+        <button type="button" routerLink="/my-bookings" (click)="closeSuccessModal()" class="btn btn-primary btn-sm">
           View in My Bookings
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="closeSuccessModal()">
+          Close
         </button>
       </div>
     </div>

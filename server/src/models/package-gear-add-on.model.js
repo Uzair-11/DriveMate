@@ -28,6 +28,17 @@ const packageGearAddOnSchema = new mongoose.Schema({
     required: [true, 'Daily rental rate is required'],
     min: 0
   },
+  description: {
+    type: String,
+    trim: true,
+    maxlength: 255,
+    default: ''
+  },
+  icon_name: {
+    type: String,
+    trim: true,
+    default: '⛺'
+  },
   is_available: {
     type: Boolean,
     default: true,

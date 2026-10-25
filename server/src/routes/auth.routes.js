@@ -16,6 +16,7 @@ router.post('/logout', authController.logout);
 router.get('/me', protect, authController.getMe);
 router.put('/profile', protect, authController.updateProfile);
 router.post('/driving-license', protect, authController.updateDrivingLicense);
+router.post('/restart-kyc', protect, authController.restartKyc);
 
 // Emergency Contacts
 router.get('/emergency-contacts', protect, authController.getMe);

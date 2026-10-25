@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
 
 @Component({
@@ -14,6 +14,7 @@ import { AuthService } from '../../../services/auth.service';
 export class LoginComponent {
   public authService = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   email = signal<string>('');
   password = signal<string>('');
@@ -56,9 +57,14 @@ export class LoginComponent {
         if (res.success) {
           const user = res.user || this.authService.currentUser();
           this.successMessage.set('Logged in successfully! Redirecting...');
+          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
           setTimeout(() => {
-            if (user?.role === 'owner') {
+            if (returnUrl) {
+              this.router.navigateByUrl(returnUrl);
+            } else if (user?.role === 'owner' || user?.role === 'admin') {
               this.router.navigate(['/owner']);
+            } else if (user?.role === 'staff') {
+              this.router.navigate(['/staff']);
             } else {
               this.router.navigate(['/']);
             }

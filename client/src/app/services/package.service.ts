@@ -136,4 +136,12 @@ export class PackageService {
       map(res => res.data || [])
     );
   }
+
+  cancelBooking(bookingId: string, reason?: string): Observable<{ success: boolean; message: string; data: any }> {
+    return this.http.post<{ success: boolean; message: string; data: any }>(
+      `${this.apiUrl}/bookings/${bookingId}/cancel`,
+      { cancellation_reason: reason || '' },
+      { headers: this.getAuthHeaders() }
+    );
+  }
 }

@@ -28,6 +28,8 @@ app.use('/api/owner', require('./routes/owner.routes'));
 app.use('/api/upload', require('./routes/upload.routes'));
 app.use('/api/digilocker', require('./routes/digilocker.routes'));
 app.use('/api/payments', require('./routes/payment.routes'));
+app.use('/api/sos', require('./routes/sos.routes'));
+app.use('/api/staff', require('./routes/staff.routes'));
 
 // Direct alias for /api/routes
 app.get('/api/routes', (req, res) => {
@@ -46,6 +48,16 @@ app.get('/api/health', (req, res) => {
 
 const server = app.listen(PORT, () => {
   console.log(`[DriveMate] Backend API server running on http://localhost:${PORT}`);
+  
+  // Background hold cleanup sweep (runs every 60 seconds)
+  const { releaseExpiredHolds } = require('./controllers/fleet.controller');
+  if (typeof releaseExpiredHolds === 'function') {
+    setInterval(() => {
+      releaseExpiredHolds().catch(err => {
+        console.error('[DriveMate Hold Sweep] Error:', err.message);
+      });
+    }, 60000);
+  }
 });
 
 server.on('error', (err) => {
@@ -55,3 +67,4 @@ server.on('error', (err) => {
     console.error(`[DriveMate] Server error:`, err);
   }
 });
+

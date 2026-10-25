@@ -10,6 +10,7 @@ router.get('/gear-addons', packageController.getGearAddOns);
 // Authenticated booking endpoints
 router.get('/bookings/my-bookings', protect, packageController.getMyPackageBookings);
 router.post('/bookings', protect, packageController.createPackageBooking);
+router.post('/bookings/:id/cancel', protect, packageController.cancelBooking);
 
 // Single package detail (must be placed below specific sub-paths)
 router.get('/:id', packageController.getPackageById);

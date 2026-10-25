@@ -519,3 +519,29 @@
     gap: 0.6rem;
   }
 }
+
+/* Staff Portal Navbar Indicators */
+.staff-nav-pill {
+  color: #7C3AED !important;
+  font-weight: 800 !important;
+  background: #F5F3FF;
+  padding: 0.45rem 0.9rem !important;
+  border-radius: var(--radius-full);
+  border: 1px solid #DDD6FE;
+  transition: all 0.2s ease;
+}
+
+.staff-nav-pill:hover,
+.staff-nav-pill.active {
+  background: #EDE9FE !important;
+  border-color: #C4B5FD !important;
+  color: #6D28D9 !important;
+}
+
+.dropdown-item.staff-item:hover {
+  background: #F5F3FF;
+}
+
+.text-purple {
+  color: #7C3AED !important;
+}

@@ -1009,3 +1009,57 @@
     height: 90vh;
   }
 }
+
+/* Active Rental Card in SOS Modal */
+.active-rental-detected-card {
+  background: #F0FDF4;
+  border: 1.5px solid #86EFAC;
+  border-radius: var(--radius-sm, 6px);
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.sos-zone-result-card {
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  margin: 1.2rem 0;
+  text-align: left;
+}
+
+.zone-result-title {
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.35rem;
+}
+
+.zone-result-desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.sos-zone-result-card.zone-standard {
+  background: #DEF7EC;
+  border: 1.5px solid #31C48D;
+  color: #03543F;
+}
+
+.sos-zone-result-card.zone-buffer {
+  background: #FEF3C7;
+  border: 1.5px solid #F59E0B;
+  color: #92400E;
+}
+
+.sos-zone-result-card.zone-out_of_range {
+  background: #FEE2E2;
+  border: 1.5px solid #F87171;
+  color: #991B1B;
+}
+
+.sos-zone-result-card.zone-manual_verification {
+  background: #E0E7FF;
+  border: 1.5px solid #818CF8;
+  color: #3730A3;
+}
+

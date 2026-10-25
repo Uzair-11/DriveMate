@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import {
   AuthService,
   UserProfile,
@@ -26,6 +26,7 @@ export class ProfileComponent implements OnInit {
   private packageService = inject(PackageService);
   private digiLockerService = inject(DigiLockerService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   // DigiLocker Gov Flow Signals
   showDigiLockerModal = signal<boolean>(false);
@@ -100,6 +101,20 @@ export class ProfileComponent implements OnInit {
     return this.authService.currentUser()?.kyc_status === 'verified' || this.drivingLicenseInfo()?.status === 'verified';
   });
 
+  isKycRejected = computed(() => {
+    const u = this.authService.currentUser();
+    const dl = this.drivingLicenseInfo();
+    return u?.kyc_status === 'rejected' || dl?.status === 'rejected';
+  });
+
+  kycRejectionReason = computed(() => {
+    const u = this.authService.currentUser();
+    const dl = this.drivingLicenseInfo();
+    return u?.kyc_rejection_reason || dl?.rejection_reason || 'Submitted verification documents or details did not meet regulatory standards.';
+  });
+
+  isRestartingKyc = signal<boolean>(false);
+
   // Collections
   emergencyContacts = signal<UserEmergencyContact[]>([]);
   documents = signal<UserDocument[]>([]);
@@ -145,6 +160,16 @@ export class ProfileComponent implements OnInit {
       return;
     }
     this.loadProfileData();
+
+    // Handle query params for tab navigation and restart
+    this.route.queryParams.subscribe(params => {
+      if (params['tab'] && ['personal', 'license', 'kyc', 'emergency', 'security'].includes(params['tab'])) {
+        this.activeTab.set(params['tab']);
+      }
+      if (params['restart'] === '1' || params['restart'] === 'true') {
+        this.activeTab.set('license');
+      }
+    });
 
     // Detect user's real geographical location and sync with active device session
     this.authService.detectRealLocation().then((loc: string) => {
@@ -254,6 +279,27 @@ export class ProfileComponent implements OnInit {
   setTab(tab: 'personal' | 'license' | 'kyc' | 'emergency' | 'security'): void {
     this.activeTab.set(tab);
     this.clearToast();
+  }
+
+  restartKycProcess(): void {
+    this.isRestartingKyc.set(true);
+    this.authService.restartKyc().subscribe({
+      next: (res) => {
+        this.isRestartingKyc.set(false);
+        if (res.driving_license) {
+          this.drivingLicenseInfo.set(res.driving_license);
+          this.populateLicenseForm(res.driving_license);
+        } else if (this.drivingLicenseInfo()) {
+          this.drivingLicenseInfo.update(dl => dl ? { ...dl, status: 'pending', rejection_reason: undefined } : null);
+        }
+        this.activeTab.set('license');
+        this.showSuccess('KYC process restarted! You can now re-verify via DigiLocker or update your Driving Licence.');
+      },
+      error: (err) => {
+        this.isRestartingKyc.set(false);
+        this.showError(err.error?.message || 'Could not restart KYC process. Please try again.');
+      }
+    });
   }
 
   showSuccess(msg: string): void {

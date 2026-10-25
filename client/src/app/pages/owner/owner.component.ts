@@ -27,7 +27,7 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
-  activeTab = signal<'overview' | 'fleet' | 'branches' | 'bookings' | 'packages' | 'customers' | 'dispatches'>('overview');
+  activeTab = signal<'overview' | 'fleet' | 'branches' | 'bookings' | 'packages' | 'addons' | 'customers' | 'dispatches'>('overview');
   @ViewChild('tabsContainer') tabsContainer?: ElementRef<HTMLDivElement>;
   canScrollLeft = signal<boolean>(false);
   canScrollRight = signal<boolean>(false);
@@ -37,8 +37,28 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   branches = signal<any[]>([]);
   bookings = signal<any[]>([]);
   packages = signal<any[]>([]);
+  addons = signal<any[]>([]);
   customers = signal<any[]>([]);
   dispatches = signal<any[]>([]);
+
+  // Add-ons Catalog Filters & State
+  addonSearch = signal<string>('');
+  addonCategoryFilter = signal<string>('all');
+  addonStatusFilter = signal<string>('all');
+  addonModalOpen = signal<boolean>(false);
+  isEditingAddon = signal<boolean>(false);
+  editingAddonId = signal<string | null>(null);
+  isSavingAddon = signal<boolean>(false);
+  addonFormError = signal<string | null>(null);
+
+  addonFormData = {
+    item_name: '',
+    category: 'outdoor',
+    daily_rental_rate: null as any,
+    description: '',
+    icon_name: '⛺',
+    is_available: true
+  };
 
   // Fleet Control Filters & Metadata
   fleetMeta = signal<FleetMeta>({ models: [], branches: [], categories: [] });
@@ -350,7 +370,8 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     password: '',
     role: 'customer',
     account_status: 'active',
-    kyc_status: 'pending'
+    kyc_status: 'pending',
+    assigned_branch_id: ''
   };
 
   // Password Reset Form Data
@@ -424,24 +445,45 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   // --- Highway SOS Emergency Dispatches Filtering Signals ---
   sosSearch = signal<string>('');
   sosStatusFilter = signal<string>('all');
+  sosZoneFilter = signal<string>('all');
+
+  sosStats = computed(() => {
+    const list = this.dispatches();
+    const total = list.length;
+    const active = list.filter(d => !['closed', 'cancelled', 'resolved'].includes(d.case_status || d.status)).length;
+    const standardZone = list.filter(d => d.coverage_zone === 'standard' && !['closed', 'cancelled'].includes(d.case_status || d.status)).length;
+    const bufferZone = list.filter(d => d.coverage_zone === 'buffer' && !['closed', 'cancelled'].includes(d.case_status || d.status)).length;
+    const outOfRange = list.filter(d => d.coverage_zone === 'out_of_range' && !['closed', 'cancelled'].includes(d.case_status || d.status)).length;
+    const resolved = list.filter(d => ['closed', 'handover_completed', 'refund_processed', 'resolved'].includes(d.case_status || d.status)).length;
+    return { total, active, standardZone, bufferZone, outOfRange, resolved };
+  });
 
   filteredDispatches = computed(() => {
     let list = this.dispatches();
     const query = this.sosSearch().toLowerCase().trim();
     const status = this.sosStatusFilter();
+    const zone = this.sosZoneFilter();
 
     if (query) {
       list = list.filter(d =>
+        (d.ticket_number && d.ticket_number.toLowerCase().includes(query)) ||
         (d.ticket_id && d.ticket_id.toLowerCase().includes(query)) ||
         (d.id && d.id.toLowerCase().includes(query)) ||
+        (d.customer_name && d.customer_name.toLowerCase().includes(query)) ||
+        (d.vehicle_plate && d.vehicle_plate.toLowerCase().includes(query)) ||
         (d.location_description && d.location_description.toLowerCase().includes(query)) ||
-        (d.mechanic_name && d.mechanic_name.toLowerCase().includes(query)) ||
-        (d.mechanic_phone && d.mechanic_phone.toLowerCase().includes(query))
+        (d.location_address && d.location_address.toLowerCase().includes(query)) ||
+        (d.replacement_details?.assigned_employee_name && d.replacement_details.assigned_employee_name.toLowerCase().includes(query)) ||
+        (d.mechanic_name && d.mechanic_name.toLowerCase().includes(query))
       );
     }
 
+    if (zone !== 'all') {
+      list = list.filter(d => d.coverage_zone === zone);
+    }
+
     if (status !== 'all') {
-      list = list.filter(d => d.status === status);
+      list = list.filter(d => (d.case_status || d.status) === status);
     }
 
     return list;
@@ -595,9 +637,14 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   actionToast = signal<{ type: 'success' | 'error'; message: string } | null>(null);
 
   ngOnInit(): void {
-    if (!this.authService.isLoggedIn() || !this.authService.isOwner()) {
+    if (!this.authService.isLoggedIn() || !this.authService.isOwnerOrAdmin()) {
       this.router.navigate(['/login']);
       return;
+    }
+
+    // Default tab for admin is 'fleet' (operations) since executive analytics is owner-only
+    if (this.authService.isAdmin() && this.activeTab() === 'overview') {
+      this.activeTab.set('fleet');
     }
 
     this.route.queryParamMap.subscribe((params) => {
@@ -608,9 +655,10 @@ export class OwnerComponent implements OnInit, AfterViewInit {
         else if (normalized === 'hubs' || normalized === 'branches') this.activeTab.set('branches');
         else if (normalized === 'bookings') this.activeTab.set('bookings');
         else if (normalized === 'expeditions' || normalized === 'packages') this.activeTab.set('packages');
+        else if (normalized === 'addons' || normalized === 'gear') this.activeTab.set('addons');
         else if (normalized === 'users' || normalized === 'customers') this.activeTab.set('customers');
         else if (normalized === 'sos' || normalized === 'dispatches') this.activeTab.set('dispatches');
-        else if (normalized === 'overview') this.activeTab.set('overview');
+        else if (normalized === 'overview' && this.authService.isOwner()) this.activeTab.set('overview');
       }
     });
 
@@ -639,21 +687,26 @@ export class OwnerComponent implements OnInit, AfterViewInit {
 
   loadAllData(): void {
     this.isLoading.set(true);
-    this.ownerService.getAnalytics().subscribe({
-      next: (data) => {
-        this.analytics.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.isLoading.set(false);
-      }
-    });
+    if (this.authService.isOwner()) {
+      this.ownerService.getAnalytics().subscribe({
+        next: (data) => {
+          this.analytics.set(data);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.isLoading.set(false);
+        }
+      });
+    } else {
+      this.isLoading.set(false);
+    }
 
     this.loadFleet();
     this.loadFleetMeta();
     this.loadBranches();
     this.loadBookings();
     this.loadPackages();
+    this.loadAddOns();
     this.loadCustomers();
     this.loadDispatches();
   }
@@ -690,7 +743,7 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     setTimeout(() => this.checkTabsScroll(), 320);
   }
 
-  switchTab(tab: 'overview' | 'fleet' | 'branches' | 'bookings' | 'packages' | 'customers' | 'dispatches'): void {
+  switchTab(tab: 'overview' | 'fleet' | 'branches' | 'bookings' | 'packages' | 'addons' | 'customers' | 'dispatches'): void {
     this.activeTab.set(tab);
     setTimeout(() => {
       this.scrollActiveTabIntoView();
@@ -1604,7 +1657,8 @@ export class OwnerComponent implements OnInit, AfterViewInit {
       password: '',
       role: 'customer',
       account_status: 'active',
-      kyc_status: 'pending'
+      kyc_status: 'pending',
+      assigned_branch_id: ''
     };
     this.userCreateModalOpen.set(true);
   }
@@ -1658,7 +1712,8 @@ export class OwnerComponent implements OnInit, AfterViewInit {
       password: '',
       role: user.role || 'customer',
       account_status: user.account_status || 'active',
-      kyc_status: user.kyc_status || 'pending'
+      kyc_status: user.kyc_status || 'pending',
+      assigned_branch_id: user.assigned_branch_id || ''
     };
     this.userEditModalOpen.set(true);
   }
@@ -1767,6 +1822,10 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   }
 
   openDeleteUserModal(user: any): void {
+    if (!this.authService.isOwner()) {
+      this.showToast('error', 'Executive Security: Only an Owner can delete user accounts.');
+      return;
+    }
     this.selectedUserForAction.set(user);
     this.userFormError.set(null);
     this.userDeleteModalOpen.set(true);
@@ -1779,6 +1838,10 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   }
 
   confirmDeleteUser(): void {
+    if (!this.authService.isOwner()) {
+      this.showToast('error', 'Executive Security: Only an Owner can delete user accounts.');
+      return;
+    }
     const user = this.selectedUserForAction();
     if (!user) return;
 
@@ -2232,6 +2295,169 @@ export class OwnerComponent implements OnInit, AfterViewInit {
       return `+91 ${cleaned.slice(0, 5)} ${cleaned.slice(5)}`.trim();
     }
     return phone.startsWith('+') ? phone : `+91 ${phone}`;
+  }
+
+  // --- Computed Filtered Add-ons ---
+  filteredAddons = computed(() => {
+    let list = this.addons();
+    const query = this.addonSearch().toLowerCase().trim();
+    const cat = this.addonCategoryFilter();
+    const status = this.addonStatusFilter();
+
+    if (query) {
+      list = list.filter(a =>
+        (a.item_name && a.item_name.toLowerCase().includes(query)) ||
+        (a.description && a.description.toLowerCase().includes(query)) ||
+        (a.category && a.category.toLowerCase().includes(query))
+      );
+    }
+
+    if (cat !== 'all') {
+      list = list.filter(a => a.category === cat);
+    }
+
+    if (status !== 'all') {
+      const isAvail = status === 'available';
+      list = list.filter(a => a.is_available === isAvail);
+    }
+
+    return list;
+  });
+
+  addonStats = computed(() => {
+    const list = this.addons();
+    const total = list.length;
+    const active = list.filter(a => a.is_available).length;
+    const inactive = total - active;
+    const totalRentals = list.reduce((acc, a) => acc + (Number(a.times_booked) || 0), 0);
+    const totalUnits = list.reduce((acc, a) => acc + (Number(a.total_units_rented) || 0), 0);
+    const totalRevenue = list.reduce((acc, a) => acc + (Number(a.total_revenue_generated) || 0), 0);
+    return { total, active, inactive, totalRentals, totalUnits, totalRevenue };
+  });
+
+  // --- Add-on Management Methods ---
+  loadAddOns(): void {
+    this.ownerService.getAddOns().subscribe({
+      next: (data) => this.addons.set(data),
+      error: () => {}
+    });
+  }
+
+  openCreateAddonModal(): void {
+    this.isEditingAddon.set(false);
+    this.editingAddonId.set(null);
+    this.addonFormError.set(null);
+    this.addonFormData = {
+      item_name: '',
+      category: 'outdoor',
+      daily_rental_rate: null as any,
+      description: '',
+      icon_name: '⛺',
+      is_available: true
+    };
+    this.addonModalOpen.set(true);
+  }
+
+  openEditAddonModal(addon: any): void {
+    this.isEditingAddon.set(true);
+    this.editingAddonId.set(addon.id);
+    this.addonFormError.set(null);
+    this.addonFormData = {
+      item_name: addon.item_name || '',
+      category: addon.category || 'outdoor',
+      daily_rental_rate: addon.daily_rental_rate,
+      description: addon.description || '',
+      icon_name: addon.icon_name || '⛺',
+      is_available: addon.is_available !== false
+    };
+    this.addonModalOpen.set(true);
+  }
+
+  closeAddonModal(): void {
+    this.addonModalOpen.set(false);
+    this.editingAddonId.set(null);
+    this.addonFormError.set(null);
+  }
+
+  saveAddon(): void {
+    if (!this.addonFormData.item_name || !this.addonFormData.item_name.trim()) {
+      this.addonFormError.set('Please provide a name for this add-on item.');
+      return;
+    }
+
+    if (this.addonFormData.daily_rental_rate === null || this.addonFormData.daily_rental_rate < 0) {
+      this.addonFormError.set('Please provide a valid daily rental rate (>= 0).');
+      return;
+    }
+
+    this.isSavingAddon.set(true);
+    this.addonFormError.set(null);
+
+    const payload = {
+      item_name: this.addonFormData.item_name.trim(),
+      category: this.addonFormData.category,
+      daily_rental_rate: Number(this.addonFormData.daily_rental_rate),
+      description: this.addonFormData.description.trim(),
+      icon_name: this.addonFormData.icon_name.trim() || '⛺',
+      is_available: this.addonFormData.is_available
+    };
+
+    if (this.isEditingAddon() && this.editingAddonId()) {
+      this.ownerService.updateAddOn(this.editingAddonId()!, payload).subscribe({
+        next: (res) => {
+          this.isSavingAddon.set(false);
+          this.closeAddonModal();
+          this.loadAddOns();
+          this.showToast('success', res.message || 'Add-on updated successfully.');
+        },
+        error: (err) => {
+          this.isSavingAddon.set(false);
+          this.addonFormError.set(err.error?.message || 'Failed to update add-on.');
+        }
+      });
+    } else {
+      this.ownerService.createAddOn(payload).subscribe({
+        next: (res) => {
+          this.isSavingAddon.set(false);
+          this.closeAddonModal();
+          this.loadAddOns();
+          this.showToast('success', res.message || 'New add-on added successfully.');
+        },
+        error: (err) => {
+          this.isSavingAddon.set(false);
+          this.addonFormError.set(err.error?.message || 'Failed to create add-on.');
+        }
+      });
+    }
+  }
+
+  toggleAddonStatus(addon: any): void {
+    const nextStatus = !addon.is_available;
+    this.ownerService.toggleAddOnStatus(addon.id, nextStatus).subscribe({
+      next: (res) => {
+        this.loadAddOns();
+        this.showToast('success', res.message || `Add-on status changed to ${nextStatus ? 'Available' : 'Unavailable'}.`);
+      },
+      error: (err) => {
+        this.showToast('error', err.error?.message || 'Failed to toggle status.');
+      }
+    });
+  }
+
+  deleteAddon(addon: any): void {
+    if (!confirm(`Are you sure you want to delete add-on "${addon.item_name}"?`)) {
+      return;
+    }
+
+    this.ownerService.deleteAddOn(addon.id).subscribe({
+      next: (res) => {
+        this.loadAddOns();
+        this.showToast('success', res.message || 'Add-on deleted successfully.');
+      },
+      error: (err) => {
+        this.showToast('error', err.error?.message || 'Failed to delete add-on.');
+      }
+    });
   }
 
   showToast(type: 'success' | 'error', message: string): void {

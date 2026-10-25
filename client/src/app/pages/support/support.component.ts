@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import {
   SupportService,
   SupportCategoryItem,
@@ -10,6 +10,8 @@ import {
   SupportTicketItem
 } from '../../services/support.service';
 import { AuthService } from '../../services/auth.service';
+
+import { SosService } from '../../services/sos.service';
 
 @Component({
   selector: 'app-support',
@@ -21,7 +23,9 @@ import { AuthService } from '../../services/auth.service';
 })
 export class SupportComponent implements OnInit {
   private supportService = inject(SupportService);
+  private sosService = inject(SosService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   authService = inject(AuthService);
 
   // Main Tab State: 'faq' | 'tickets' | 'new-ticket'
@@ -60,7 +64,7 @@ export class SupportComponent implements OnInit {
 
   // 24/7 Roadside SOS State
   showSosModal = signal<boolean>(false);
-  sosIncidentType = signal<string>('breakdown');
+  sosIncidentType = signal<string>('engine_failure');
   sosLocation = signal<string>('');
   sosLat = signal<number | null>(null);
   sosLng = signal<number | null>(null);
@@ -69,6 +73,10 @@ export class SupportComponent implements OnInit {
   isDispatchingSos = signal<boolean>(false);
   sosDispatchSuccess = signal<boolean>(false);
   dispatchedSosTicket = signal<string>('');
+  dispatchedDispatchId = signal<string>('');
+  dispatchedZone = signal<string>('standard');
+  dispatchedDistance = signal<number>(0);
+  activeRental = signal<any | null>(null);
 
   // Filtered FAQ Articles
   filteredFaqArticles = computed(() => {
@@ -123,6 +131,12 @@ export class SupportComponent implements OnInit {
     if (this.authService.isLoggedIn()) {
       this.loadMyTickets();
     }
+
+    this.route.queryParams.subscribe(params => {
+      if (params['sos'] === '1' || params['sos'] === 'true') {
+        this.openSosModal();
+      }
+    });
   }
 
   loadFaqs(): void {
@@ -260,6 +274,21 @@ export class SupportComponent implements OnInit {
   openSosModal(): void {
     this.showSosModal.set(true);
     this.sosDispatchSuccess.set(false);
+
+    if (this.authService.isLoggedIn()) {
+      this.sosService.getActiveRental().subscribe({
+        next: (res) => {
+          if (res.has_active_rental) {
+            this.activeRental.set(res);
+          }
+        },
+        error: () => {}
+      });
+    }
+
+    if (!this.sosLocation()) {
+      this.detectGpsLocation();
+    }
   }
 
   closeSosModal(): void {
@@ -269,7 +298,7 @@ export class SupportComponent implements OnInit {
 
   detectGpsLocation(): void {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
+      this.sosLocation.set('Expressway Milepost / Landmark (Manual Entry)');
       return;
     }
 
@@ -283,9 +312,11 @@ export class SupportComponent implements OnInit {
       },
       () => {
         this.isDetectingGps.set(false);
-        this.sosLocation.set('Mumbai-Pune Expressway / Highway (Manual Location)');
+        if (!this.sosLocation()) {
+          this.sosLocation.set('Mumbai-Pune Expressway (Manual Landmark Entry)');
+        }
       },
-      { timeout: 8000 }
+      { timeout: 8000, enableHighAccuracy: true }
     );
   }
 
@@ -296,26 +327,39 @@ export class SupportComponent implements OnInit {
     }
 
     this.isDispatchingSos.set(true);
+    const ar = this.activeRental();
     const payload = {
+      booking_id: ar?.booking?.id || undefined,
+      vehicle_id: ar?.vehicle?.id || undefined,
       incident_type: this.sosIncidentType(),
-      location_description: this.sosLocation().trim(),
-      gps_latitude: this.sosLat() || undefined,
-      gps_longitude: this.sosLng() || undefined,
-      notes: this.sosNotes().trim()
+      location_address: this.sosLocation().trim(),
+      gps_latitude: this.sosLat() || null,
+      gps_longitude: this.sosLng() || null,
+      incident_description: this.sosNotes().trim()
     };
 
-    this.supportService.triggerRoadsideEmergency(payload).subscribe({
+    this.sosService.raiseSos(payload).subscribe({
       next: (res) => {
         this.isDispatchingSos.set(false);
-        this.dispatchedSosTicket.set(res.data?.ticket?.ticket_number || 'SOS-2026-DISPATCHED');
+        const ticket = res.ticket_number || res.data?.ticket_number || 'SOS-2026-DISPATCHED';
+        const dId = res.dispatch_id || res.data?.id || ticket;
+        this.dispatchedSosTicket.set(ticket);
+        this.dispatchedDispatchId.set(dId);
+        this.dispatchedZone.set(res.coverage_zone || 'standard');
+        this.dispatchedDistance.set(res.distance_km || 0);
         this.sosDispatchSuccess.set(true);
       },
-      error: () => {
+      error: (err) => {
         this.isDispatchingSos.set(false);
-        this.dispatchedSosTicket.set('SOS-2026-' + Math.floor(100000 + Math.random() * 900000));
-        this.sosDispatchSuccess.set(true);
+        alert(err.error?.message || 'Failed to dispatch Highway SOS. Please call our 24/7 hotline directly: +91 98200 11001');
       }
     });
+  }
+
+  goToTracker(): void {
+    const id = this.dispatchedDispatchId() || this.dispatchedSosTicket();
+    this.closeSosModal();
+    this.router.navigate(['/sos/track', id]);
   }
 
   trackById(index: number, item: any): any {

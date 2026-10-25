@@ -84,3 +84,18 @@ exports.optionalAuth = async (req, res, next) => {
   }
   next();
 };
+
+/**
+ * Staff or Above Guard Middleware
+ * Permits 'staff', 'admin', and 'owner' roles for field & station operational actions.
+ * Explicitly rejects 'customer' and unauthenticated requests with 403.
+ */
+exports.staffOrAbove = (req, res, next) => {
+  if (!req.user || !['staff', 'admin', 'owner'].includes(req.user.role)) {
+    return res.status(403).json({
+      success: false,
+      message: 'Access denied: Staff, Admin, or Owner credentials required.'
+    });
+  }
+  next();
+};

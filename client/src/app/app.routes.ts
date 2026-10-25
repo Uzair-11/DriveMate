@@ -96,8 +96,26 @@ export const routes: Routes = [
     title: 'My Road Trips & Bookings - DriveMate India'
   },
   {
+    path: 'sos/track/:id',
+    loadComponent: () => import('./pages/sos-tracker/sos-tracker.component').then(m => m.SosTrackerComponent),
+    title: 'Highway SOS Live Telemetry & Patrol Tracker - DriveMate'
+  },
+  {
+    path: 'sos/:id',
+    redirectTo: 'sos/track/:id'
+  },
+  {
     path: 'bookings',
     redirectTo: 'my-bookings'
+  },
+  {
+    path: 'staff',
+    loadComponent: () => import('./pages/staff/staff.component').then(m => m.StaffComponent),
+    title: 'Station & Field Operations Staff Portal - DriveMate India'
+  },
+  {
+    path: 'staff-portal',
+    redirectTo: 'staff'
   },
   {
     path: 'owner',

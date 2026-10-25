@@ -8,7 +8,8 @@ const {
   UserDocument,
   DrivingLicense,
   UserSession,
-  UserVerificationToken
+  UserVerificationToken,
+  Branch
 } = require('../models');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../utils/email.service');
 
@@ -585,6 +586,11 @@ exports.login = async (req, res) => {
 
     const token = generateToken(user);
 
+    let assignedBranch = null;
+    if (user.assigned_branch_id && isMongoConnected()) {
+      assignedBranch = await Branch.findOne({ id: user.assigned_branch_id }).lean();
+    }
+
     const sanitizedUser = {
       id: user.id,
       role: user.role,
@@ -595,6 +601,13 @@ exports.login = async (req, res) => {
       is_email_verified: user.is_email_verified,
       kyc_status: user.kyc_status,
       account_status: user.account_status,
+      assigned_branch_id: user.assigned_branch_id || null,
+      assigned_branch: assignedBranch ? {
+        id: assignedBranch.id,
+        branch_name: assignedBranch.branch_name,
+        branch_code: assignedBranch.branch_code,
+        city: assignedBranch.city
+      } : null,
       driving_license: license ? {
         id: license.id,
         license_number: license.license_number,
@@ -802,10 +815,28 @@ exports.getMe = async (req, res) => {
       documents = Array.from(inMemoryStore.documents.values()).filter(d => d.user_id === userId);
     }
 
+    let assignedBranch = null;
+    if (user && user.assigned_branch_id && isMongoConnected()) {
+      assignedBranch = await Branch.findOne({ id: user.assigned_branch_id }).lean();
+    }
+
+    const userData = user ? (user.toObject ? user.toObject() : { ...user }) : null;
+    if (userData) {
+      delete userData.password_hash;
+      delete userData._id;
+      delete userData.__v;
+      userData.assigned_branch = assignedBranch ? {
+        id: assignedBranch.id,
+        branch_name: assignedBranch.branch_name,
+        branch_code: assignedBranch.branch_code,
+        city: assignedBranch.city
+      } : null;
+    }
+
     return res.status(200).json({
       success: true,
       data: {
-        user,
+        user: userData,
         driving_license: license,
         emergency_contacts: emergencyContacts,
         documents
@@ -958,7 +989,10 @@ exports.updateDrivingLicense = async (req, res) => {
         { new: true, upsert: true, setDefaultsOnInsert: true }
       );
       // Reset user kyc_status to pending so admin can review re-submitted documents
-      await User.findOneAndUpdate({ id: userId, kyc_status: 'rejected' }, { kyc_status: 'pending' });
+      await User.findOneAndUpdate(
+        { id: userId, kyc_status: 'rejected' },
+        { kyc_status: 'pending', kyc_rejection_reason: null }
+      );
     } else {
       let existing = Array.from(inMemoryStore.licenses.values()).find(l => l.user_id === userId);
       if (existing) {
@@ -970,6 +1004,7 @@ exports.updateDrivingLicense = async (req, res) => {
       }
       if (inMemoryStore.users.has(userId) && inMemoryStore.users.get(userId).kyc_status === 'rejected') {
         inMemoryStore.users.get(userId).kyc_status = 'pending';
+        inMemoryStore.users.get(userId).kyc_rejection_reason = null;
       }
     }
 
@@ -982,6 +1017,60 @@ exports.updateDrivingLicense = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Server error updating driving licence.'
+    });
+  }
+};
+
+/**
+ * Restart KYC Process (Protected)
+ * POST /api/auth/restart-kyc
+ */
+exports.restartKyc = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    if (isMongoConnected()) {
+      const user = await User.findOneAndUpdate(
+        { id: userId },
+        { $set: { kyc_status: 'pending', kyc_rejection_reason: null } },
+        { new: true }
+      );
+
+      await Promise.all([
+        DrivingLicense.updateMany(
+          { user_id: userId },
+          { $set: { verification_status: 'pending', rejection_reason: null } }
+        ),
+        UserDocument.updateMany(
+          { user_id: userId },
+          { $set: { verification_status: 'pending', rejection_reason: null } }
+        )
+      ]);
+
+      const license = await DrivingLicense.findOne({ user_id: userId });
+
+      return res.status(200).json({
+        success: true,
+        message: 'KYC process restarted. You can now re-submit your Driving Licence and identity documents.',
+        user,
+        driving_license: license
+      });
+    } else {
+      if (inMemoryStore.users.has(userId)) {
+        const u = inMemoryStore.users.get(userId);
+        u.kyc_status = 'pending';
+        u.kyc_rejection_reason = null;
+      }
+      return res.status(200).json({
+        success: true,
+        message: 'KYC process restarted.'
+      });
+    }
+  } catch (error) {
+    console.error('[DriveMate Auth] restartKyc error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to restart KYC process.'
     });
   }
 };

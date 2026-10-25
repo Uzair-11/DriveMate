@@ -278,44 +278,82 @@
     <div class="modal-card sos-modal" (click)="$event.stopPropagation()">
       <div class="sos-modal-header">
         <div class="sos-badge-red">🚨 24/7 Highway Emergency SOS</div>
-        <h2>Dispatch Mobile Roadside Unit</h2>
-        <p>Certified mobile mechanic convoy dispatched from nearest yard within 45 minutes.</p>
+        <h2>Raise Roadside Emergency Assistance</h2>
+        <p>Telemetric distance check &amp; mobile replacement unit dispatch from nearest assistance hub.</p>
+      </div>
+
+      <!-- Active Rental Linked Banner -->
+      <div class="active-rental-detected-card" *ngIf="activeRental()?.has_active_rental">
+        <div class="d-flex align-items-center gap-2">
+          <span style="font-size: 1.5rem;">🚙</span>
+          <div>
+            <strong>Active Rental: {{ activeRental()!.vehicle?.model_name }}</strong>
+            <div class="text-muted small">
+              Plate: <strong class="text-dark">{{ activeRental()!.vehicle?.license_plate_number }}</strong> &bull;
+              Booking: <code>{{ activeRental()!.booking?.booking_reference_code }}</code> &bull;
+              Hub: {{ activeRental()!.booking?.branch_name }}
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Success State -->
       <div *ngIf="sosDispatchSuccess()" class="sos-success-view animate-fade-in">
         <div class="sos-check-circle">&#10003;</div>
-        <h3>Convoy Dispatched!</h3>
-        <p>Emergency Ticket: <strong class="text-ochre">{{ dispatchedSosTicket() }}</strong></p>
+        <h3>Emergency Case Initialized!</h3>
+        <p>Emergency Ticket: <strong class="text-ochre font-mono">{{ dispatchedSosTicket() }}</strong></p>
 
-        <div class="sos-eta-box">
-          <span class="eta-lbl">ESTIMATED TECHNICIAN ARRIVAL</span>
-          <strong class="eta-val">⚡ ~35 - 45 Minutes</strong>
-          <span class="eta-sub">Highway Mobile Unit assigned with puncture kit & battery pack</span>
+        <div class="sos-zone-result-card" [ngClass]="'zone-' + dispatchedZone()">
+          <div class="zone-result-title">
+            <span *ngIf="dispatchedZone() === 'standard'">🟢 STANDARD COVERAGE (0–50 KM)</span>
+            <span *ngIf="dispatchedZone() === 'buffer'">🟡 BUFFER ZONE REVIEW (50–60 KM)</span>
+            <span *ngIf="dispatchedZone() === 'out_of_range'">🔴 OUT OF RANGE (&gt;60 KM)</span>
+            <span *ngIf="dispatchedZone() === 'manual_verification'">🔵 MANUAL LOCATION VERIFICATION</span>
+          </div>
+          <p class="zone-result-desc">
+            Distance to Hub: <strong>{{ dispatchedDistance() }} km</strong>.
+            <span *ngIf="dispatchedZone() === 'standard'"> Replacement vehicle search and patrol crew assignment in progress.</span>
+            <span *ngIf="dispatchedZone() === 'buffer'"> Operations team evaluating employee availability and feasibility.</span>
+            <span *ngIf="dispatchedZone() === 'out_of_range'"> Customer care and finance processing rental refund + compensation.</span>
+            <span *ngIf="dispatchedZone() === 'manual_verification'"> Landmark coordinates submitted for manual operations review.</span>
+          </p>
         </div>
 
-        <button class="btn btn-primary" (click)="closeSosModal()">
-          Acknowledge & Close
-        </button>
+        <div class="d-flex flex-column gap-2 mt-4">
+          <button class="btn btn-primary btn-block py-2 font-weight-bold" (click)="goToTracker()">
+            🚀 Open Live SOS Telemetry &amp; Patrol Tracker
+          </button>
+          <button class="btn btn-outline btn-block" (click)="closeSosModal()">
+            Close
+          </button>
+        </div>
       </div>
 
       <!-- Form State -->
       <form *ngIf="!sosDispatchSuccess()" (submit)="$event.preventDefault(); dispatchRoadsideSos()" class="sos-form">
         <!-- Incident Type -->
         <div class="form-group">
-          <label class="input-lbl">Type of Highway Emergency</label>
+          <label class="input-lbl">Type of Highway Emergency Breakdown</label>
           <div class="sos-types-grid">
-            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'flat_tire'">
-              <input type="radio" name="incType" value="flat_tire" [checked]="sosIncidentType() === 'flat_tire'" (change)="sosIncidentType.set('flat_tire')">
-              <span>🛞 Flat Tire / Puncture</span>
+            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'engine_failure'">
+              <input type="radio" name="incType" value="engine_failure" [checked]="sosIncidentType() === 'engine_failure'" (change)="sosIncidentType.set('engine_failure')">
+              <span>⚠️ Engine Failure / Stall</span>
+            </label>
+            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'tyre_puncture'">
+              <input type="radio" name="incType" value="tyre_puncture" [checked]="sosIncidentType() === 'tyre_puncture'" (change)="sosIncidentType.set('tyre_puncture')">
+              <span>🛞 Tyre Puncture / Blowout</span>
             </label>
             <label class="sos-type-card" [class.selected]="sosIncidentType() === 'battery_failure'">
               <input type="radio" name="incType" value="battery_failure" [checked]="sosIncidentType() === 'battery_failure'" (change)="sosIncidentType.set('battery_failure')">
-              <span>🔋 Battery Drain / Jumpstart</span>
+              <span>🔋 Battery Dead / Electrical</span>
             </label>
-            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'breakdown'">
-              <input type="radio" name="incType" value="breakdown" [checked]="sosIncidentType() === 'breakdown'" (change)="sosIncidentType.set('breakdown')">
-              <span>⚠️ Engine Breakdown / Stall</span>
+            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'overheating'">
+              <input type="radio" name="incType" value="overheating" [checked]="sosIncidentType() === 'overheating'" (change)="sosIncidentType.set('overheating')">
+              <span>🌡️ Engine Overheating / Smoke</span>
+            </label>
+            <label class="sos-type-card" [class.selected]="sosIncidentType() === 'brake_failure'">
+              <input type="radio" name="incType" value="brake_failure" [checked]="sosIncidentType() === 'brake_failure'" (change)="sosIncidentType.set('brake_failure')">
+              <span>🛑 Brake / Steering Issue</span>
             </label>
             <label class="sos-type-card" [class.selected]="sosIncidentType() === 'accident'">
               <input type="radio" name="incType" value="accident" [checked]="sosIncidentType() === 'accident'" (change)="sosIncidentType.set('accident')">
@@ -327,7 +365,7 @@
         <!-- Location with GPS detection -->
         <div class="form-group">
           <div class="lbl-gps-row">
-            <label class="input-lbl">Current Location / Highway Milestone</label>
+            <label class="input-lbl">Current Location &amp; Highway Landmark</label>
             <button type="button" class="btn-gps-detect" (click)="detectGpsLocation()" [disabled]="isDetectingGps()">
               📍 {{ isDetectingGps() ? 'Detecting GPS...' : 'Auto-Detect GPS' }}
             </button>
@@ -336,25 +374,28 @@
             type="text"
             [(ngModel)]="sosLocation"
             name="location"
-            placeholder="e.g. Mumbai-Pune Expressway KM 42 / Near Lonavala Ghat"
+            placeholder="e.g. Mumbai-Pune Expressway KM 38 near Khalapur Toll Plaza"
             class="form-input"
             required>
+          <small class="text-muted d-block mt-1" *ngIf="sosLat()">
+            Captured GPS: {{ sosLat()?.toFixed(4) }}° N, {{ sosLng()?.toFixed(4) }}° E
+          </small>
         </div>
 
         <!-- Additional Notes -->
         <div class="form-group">
-          <label class="input-lbl">Notes for Mechanic (Vehicle Plate or Symptoms)</label>
+          <label class="input-lbl">Breakdown Symptoms / Passenger Remarks</label>
           <input
             type="text"
             [(ngModel)]="sosNotes"
             name="notes"
-            placeholder="e.g. White Thar 4x4 MH 14 XX 1234, smoke from radiator"
+            placeholder="e.g. White SUV parked safely on left shoulder with hazard blinkers on"
             class="form-input">
         </div>
 
         <button type="submit" class="btn btn-sos-submit btn-block" [disabled]="isDispatchingSos()">
-          <span *ngIf="!isDispatchingSos()">🚨 CONFIRM & DISPATCH MECHANIC NOW</span>
-          <span *ngIf="isDispatchingSos()">Dispatching Nearest Mobile Unit...</span>
+          <span *ngIf="!isDispatchingSos()">🚨 CONFIRM &amp; DISPATCH EMERGENCY SOS</span>
+          <span *ngIf="isDispatchingSos()">Analyzing Hub Distance &amp; Telemetry...</span>
         </button>
       </form>
     </div>

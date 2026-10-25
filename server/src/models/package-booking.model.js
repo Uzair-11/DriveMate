@@ -104,6 +104,11 @@ const packageBookingSchema = new mongoose.Schema({
     trim: true,
     default: null
   },
+  hold_expires_at: {
+    type: Date,
+    default: null,
+    index: true
+  },
   special_requests: {
     type: String,
     trim: true,

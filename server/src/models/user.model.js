@@ -92,10 +92,20 @@ const userSchema = new mongoose.Schema({
     enum: ['pending', 'verified', 'rejected'],
     default: 'pending'
   },
+  kyc_rejection_reason: {
+    type: String,
+    default: null
+  },
   account_status: {
     type: String,
     enum: ['active', 'suspended', 'blocked', 'deleted'],
     default: 'active'
+  },
+  assigned_branch_id: {
+    type: String,
+    ref: 'Branch',
+    default: null,
+    index: true
   },
   last_login_at: {
     type: Date,

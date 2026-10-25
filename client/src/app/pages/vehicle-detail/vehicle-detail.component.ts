@@ -1,10 +1,10 @@
-import { Component, OnInit, inject, signal, computed, effect, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, inject, signal, computed, effect, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { FleetService, VehicleModelItem, HubItem } from '../../services/fleet.service';
+import { FleetService, VehicleModelItem, HubItem, FleetAddOnItem } from '../../services/fleet.service';
 import { AuthService } from '../../services/auth.service';
 import { PaymentService } from '../../services/payment.service';
 
@@ -16,7 +16,7 @@ import { PaymentService } from '../../services/payment.service';
   styleUrl: './vehicle-detail.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class VehicleDetailComponent implements OnInit {
+export class VehicleDetailComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private http = inject(HttpClient);
@@ -27,6 +27,8 @@ export class VehicleDetailComponent implements OnInit {
   vehicleId = signal<string>('');
   vehicle = signal<VehicleModelItem | null>(null);
   hubs = signal<HubItem[]>([]);
+  availableAddons = signal<FleetAddOnItem[]>([]);
+  selectedAddonMap = signal<{ [addonId: string]: boolean }>({});
   isLoading = signal<boolean>(true);
   isDraftRestored = signal<boolean>(false);
   private isInitialized = false;
@@ -92,6 +94,11 @@ export class VehicleDetailComponent implements OnInit {
 
   // Step 1: Trip Itinerary & Schedule
   pickupHub = signal<string>('a2166e77-40cd-4759-84ab-d3db769136ea');
+  pickupHubName = computed(() => {
+    const hubId = this.pickupHub();
+    const found = this.hubs().find(h => h.id === hubId || (h as any).branch_code === hubId);
+    return found ? (found.name || (found as any).branch_name || found.city) : 'Ahmedabad - Billionaire Street';
+  });
   dropoffHub = signal<string>('a2166e77-40cd-4759-84ab-d3db769136ea');
   pickupDate = signal<string>('');
   dropoffDate = signal<string>('');
@@ -222,12 +229,36 @@ export class VehicleDetailComponent implements OnInit {
   addonsTotal = computed(() => {
     let sum = 0;
     const days = this.rentalDays();
-    if (this.addonHelmet()) sum += 200 * days;
-    if (this.addonActionCam()) sum += 450 * days;
-    if (this.addonChildSeat()) sum += 300 * days;
-    if (this.addonRoofTent()) sum += 700 * days;
+    const map = this.selectedAddonMap();
+    const addons = this.availableAddons();
+
+    if (addons.length > 0) {
+      addons.forEach(a => {
+        if (map[a.id]) {
+          sum += (a.daily_rental_rate || 0) * days;
+        }
+      });
+    } else {
+      // Legacy fallback
+      if (this.addonHelmet()) sum += 200 * days;
+      if (this.addonActionCam()) sum += 450 * days;
+      if (this.addonChildSeat()) sum += 300 * days;
+      if (this.addonRoofTent()) sum += 700 * days;
+    }
     return sum;
   });
+
+  toggleAddon(addonId: string): void {
+    this.selectedAddonMap.update(current => {
+      const next = { ...current };
+      next[addonId] = !next[addonId];
+      return next;
+    });
+  }
+
+  isAddonSelected(addonId: string): boolean {
+    return !!this.selectedAddonMap()[addonId];
+  }
 
   gstAmount = computed(() => {
     const taxable = this.baseRentalTotal() + this.addonsTotal() + this.protectionAmount();
@@ -509,6 +540,13 @@ export class VehicleDetailComponent implements OnInit {
       },
       error: () => {}
     });
+
+    this.fleetService.getAddOns().subscribe({
+      next: (addons) => {
+        this.availableAddons.set(addons);
+      },
+      error: () => {}
+    });
   }
 
   loadVehicleData(id: string): void {
@@ -588,6 +626,11 @@ export class VehicleDetailComponent implements OnInit {
 
   // Stepper Controls
   goToStep(step: number): void {
+    if (step > 1 && !this.authService.isLoggedIn()) {
+      const vId = this.vehicleId();
+      this.router.navigate(['/login'], { queryParams: { returnUrl: `/fleet/${vId}` } });
+      return;
+    }
     if (step > this.currentStep() && !this.validateCurrentStep()) {
       return;
     }
@@ -596,6 +639,11 @@ export class VehicleDetailComponent implements OnInit {
   }
 
   nextStep(): void {
+    if (!this.authService.isLoggedIn()) {
+      const vId = this.vehicleId();
+      this.router.navigate(['/login'], { queryParams: { returnUrl: `/fleet/${vId}` } });
+      return;
+    }
     if (this.validateCurrentStep()) {
       this.currentStep.update(s => Math.min(4, s + 1));
       this.bookingError.set(null);
@@ -663,7 +711,8 @@ export class VehicleDetailComponent implements OnInit {
 
     if (step === 3) {
       if (!this.authService.isLoggedIn()) {
-        this.router.navigate(['/login']);
+        const vId = this.vehicleId();
+        this.router.navigate(['/login'], { queryParams: { returnUrl: `/fleet/${vId}` } });
         return false;
       }
       if (!this.drivingLicenseNumber().trim()) {
@@ -716,9 +765,30 @@ export class VehicleDetailComponent implements OnInit {
     });
   }
 
+  @HostListener('document:keydown.escape')
+  handleEscapeKey(): void {
+    if (this.showSuccessModal()) {
+      this.closeSuccessModal();
+    }
+  }
+
+  closeSuccessModal(): void {
+    this.showSuccessModal.set(false);
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = '';
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = '';
+    }
+  }
+
   async handleBookingSubmit(): Promise<void> {
     if (!this.authService.isLoggedIn()) {
-      this.router.navigate(['/login']);
+      const vId = this.vehicleId();
+      this.router.navigate(['/login'], { queryParams: { returnUrl: `/fleet/${vId}` } });
       return;
     }
 
@@ -731,60 +801,88 @@ export class VehicleDetailComponent implements OnInit {
     this.isSubmitting.set(true);
     this.bookingError.set(null);
 
-    const vehicleTitle = this.vehicle()?.name || 'Mahindra Thar Earth Edition AX (O)';
-    const totalInr = this.grandTotal();
+    const holdPayload = {
+      model_id: this.vehicle()?.id || this.vehicleId(),
+      pickup_hub: this.pickupHub(),
+      dropoff_hub: this.dropoffHub(),
+      pickup_date: this.pickupDate(),
+      dropoff_date: this.dropoffDate(),
+      pickup_time: this.pickupTime(),
+      dropoff_time: this.dropoffTime(),
+      deposit_option: this.depositOption(),
+      protection_tier: this.protectionTier(),
+      co_driver_name: this.coDriverName(),
+      co_driver_phone: this.coDriverPhone(),
+      special_requests: this.specialRequests(),
+      selected_addons: Object.keys(this.selectedAddonMap())
+        .filter(id => this.selectedAddonMap()[id])
+        .map(id => ({ id, quantity: 1 }))
+    };
+
+    let holdRes: any = null;
 
     try {
-      // 1. Create Razorpay Order on Backend
-      let orderId = '';
+      // 1. Server-Authoritative Reservation Hold (Secures physical vehicle in DB for 10 minutes)
       try {
-        const orderRes = await firstValueFrom(
-          this.paymentService.createOrder(totalInr, 'rental', {
-            vehicle_id: this.vehicle()?.id || this.vehicleId(),
-            vehicle_name: vehicleTitle,
-            pickup_hub: this.pickupHub(),
-            pickup_date: this.pickupDate()
-          })
-        );
-        if (orderRes && orderRes.order_id) {
-          orderId = orderRes.order_id;
-        }
-      } catch (err: any) {
-        console.warn('[DriveMate] Server order creation note:', err);
+        holdRes = await firstValueFrom(this.fleetService.reserveHold(holdPayload));
+      } catch (holdErr: any) {
+        this.isSubmitting.set(false);
+        this.bookingError.set(holdErr.error?.message || 'Selected vehicle could not be reserved at this time. Please select alternative dates or hubs.');
+        return;
       }
 
-      // 2. Launch Razorpay Standard Checkout Popup
-      const paymentResponse = await this.paymentService.launchRazorpayCheckout({
-        amount: totalInr,
-        description: `Self-Drive Rental: ${vehicleTitle}`,
-        order_id: orderId || undefined,
-        prefill: {
-          name: this.driverFullName(),
-          email: this.driverEmail(),
-          contact: this.driverPhone()
-        },
-        notes: {
-          vehicle: vehicleTitle,
-          hub: this.pickupHub(),
-          duration_days: this.rentalDays()
-        }
-      });
+      if (!holdRes || !holdRes.success) {
+        this.isSubmitting.set(false);
+        this.bookingError.set(holdRes?.message || 'Selected vehicle could not be reserved at this time.');
+        return;
+      }
 
-      // 3. Confirm Booking in Database with verified Razorpay payment receipt
-      const payload = {
-        model_id: this.vehicle()?.id || this.vehicleId(),
-        pickup_hub: this.pickupHub(),
-        dropoff_hub: this.dropoffHub(),
-        pickup_date: this.pickupDate(),
-        dropoff_date: this.dropoffDate(),
-        pickup_time: this.pickupTime(),
-        dropoff_time: this.dropoffTime(),
-        deposit_option: this.depositOption(),
-        protection_tier: this.protectionTier(),
-        addon_helmet: this.addonHelmet(),
-        addon_action_cam: this.addonActionCam(),
-        addon_child_seat: this.addonChildSeat(),
-        addon_roof_tent: this.addonRoofTent(),
+      const vehicleTitle = holdRes.vehicle_name || this.vehicle()?.name || 'Self-Drive Vehicle';
+      const authoritativeTotal = holdRes.pricing?.grand_total || this.grandTotal();
+      const razorpayOrderId = holdRes.razorpay?.order_id;
+
+      // 2. Launch Razorpay Standard Checkout Popup using authoritative server-held order
+      let paymentResponse: any;
+      try {
+        paymentResponse = await this.paymentService.launchRazorpayCheckout({
+          amount: authoritativeTotal,
+          description: `Self-Drive Rental: ${vehicleTitle}`,
+          order_id: razorpayOrderId || undefined,
+          prefill: {
+            name: this.driverFullName(),
+            email: this.driverEmail(),
+            contact: this.driverPhone()
+          },
+          notes: {
+            booking_id: holdRes.booking_id,
+            booking_reference: holdRes.booking_reference_code,
+            vehicle: vehicleTitle,
+            hub: this.pickupHub(),
+            duration_days: holdRes.pricing?.rental_days || this.rentalDays()
+          }
+        });
+      } catch (payErr: any) {
+        // Payment canceled or dismissed by customer: release hold immediately
+        if (holdRes?.booking_id) {
+          try {
+            await firstValueFrom(this.fleetService.releaseHold(holdRes.booking_id));
+          } catch (relErr) {
+            console.warn('[DriveMate] Release hold warning:', relErr);
+          }
+        }
+        this.isSubmitting.set(false);
+        this.bookingError.set(payErr.message || 'Payment checkout was canceled or failed.');
+        return;
+      }
+
+      // 3. Confirm Reservation Hold with verified Razorpay payment receipt
+      const confirmPayload = {
+        booking_id: holdRes.booking_id,
+        booking_reference_code: holdRes.booking_reference_code,
+        payment_id: paymentResponse.razorpay_payment_id,
+        razorpay_payment_id: paymentResponse.razorpay_payment_id,
+        razorpay_order_id: paymentResponse.razorpay_order_id || razorpayOrderId,
+        razorpay_signature: paymentResponse.razorpay_signature,
         driving_license: {
           license_number: this.drivingLicenseNumber(),
           issuing_state: this.drivingLicenseState(),
@@ -795,29 +893,25 @@ export class VehicleDetailComponent implements OnInit {
         co_driver_name: this.coDriverName(),
         co_driver_phone: this.coDriverPhone(),
         special_requests: this.specialRequests(),
-        payment_method: 'razorpay',
-        payment_id: paymentResponse.razorpay_payment_id,
-        razorpay_order_id: paymentResponse.razorpay_order_id,
-        razorpay_signature: paymentResponse.razorpay_signature
+        protection_tier: this.protectionTier(),
+        selected_addons: holdPayload.selected_addons
       };
 
-      this.fleetService.bookVehicle(payload).subscribe({
-        next: (res) => {
-          this.isSubmitting.set(false);
-          this.confirmedBooking.set(res.booking);
-          this.bookingReferenceNumber.set(res.booking_reference_code || res.booking?.booking_reference_code);
-          this.currentStep.set(5);
-          this.showSuccessModal.set(true);
-          this.clearDraft();
-        },
-        error: (err) => {
-          this.isSubmitting.set(false);
-          this.bookingError.set(err.error?.message || 'Payment received, but failed to complete reservation. Please contact customer support.');
-        }
-      });
+      const confirmRes = await firstValueFrom(this.fleetService.confirmBooking(confirmPayload));
+
+      this.isSubmitting.set(false);
+      this.confirmedBooking.set(confirmRes.booking);
+      this.bookingReferenceNumber.set(confirmRes.booking_reference_code || confirmRes.booking?.booking_reference_code || holdRes.booking_reference_code);
+      this.currentStep.set(5);
+      this.showSuccessModal.set(true);
+      if (typeof document !== 'undefined') {
+        document.body.style.overflow = 'hidden';
+      }
+      this.clearDraft();
+
     } catch (err: any) {
       this.isSubmitting.set(false);
-      this.bookingError.set(err.message || 'Payment checkout was canceled or failed.');
+      this.bookingError.set(err.error?.message || err.message || 'Payment received, but failed to complete reservation. Please contact customer support.');
     }
   }
 

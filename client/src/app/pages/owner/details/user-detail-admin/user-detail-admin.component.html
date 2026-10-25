@@ -83,8 +83,11 @@
           <button class="btn btn-warning" (click)="updateKycStatus('rejected')" *ngIf="user().kyc_status !== 'rejected'">
             <span>✕ Reject KYC</span>
           </button>
-          <button class="btn btn-status-act" (click)="openRoleModal()">
+          <button class="btn btn-status-act" (click)="openRoleModal()" *ngIf="authService.isOwner()">
             <span>Role: {{ user().role | uppercase }}</span>
+          </button>
+          <button class="btn btn-status-act" (click)="openHubModal()" *ngIf="(authService.isOwner() || authService.isAdmin()) && user().role === 'staff'">
+            <span>🏢 Hub: {{ user().assigned_branch?.branch_code || 'Unassigned' }}</span>
           </button>
           <button class="btn btn-status-act" (click)="toggleAccountStatus()">
             <span>{{ user().account_status === 'active' ? 'Suspend Account' : 'Reactivate Account' }}</span>
@@ -92,7 +95,7 @@
           <button class="btn btn-secondary" (click)="openResetPassModal()">
             <span>Reset Password</span>
           </button>
-          <button class="btn btn-delete" (click)="openDeleteModal()">
+          <button class="btn btn-delete" (click)="openDeleteModal()" *ngIf="authService.isOwner()">
             <span>Delete User</span>
           </button>
         </div>
@@ -149,6 +152,12 @@
               <div class="data-item">
                 <span class="data-lbl">System Role</span>
                 <strong class="data-val">{{ user().role | uppercase }}</strong>
+              </div>
+              <div class="data-item" *ngIf="user().role === 'staff'">
+                <span class="data-lbl">Assigned Transit Hub</span>
+                <strong class="data-val" [class.text-amber]="!user().assigned_branch_id" [class.text-green]="user().assigned_branch_id">
+                  {{ user().assigned_branch ? user().assigned_branch.branch_name + ' (' + user().assigned_branch.city + ')' : (user().assigned_branch_id || 'No Hub Assigned (Operations Locked)') }}
+                </strong>
               </div>
             </div>
 
@@ -363,3 +372,73 @@
     </div>
   </div>
 </div>
+
+<!-- REJECT KYC MODAL -->
+<div class="modal-backdrop" *ngIf="isRejectModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3 style="color: #DC2626;">✕ Reject KYC Verification</h3>
+      <button class="btn-close" (click)="isRejectModalOpen.set(false)">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Select or specify why <strong>{{ user()?.first_name }} {{ user()?.last_name }}</strong>'s KYC is being rejected. This explanation will appear on the customer's portal with a button to restart KYC.</p>
+
+      <div class="form-group mb-3">
+        <label>Common Reasons</label>
+        <select class="form-control" (change)="rejectionReason.set($any($event.target).value)">
+          <option value="Blurry or unreadable Driving Licence photograph">Blurry or unreadable Driving Licence photograph</option>
+          <option value="Driving Licence has expired as per Parivahan records">Driving Licence has expired as per Parivahan records</option>
+          <option value="Name on Licence does not match user account profile">Name on Licence does not match user account profile</option>
+          <option value="Licence class not permitted for selected vehicle category (e.g. Non-Transport/LMV)">Licence class not permitted for selected vehicle category</option>
+          <option value="Driver age does not meet minimum 21 years statutory requirement">Driver age under 21 years minimum statutory requirement</option>
+          <option value="Address proof / Aadhaar document mismatch">Address proof / Aadhaar document mismatch</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Rejection Reason &bull; Message to Driver *</label>
+        <textarea
+          class="form-control"
+          rows="3"
+          [ngModel]="rejectionReason()"
+          (ngModelChange)="rejectionReason.set($event)"
+          placeholder="Detailed explanation for driver..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="isRejectModalOpen.set(false)">Cancel</button>
+      <button class="btn btn-danger" (click)="confirmRejectKyc()">
+        Confirm Rejection &amp; Notify Driver
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ASSIGN TRANSIT HUB MODAL -->
+<div class="modal-backdrop" *ngIf="isHubModalOpen()">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Assign Transit Hub Station</h3>
+      <button class="btn-close" (click)="isHubModalOpen.set(false)">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Select the transit hub for staff member <strong>{{ user()?.first_name }} {{ user()?.last_name }}</strong>. Staff can only access and dispatch/return rental reservations originating from their authorized hub.</p>
+      <div class="form-group mt-3">
+        <label>Operational Transit Hub</label>
+        <select class="form-control" [ngModel]="selectedHubId()" (ngModelChange)="selectedHubId.set($event)">
+          <option value="">-- No Hub Assigned (Operations Locked) --</option>
+          <option *ngFor="let b of branches(); trackBy: trackById" [value]="b.id">
+            {{ b.branch_name }} ({{ b.city }}) - {{ b.branch_code }}
+          </option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" (click)="isHubModalOpen.set(false)" [disabled]="isUpdatingHub()">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmHubUpdate()" [disabled]="isUpdatingHub()">
+        {{ isUpdatingHub() ? 'Updating...' : 'Save Hub Assignment' }}
+      </button>
+    </div>
+  </div>
+</div>
+

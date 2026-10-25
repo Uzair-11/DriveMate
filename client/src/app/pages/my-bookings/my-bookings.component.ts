@@ -31,7 +31,7 @@ export interface PackageBookingDetail {
   total_package_amount: number;
   security_deposit_amount: number;
   payment_status: 'paid' | 'pending' | 'refunded' | 'partially_refunded';
-  booking_status: 'confirmed' | 'completed' | 'cancelled' | 'pending';
+  booking_status: 'confirmed' | 'completed' | 'cancelled' | 'pending' | 'in_progress';
   special_requests?: string;
   add_ons?: BookingAddOnItem[];
   created_at: string;
@@ -62,6 +62,14 @@ export class MyBookingsComponent implements OnInit {
   selectedStatusTab = signal<string>('all');
   searchQuery = signal<string>('');
   selectedReceipt = signal<PackageBookingDetail | null>(null);
+
+  // Cancellation State
+  cancellingBooking = signal<PackageBookingDetail | null>(null);
+  cancellationReason = signal<string>('Change of plans');
+  customReasonText = signal<string>('');
+  isCancelling = signal<boolean>(false);
+  cancelError = signal<string | null>(null);
+  cancelSuccessMessage = signal<string | null>(null);
 
   // Status Counts
   statusCounts = computed(() => {
@@ -187,6 +195,85 @@ export class MyBookingsComponent implements OnInit {
   getGstTotal(b: PackageBookingDetail | null): number {
     if (!b) return 0;
     return Math.round(this.getTaxableSubtotal(b) * 0.18);
+  }
+
+  // Cancellation Eligibility & Actions
+  isEligibleForCancellation(b: PackageBookingDetail | null): boolean {
+    if (!b) return false;
+    // Completed, in-progress, or already cancelled are not eligible
+    if (b.booking_status !== 'confirmed' && b.booking_status !== 'pending') {
+      return false;
+    }
+    // If pickup date has already passed, not eligible
+    if (b.slot?.start_date) {
+      const pickupTime = new Date(b.slot.start_date).getTime();
+      if (pickupTime <= Date.now()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  getHoursUntilPickup(b: PackageBookingDetail | null): number {
+    if (!b || !b.slot?.start_date) return 999;
+    const pickupTime = new Date(b.slot.start_date).getTime();
+    return Math.max(0, (pickupTime - Date.now()) / (1000 * 60 * 60));
+  }
+
+  openCancelModal(b: PackageBookingDetail): void {
+    this.cancellingBooking.set(b);
+    this.cancellationReason.set('Change of plans');
+    this.customReasonText.set('');
+    this.cancelError.set(null);
+    this.cancelSuccessMessage.set(null);
+  }
+
+  closeCancelModal(): void {
+    if (this.isCancelling()) return;
+    this.cancellingBooking.set(null);
+    this.cancelError.set(null);
+  }
+
+  confirmCancellation(): void {
+    const booking = this.cancellingBooking();
+    if (!booking) return;
+
+    this.isCancelling.set(true);
+    this.cancelError.set(null);
+
+    const reason = this.cancellationReason() === 'Other'
+      ? (this.customReasonText().trim() || 'Other reason')
+      : this.cancellationReason();
+
+    this.packageService.cancelBooking(booking.id, reason).subscribe({
+      next: (res) => {
+        this.isCancelling.set(false);
+        this.cancelSuccessMessage.set(res.message || 'Booking cancelled successfully.');
+
+        // Update local state reactively: booking_status becomes cancelled, payment_status is preserved
+        this.bookings.update(prev =>
+          prev.map(item => {
+            if (item.id === booking.id) {
+              return {
+                ...item,
+                booking_status: 'cancelled'
+              };
+            }
+            return item;
+          })
+        );
+
+        // Auto close modal after brief delay to show confirmation
+        setTimeout(() => {
+          this.cancellingBooking.set(null);
+          this.cancelSuccessMessage.set(null);
+        }, 2200);
+      },
+      error: (err) => {
+        this.isCancelling.set(false);
+        this.cancelError.set(err.error?.message || 'Failed to cancel booking. Please try again or reach out to customer concierge.');
+      }
+    });
   }
 
   trackById(index: number, item: any): any {
