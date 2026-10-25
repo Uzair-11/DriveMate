@@ -1,9 +1,4 @@
-<!-- ==========================================================================
-     DriveMate India - Dedicated Highway SOS Incident & Dispatch Dossier
-     Route: /owner/sos/:id
-     ========================================================================== -->
-
-<!-- Toast Alert Notification -->
+<!-- Toast Notification -->
 <div class="toast-floating" *ngIf="actionToast()" [ngClass]="actionToast()?.type">
   <span class="toast-icon">{{ actionToast()?.type === 'success' ? '✓' : '⚠️' }}</span>
   <span class="toast-text">{{ actionToast()?.message }}</span>
@@ -17,14 +12,14 @@
         <line x1="19" y1="12" x2="5" y2="12"></line>
         <polyline points="12 19 5 12 12 5"></polyline>
       </svg>
-      <span>Back to Highway SOS</span>
+      <span>Back to Highway SOS Command Center</span>
     </a>
     <div class="breadcrumb-trail">
       <span class="trail-item">Command Center</span>
       <span class="trail-sep">/</span>
       <span class="trail-item">Highway SOS</span>
       <span class="trail-sep">/</span>
-      <span class="trail-active">{{ dispatch()?.dispatch_code || dispatch()?.id?.substring(0,8) || 'SOS Ticket' }}</span>
+      <span class="trail-active">{{ dispatch()?.ticket_number || dispatch()?.id?.substring(0,8) }}</span>
     </div>
   </div>
 
@@ -32,7 +27,7 @@
   <div class="container" *ngIf="isLoading()">
     <div class="loading-state-card">
       <div class="spinner-loader"></div>
-      <p>Loading roadside incident telemetry and dispatched patrol...</p>
+      <p>Loading roadside incident telemetry and operational dossier...</p>
     </div>
   </div>
 
@@ -42,7 +37,7 @@
       <span class="error-icon">⚠️</span>
       <h3>Incident Record Not Found</h3>
       <p>{{ errorMessage() }}</p>
-      <a routerLink="/owner" [queryParams]="{ tab: 'dispatches' }" class="btn btn-primary">Return to Highway SOS</a>
+      <a routerLink="/owner" [queryParams]="{ tab: 'dispatches' }" class="btn btn-primary mt-3">Return to Highway SOS</a>
     </div>
   </div>
 
@@ -51,206 +46,528 @@
     <!-- Hero Header Banner -->
     <header class="detail-hero-banner">
       <div class="hero-left">
-        <div class="sos-icon-badge" [ngClass]="dispatch().status">
+        <div class="sos-icon-badge" [ngClass]="dispatch()!.coverage_zone">
           🚨
         </div>
         <div class="hero-titles">
-          <div class="hero-code-pill">DISPATCH: {{ dispatch().dispatch_code || dispatch().id?.substring(0,8) }}</div>
-          <h1 class="hero-title">{{ dispatch().emergency_type ? (dispatch().emergency_type | uppercase) : 'ROADSIDE ASSISTANCE' }}</h1>
+          <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+            <span class="hero-code-pill">{{ dispatch()!.ticket_number }}</span>
+
+            <!-- Zone Badge -->
+            <span class="zone-pill" [ngClass]="'zone-' + dispatch()!.coverage_zone">
+              <ng-container [ngSwitch]="dispatch()!.coverage_zone">
+                <span *ngSwitchCase="'standard'">🟢 Standard Coverage (0–50 km)</span>
+                <span *ngSwitchCase="'buffer'">🟡 Buffer Zone Review (50–60 km)</span>
+                <span *ngSwitchCase="'out_of_range'">🔴 Out of Range (&gt;60 km)</span>
+                <span *ngSwitchDefault>🔵 Manual Verification</span>
+              </ng-container>
+            </span>
+
+            <span class="status-badge" [ngClass]="'status-' + dispatch()!.case_status">
+              {{ dispatch()!.case_status.replace('_', ' ') | uppercase }}
+            </span>
+          </div>
+
+          <h1 class="hero-title">{{ dispatch()!.incident_type.replace('_', ' ') | uppercase }} &bull; Highway SOS Emergency</h1>
           <div class="hero-meta-strip">
-            <span>📍 {{ dispatch().location_name || dispatch().highway_name || 'Highway Corridor' }}</span>
+            <span>📍 {{ dispatch()!.location_address || dispatch()!.location_description }}</span>
             <span class="meta-dot">&bull;</span>
-            <span>Reported on {{ dispatch().created_at | date:'dd MMM yyyy, hh:mm a' }}</span>
+            <span>Distance: <strong>{{ dispatch()!.distance_km }} km</strong> from {{ dispatch()!.branch?.branch_name || 'Assistance Hub' }}</span>
+            <span class="meta-dot">&bull;</span>
+            <span>Reported {{ dispatch()!.created_at | date:'dd MMM yyyy, hh:mm a' }}</span>
           </div>
         </div>
       </div>
 
       <div class="hero-right">
-        <div class="hero-status-pill" [ngClass]="dispatch().status">
-          {{ (dispatch().status || 'reported') | uppercase }}
-        </div>
-        <div class="hero-actions">
-          <button class="btn btn-primary" (click)="openStatusModal()">
-            <span>Manage Patrol &amp; Status</span>
-          </button>
-        </div>
+        <a
+          *ngIf="dispatch()!.gps_latitude && dispatch()!.gps_longitude"
+          [href]="'https://www.google.com/maps/search/?api=1&query=' + dispatch()!.gps_latitude + ',' + dispatch()!.gps_longitude"
+          target="_blank"
+          class="btn-maps-link">
+          <span>🗺️ Open in Google Maps ↗</span>
+        </a>
       </div>
     </header>
 
-    <!-- Quick Status Changer Strip -->
-    <div class="quick-status-bar">
-      <span class="quick-status-label">Update Incident Workflow:</span>
-      <div class="quick-status-group">
-        <button
-          class="btn-status-toggle"
-          [class.active-toggle]="dispatch().status === 'reported'"
-          (click)="quickSetStatus('reported')">
-          1. Reported
-        </button>
-        <button
-          class="btn-status-toggle btn-amber"
-          [class.active-toggle]="dispatch().status === 'dispatched'"
-          (click)="quickSetStatus('dispatched')">
-          2. Patrol Dispatched
-        </button>
-        <button
-          class="btn-status-toggle btn-blue"
-          [class.active-toggle]="dispatch().status === 'on_site'"
-          (click)="quickSetStatus('on_site')">
-          3. Patrol On-Site
-        </button>
-        <button
-          class="btn-status-toggle btn-green"
-          [class.active-toggle]="dispatch().status === 'resolved'"
-          (click)="quickSetStatus('resolved')">
-          4. Resolved &amp; Safe
-        </button>
-      </div>
-    </div>
-
     <!-- Main Grid: 2 Columns -->
     <div class="detail-grid mt-4">
-      <!-- LEFT COLUMN: Incident Breakdown & GPS -->
+      <!-- LEFT COLUMN: Incident Specs, Hub Telemetry & Recorded Timeline -->
       <div class="grid-col left-col">
+        <!-- 1. Incident Breakdown Particulars -->
         <div class="detail-card">
           <div class="card-header">
-            <h3>Incident Particulars &amp; Breakdown Reason</h3>
+            <h3>Incident Particulars &amp; GPS Breakdown Coordinates</h3>
           </div>
           <div class="card-body">
             <div class="specs-data-grid">
               <div class="data-item">
                 <span class="data-lbl">Emergency Type</span>
-                <strong class="data-val text-red">{{ (dispatch().emergency_type || 'Mechanical Breakdown') | uppercase }}</strong>
+                <strong class="data-val text-red text-capitalize">{{ dispatch()!.incident_type.replace('_', ' ') }}</strong>
               </div>
               <div class="data-item">
-                <span class="data-lbl">Highway / Corridor</span>
-                <strong class="data-val">{{ dispatch().highway_name || dispatch().location_name || 'National Highway' }}</strong>
+                <span class="data-lbl">Highway Location</span>
+                <strong class="data-val">{{ dispatch()!.location_address || dispatch()!.location_description }}</strong>
               </div>
               <div class="data-item">
-                <span class="data-lbl">Highway Milestone</span>
-                <strong class="data-val">{{ dispatch().milestone_marker || 'Milestone marker not given' }}</strong>
+                <span class="data-lbl">Assistance Hub</span>
+                <strong class="data-val">{{ dispatch()!.branch?.branch_name || 'Designated Regional Yard' }}</strong>
               </div>
               <div class="data-item">
-                <span class="data-lbl">Reported Urgency</span>
-                <strong class="data-val">{{ dispatch().urgency_level ? (dispatch().urgency_level | uppercase) : 'HIGH' }}</strong>
+                <span class="data-lbl">Calculated Radar Distance</span>
+                <strong class="data-val" style="font-size: 1.1rem; color: #142B16;">{{ dispatch()!.distance_km }} km</strong>
               </div>
             </div>
 
-            <!-- GPS Coordinates -->
-            <div class="gps-coords-box mt-3" *ngIf="dispatch().latitude && dispatch().longitude">
-              <div class="gps-info">
-                <span class="data-lbl">Reported Breakdown Location</span>
-                <span class="coords-txt">{{ dispatch().latitude }}, {{ dispatch().longitude }}</span>
-              </div>
-              <a
-                [href]="'https://www.google.com/maps/search/?api=1&query=' + dispatch().latitude + ',' + dispatch().longitude"
-                target="_blank"
-                class="btn-maps-link">
-                View SOS on Google Maps ↗
-              </a>
+            <div class="mt-3 pt-2 border-top" *ngIf="dispatch()!.gps_latitude && dispatch()!.gps_longitude">
+              <span class="data-lbl">GPS Telemetry Coordinates:</span>
+              <p class="font-mono mt-1 mb-0">{{ dispatch()!.gps_latitude }}° N, {{ dispatch()!.gps_longitude }}° E</p>
             </div>
 
-            <div class="incident-desc-box mt-3">
-              <span class="data-lbl">Driver's Breakdown Description:</span>
-              <p>{{ dispatch().description || dispatch().incident_notes || 'Driver reported breakdown on highway. Mechanics dispatched.' }}</p>
+            <div class="mt-3 pt-2 border-top">
+              <span class="data-lbl">Customer's Breakdown Description:</span>
+              <p class="mt-1 text-muted">{{ dispatch()!.incident_description || 'Driver reported breakdown on highway. Emergency assistance requested.' }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Recorded Audit Timeline History -->
+        <div class="detail-card mt-3">
+          <div class="card-header">
+            <h3>📜 Recorded Incident History &amp; Decision Audit Log</h3>
+          </div>
+          <div class="card-body">
+            <div class="timeline-container">
+              <div class="timeline-item" *ngFor="let item of dispatch()!.timeline; trackBy: trackByIndex">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                  <div class="d-flex justify-content-between align-items-baseline">
+                    <strong class="timeline-title">{{ item.title }}</strong>
+                    <span class="timeline-time">{{ item.timestamp | date:'shortTime' }}</span>
+                  </div>
+                  <p class="timeline-desc">{{ item.description }}</p>
+                  <span class="timeline-author text-muted small">Logged by: {{ item.performed_by }} &bull; {{ item.timestamp | date:'dd MMM yyyy' }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- RIGHT COLUMN: Driver, Vehicle & Assigned Mechanic -->
+      <!-- RIGHT COLUMN: Driver Info, Broken Vehicle, and Operational Action Card -->
       <div class="grid-col right-col">
-        <!-- Caller / Driver Info -->
+        <!-- 1. Driver & Broken Vehicle Involved -->
         <div class="detail-card">
           <div class="card-header">
-            <h3>Driver &amp; Vehicle Involved</h3>
+            <h3>Driver &amp; Rental Vehicle Involved</h3>
           </div>
           <div class="card-body">
             <div class="specs-data-grid">
               <div class="data-item">
                 <span class="data-lbl">Driver Name</span>
-                <strong class="data-val">{{ dispatch().user?.first_name || dispatch().caller_name || 'Explorer' }} {{ dispatch().user?.last_name || '' }}</strong>
+                <strong class="data-val">{{ dispatch()!.user?.first_name || 'Explorer' }} {{ dispatch()!.user?.last_name || '' }}</strong>
               </div>
               <div class="data-item">
-                <span class="data-lbl">Contact Mobile Phone</span>
-                <strong class="data-val text-blue">{{ dispatch().user?.phone_number || dispatch().caller_phone || '+91 Emergency Hotline' }}</strong>
+                <span class="data-lbl">Mobile Phone</span>
+                <strong class="data-val text-blue">
+                  <a [href]="'tel:' + (dispatch()!.user?.phone_number || '+919820011001')">{{ dispatch()!.user?.phone_number || '+91 98200 11001' }}</a>
+                </strong>
               </div>
               <div class="data-item">
-                <span class="data-lbl">Vehicle Plate</span>
-                <strong class="data-val font-mono">{{ dispatch().vehicle?.license_plate_number || dispatch().vehicle_plate || 'MH 14 DX 1234' }}</strong>
+                <span class="data-lbl">Broken Vehicle Plate</span>
+                <strong class="data-val font-mono">{{ dispatch()!.broken_vehicle?.license_plate_number || 'MH 14 DX 0000' }}</strong>
               </div>
               <div class="data-item">
                 <span class="data-lbl">Vehicle Model</span>
-                <strong class="data-val">{{ dispatch().vehicle?.model_name || 'Fleet SUV' }}</strong>
+                <strong class="data-val">{{ dispatch()!.broken_vehicle?.model_name || 'Rental SUV' }} ({{ dispatch()!.broken_vehicle?.seating_capacity || 5 }} Seater)</strong>
               </div>
             </div>
 
-            <div class="links-row mt-3" *ngIf="dispatch().booking">
-              <a [routerLink]="['/owner/bookings', dispatch().booking.id]" class="btn-link-action">Inspect Associated Booking &rarr;</a>
+            <div class="mt-3 pt-2 border-top" *ngIf="dispatch()!.booking">
+              <a [routerLink]="['/owner/bookings', dispatch()!.booking.id]" class="btn-link-action">
+                Inspect Associated Reservation ({{ dispatch()!.booking.booking_reference_code }}) &rarr;
+              </a>
             </div>
           </div>
         </div>
 
-        <!-- Assigned Roadside Patrol / Mechanic -->
-        <div class="detail-card">
-          <div class="card-header flex-between">
-            <h3>Assigned Roadside Patrol / Mechanic</h3>
-            <button class="btn-sm-action" (click)="openStatusModal()">Assign / Update</button>
+        <!-- 2. DYNAMIC OPERATIONAL ACTION CARD (BASED ON ZONE & STAGE) -->
+
+        <!-- CASE A: BUFFER ZONE REVIEW (50–60 KM) -->
+        <div class="detail-card action-card-buffer" *ngIf="dispatch()!.coverage_zone === 'buffer' && dispatch()!.case_status === 'review_pending'">
+          <div class="card-header bg-amber-light">
+            <h3 class="text-amber">⏳ Buffer Zone Operational Review ({{ dispatch()!.distance_km }} km)</h3>
           </div>
           <div class="card-body">
-            <div class="mechanic-assigned-box" *ngIf="dispatch().mechanic_name">
-              <div class="mechanic-icon">👨‍🔧</div>
-              <div class="mechanic-info">
-                <h4>{{ dispatch().mechanic_name }}</h4>
-                <p>📞 {{ dispatch().mechanic_phone || 'Direct phone not logged' }}</p>
-                <small class="text-muted">Assigned Quick Response Team (QRT)</small>
+            <p>This incident is located in the <strong>50–60 km buffer zone</strong>. Operations must evaluate employee availability, replacement inventory, and travel time before dispatching.</p>
+            <div class="alert alert-warning mb-3">
+              Distance: <strong>{{ dispatch()!.distance_km }} km</strong> &bull; Estimated Transit: ~50–60 mins.
+            </div>
+            <button class="btn btn-warning btn-block font-weight-bold" (click)="openBufferModal()">
+              Evaluate &amp; Approve / Apply Alternative Policy
+            </button>
+          </div>
+        </div>
+
+        <!-- CASE B: STANDARD COVERAGE (0–50 KM) OR APPROVED BUFFER -->
+        <div class="detail-card action-card-replacement" *ngIf="dispatch()!.coverage_zone === 'standard' || (dispatch()!.coverage_zone === 'buffer' && dispatch()!.operational_review?.status === 'approved')">
+          <div class="card-header">
+            <h3>🔄 Replacement Vehicle &amp; Patrol Workflow</h3>
+          </div>
+          <div class="card-body">
+            <!-- Stage 1: Assign Vehicle & Staff -->
+            <div *ngIf="dispatch()!.case_status === 'location_verified'">
+              <p>Vehicle check requires a matching category unit (<strong>{{ dispatch()!.broken_vehicle?.seating_capacity || 5 }} Seater</strong>) from the assistance yard.</p>
+              <button class="btn btn-primary btn-block" (click)="openAssignModal()">
+                🚗 Select Replacement Vehicle &amp; Dispatch Patrol
+              </button>
+            </div>
+
+            <!-- Stage 2: Employee En-Route -->
+            <div *ngIf="dispatch()!.case_status === 'employee_en_route' || dispatch()!.case_status === 'vehicle_assigned'">
+              <div class="assigned-unit-box">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="badge badge-success">PATROL EN-ROUTE</span>
+                  <span class="text-muted small">ETA: ~{{ dispatch()!.replacement_details.estimated_arrival_minutes }} mins</span>
+                </div>
+                <h4>👨‍🔧 {{ dispatch()!.replacement_details.assigned_employee_name }}</h4>
+                <p class="text-muted small">📞 {{ dispatch()!.replacement_details.assigned_employee_phone }}</p>
+                <div class="mt-2" *ngIf="dispatch()!.replacement_vehicle">
+                  <strong>Replacement:</strong> {{ dispatch()!.replacement_vehicle.model_name }}
+                  <span class="plate-code-pill small ms-1">{{ dispatch()!.replacement_vehicle.license_plate_number }}</span>
+                </div>
+              </div>
+
+              <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-primary flex-grow-1" (click)="markEmployeeArrived()">
+                  ✓ Mark Arrived On Scene
+                </button>
               </div>
             </div>
 
-            <div class="no-mechanic-box" *ngIf="!dispatch().mechanic_name">
-              <span>⚠️ No patrol mechanic has been assigned yet.</span>
-              <button class="btn btn-sm btn-primary mt-2" (click)="openStatusModal()">Assign Mechanic Now</button>
+            <!-- Stage 3: Employee Arrived On Scene -->
+            <div *ngIf="dispatch()!.case_status === 'employee_arrived'">
+              <div class="alert alert-info mb-3">
+                🔧 <strong>Patrol Arrived On Scene:</strong> Exchange keys, inspect odometers, transfer customer belongings, and complete vehicle handover.
+              </div>
+              <button class="btn btn-success btn-block py-2 font-weight-bold" (click)="openHandoverModal()">
+                🤝 Confirm Handover &amp; Close Case
+              </button>
+            </div>
+
+            <!-- Stage 4: Handover Completed / Closed -->
+            <div *ngIf="dispatch()!.case_status === 'handover_completed' || dispatch()!.case_status === 'closed'">
+              <div class="alert alert-success">
+                ✓ <strong>Handover Completed:</strong> Replacement vehicle active in booking. Broken vehicle transported to garage. Case resolved.
+              </div>
             </div>
           </div>
         </div>
+
+        <!-- CASE C: OUT OF RANGE (>60 KM) REFUND PROCESS -->
+        <div class="detail-card action-card-refund" *ngIf="dispatch()!.coverage_zone === 'out_of_range' || (dispatch()!.coverage_zone === 'buffer' && dispatch()!.operational_review?.status === 'rejected_alternative')">
+          <div class="card-header bg-red-light">
+            <h3 class="text-red">💳 Out-of-Range Resolution &amp; Refund Policy</h3>
+          </div>
+          <div class="card-body">
+            <p>Customer location is <strong>{{ dispatch()!.distance_km }} km</strong> from the hub (outside 60 km roadside replacement perimeter). Company policy mandates a rental refund for unused days plus approved inconvenience compensation.</p>
+
+            <div *ngIf="dispatch()!.refund_details?.status !== 'processed'">
+              <div class="alert alert-warning mb-3">
+                ⏳ <strong>Pending Refund Processing:</strong> Calculate remaining rental refund and inconvenience allowance.
+              </div>
+              <button class="btn btn-danger btn-block font-weight-bold" (click)="openRefundModal()">
+                💰 Process Refund &amp; Inconvenience Credit
+              </button>
+            </div>
+
+            <div *ngIf="dispatch()!.refund_details?.status === 'processed'">
+              <div class="alert alert-success">
+                ✓ <strong>Refund Credited:</strong> Total ₹{{ dispatch()!.refund_details.total_refund_amount | number }} processed. Transaction Ref: <code>{{ dispatch()!.refund_details.transaction_reference }}</code>.
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
     </div>
   </div>
 </div>
 
-<!-- MANAGE PATROL & STATUS MODAL -->
-<div class="modal-backdrop" *ngIf="isStatusModalOpen()">
-  <div class="modal-box modal-sm">
-    <div class="modal-header">
-      <h3>Assign Mechanic &amp; Update Status</h3>
-      <button class="btn-close" (click)="isStatusModalOpen.set(false)">✕</button>
+<!-- =========================================================================
+     MODAL 1: BUFFER ZONE OPERATIONAL REVIEW
+     ========================================================================= -->
+<div class="modal-backdrop-custom animate-fade-in" *ngIf="isBufferModalOpen()" (click)="isBufferModalOpen.set(false)">
+  <div class="modal-card-custom" (click)="$event.stopPropagation()" style="max-width: 580px;">
+    <div class="modal-header-custom">
+      <div>
+        <h3>Buffer Zone Feasibility Review ({{ dispatch()?.distance_km }} km)</h3>
+        <p class="modal-subtitle">Evaluate employee availability, transit time, and recovery logistics.</p>
+      </div>
+      <button type="button" class="btn-close-modal" (click)="isBufferModalOpen.set(false)">✕</button>
     </div>
-    <div class="modal-body">
-      <div class="form-group">
-        <label>Incident Workflow Status</label>
-        <select [(ngModel)]="selectedStatus">
-          <option value="reported">Reported (Awaiting Dispatch)</option>
-          <option value="dispatched">Patrol Dispatched (En Route)</option>
-          <option value="on_site">Patrol On-Site (Resolving Issue)</option>
-          <option value="resolved">Resolved &amp; Journey Resumed</option>
+
+    <form (submit)="$event.preventDefault(); confirmBufferReview()" class="modal-body-custom">
+      <div class="form-group mb-3">
+        <label class="modal-form-label">Review Decision *</label>
+        <select class="modal-form-select" [(ngModel)]="bufferDecision" name="decision">
+          <option value="approved">🟢 Approve Standard Replacement (Proceed with Dispatch)</option>
+          <option value="rejected_alternative">🔴 Not Feasible (Apply Alternative Resolution / Refund Policy)</option>
         </select>
       </div>
 
-      <div class="form-group mt-3">
-        <label>Assigned Mechanic / Patrol Name</label>
-        <input type="text" [(ngModel)]="mechanicName" placeholder="e.g. Ramesh Kumar (Highway Patrol)">
+      <div class="form-group mb-3" *ngIf="bufferDecision() === 'rejected_alternative'">
+        <label class="modal-form-label">Approved Alternative Resolution</label>
+        <select class="modal-form-select" [(ngModel)]="alternativePolicy" name="altPolicy">
+          <option value="out_of_range_refund">Full Unused Rental Refund + Inconvenience Allowance</option>
+          <option value="taxi_reimbursement">Local Taxi Reimbursement + Hotel Stay Allowance</option>
+          <option value="emergency_tow">Emergency Towing to Nearby Station + Flight/Train Credit</option>
+        </select>
       </div>
 
-      <div class="form-group mt-3">
-        <label>Mechanic Mobile Phone</label>
-        <input type="text" [(ngModel)]="mechanicPhone" placeholder="+91 98765 43210">
+      <div class="form-group mb-3">
+        <label class="modal-form-label">Operations Assessment Notes *</label>
+        <textarea
+          class="modal-form-textarea"
+          rows="3"
+          [(ngModel)]="bufferNotes"
+          name="notes"
+          placeholder="e.g. Verified standby Fortuner at Baner yard. Driver Ramesh available for 55 km highway run."
+          required></textarea>
       </div>
+
+      <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-outline" (click)="isBufferModalOpen.set(false)" [disabled]="isSubmittingBuffer()">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="isSubmittingBuffer()">
+          {{ isSubmittingBuffer() ? 'Saving...' : 'Confirm Decision & Update Workflow' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- =========================================================================
+     MODAL 2: ASSIGN REPLACEMENT VEHICLE & PATROL CREW
+     ========================================================================= -->
+<div class="modal-backdrop-custom animate-fade-in" *ngIf="isAssignModalOpen()" (click)="isAssignModalOpen.set(false)">
+  <div class="modal-card-custom" (click)="$event.stopPropagation()" style="max-width: 620px;">
+    <div class="modal-header-custom">
+      <div>
+        <h3>Assign Standby Replacement Unit &amp; Patrol Crew</h3>
+        <p class="modal-subtitle">Matching category fleet check (Seating Capacity: {{ dispatch()?.broken_vehicle?.seating_capacity || 5 }}+ Seater)</p>
+      </div>
+      <button type="button" class="btn-close-modal" (click)="isAssignModalOpen.set(false)">✕</button>
     </div>
-    <div class="modal-footer">
-      <button class="btn btn-secondary" (click)="isStatusModalOpen.set(false)" [disabled]="isUpdating()">Cancel</button>
-      <button class="btn btn-primary" (click)="confirmStatusUpdate()" [disabled]="isUpdating()">
-        {{ isUpdating() ? 'Updating...' : 'Save Dispatch Details' }}
-      </button>
+
+    <form (submit)="$event.preventDefault(); confirmAssignReplacement()" class="modal-body-custom">
+      <!-- Replacement Vehicle Selector -->
+      <div class="form-group mb-3">
+        <label class="modal-form-label">Available Replacement Fleet at Hub *</label>
+        <div *ngIf="isLoadingReplacements()" class="text-muted small py-2">
+          Checking available matching inventory...
+        </div>
+        <div *ngIf="!isLoadingReplacements() && availableReplacements().length === 0" class="alert alert-warning py-2 mb-2">
+          ⚠️ No matching vehicles currently in available status. Check maintenance or fleet tab.
+        </div>
+        <select
+          *ngIf="!isLoadingReplacements() && availableReplacements().length > 0"
+          class="modal-form-select"
+          [(ngModel)]="selectedVehicleId"
+          name="vehicleSelect"
+          required>
+          <option *ngFor="let veh of availableReplacements(); trackBy: trackByIndex" [value]="veh.id">
+            {{ veh.model_name }} &bull; {{ veh.license_plate_number }} ({{ veh.seating_capacity }}S &bull; {{ veh.color }}) &bull; {{ veh.fuel_level_percentage }}% Fuel
+          </option>
+        </select>
+      </div>
+
+      <div class="modal-form-grid mb-3">
+        <div class="form-group">
+          <label class="modal-form-label">Assigned Staff / Patrol Driver *</label>
+          <input
+            type="text"
+            class="modal-form-input"
+            [(ngModel)]="employeeName"
+            name="empName"
+            placeholder="e.g. Ramesh Kumar"
+            required>
+        </div>
+
+        <div class="form-group">
+          <label class="modal-form-label">Staff Contact Phone *</label>
+          <input
+            type="text"
+            class="modal-form-input"
+            [(ngModel)]="employeePhone"
+            name="empPhone"
+            placeholder="+91 98200 11001"
+            required>
+        </div>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="modal-form-label">Estimated Transit Time (Minutes) *</label>
+        <input
+          type="number"
+          class="modal-form-input"
+          [(ngModel)]="etaMinutes"
+          name="eta"
+          min="10"
+          max="240"
+          required>
+      </div>
+
+      <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-outline" (click)="isAssignModalOpen.set(false)" [disabled]="isSubmittingAssign()">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary" [disabled]="isSubmittingAssign() || availableReplacements().length === 0">
+          {{ isSubmittingAssign() ? 'Dispatching...' : 'Confirm Assignment & Dispatch' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- =========================================================================
+     MODAL 3: CONFIRM VEHICLE HANDOVER
+     ========================================================================= -->
+<div class="modal-backdrop-custom animate-fade-in" *ngIf="isHandoverModalOpen()" (click)="isHandoverModalOpen.set(false)">
+  <div class="modal-card-custom" (click)="$event.stopPropagation()" style="max-width: 580px;">
+    <div class="modal-header-custom">
+      <div>
+        <h3>Confirm Vehicle Handover &amp; Recovery</h3>
+        <p class="modal-subtitle">Exchange keys, record odometers, update booking with replacement car, and close SOS case.</p>
+      </div>
+      <button type="button" class="btn-close-modal" (click)="isHandoverModalOpen.set(false)">✕</button>
     </div>
+
+    <form (submit)="$event.preventDefault(); confirmHandover()" class="modal-body-custom">
+      <div class="modal-form-grid mb-3">
+        <div class="form-group">
+          <label class="modal-form-label">Replacement Vehicle Odometer (km)</label>
+          <input
+            type="number"
+            class="modal-form-input"
+            [(ngModel)]="replacementOdo"
+            name="rOdo"
+            placeholder="e.g. 14250">
+        </div>
+
+        <div class="form-group">
+          <label class="modal-form-label">Broken Vehicle Recovery Odometer (km)</label>
+          <input
+            type="number"
+            class="modal-form-input"
+            [(ngModel)]="brokenOdo"
+            name="bOdo"
+            placeholder="e.g. 28910">
+        </div>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="modal-form-label">Broken Vehicle Transport Destination *</label>
+        <input
+          type="text"
+          class="modal-form-input"
+          [(ngModel)]="brokenDestination"
+          name="dest"
+          placeholder="e.g. Authorized Dealership Service Center"
+          required>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="modal-form-label">Handover Confirmation Remarks</label>
+        <textarea
+          class="modal-form-textarea"
+          rows="2"
+          [(ngModel)]="handoverNotes"
+          name="hNotes"
+          placeholder="Customer inspected replacement car. Keys exchanged on highway shoulder."></textarea>
+      </div>
+
+      <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-outline" (click)="isHandoverModalOpen.set(false)" [disabled]="isSubmittingHandover()">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-success" [disabled]="isSubmittingHandover()">
+          {{ isSubmittingHandover() ? 'Completing Handover...' : 'Confirm Handover & Close SOS Case' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- =========================================================================
+     MODAL 4: PROCESS OUT-OF-RANGE REFUND & COMPENSATION
+     ========================================================================= -->
+<div class="modal-backdrop-custom animate-fade-in" *ngIf="isRefundModalOpen()" (click)="isRefundModalOpen.set(false)">
+  <div class="modal-card-custom" (click)="$event.stopPropagation()" style="max-width: 580px;">
+    <div class="modal-header-custom">
+      <div>
+        <h3>Process Out-of-Range Refund &amp; Compensation</h3>
+        <p class="modal-subtitle">Credit customer for remaining rental days and inconvenience compensation.</p>
+      </div>
+      <button type="button" class="btn-close-modal" (click)="isRefundModalOpen.set(false)">✕</button>
+    </div>
+
+    <form (submit)="$event.preventDefault(); confirmRefund()" class="modal-body-custom">
+      <div class="modal-form-grid mb-3">
+        <div class="form-group">
+          <label class="modal-form-label">Unused Rental Refund (₹) *</label>
+          <input
+            type="number"
+            class="modal-form-input"
+            [(ngModel)]="rentalRefundAmount"
+            name="rentRef"
+            min="0"
+            required>
+        </div>
+
+        <div class="form-group">
+          <label class="modal-form-label">Inconvenience Allowance (₹) *</label>
+          <input
+            type="number"
+            class="modal-form-input"
+            [(ngModel)]="compensationAmount"
+            name="compAmt"
+            min="0"
+            required>
+        </div>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="modal-form-label">Bank / Razorpay Transaction Reference (UTR) *</label>
+        <input
+          type="text"
+          class="modal-form-input font-mono"
+          [(ngModel)]="txnRef"
+          name="txn"
+          placeholder="e.g. UTR-HDFC-9928172910"
+          required>
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="modal-form-label">Customer Communication Notes *</label>
+        <textarea
+          class="modal-form-textarea"
+          rows="3"
+          [(ngModel)]="communicationNotes"
+          name="cNotes"
+          placeholder="Summary of phone call with customer detailing the refund calculation and payment reference."
+          required></textarea>
+      </div>
+
+      <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-outline" (click)="isRefundModalOpen.set(false)" [disabled]="isSubmittingRefund()">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-danger" [disabled]="isSubmittingRefund()">
+          {{ isSubmittingRefund() ? 'Processing Refund...' : 'Credit Refund & Close Case' }}
+        </button>
+      </div>
+    </form>
   </div>
 </div>

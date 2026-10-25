@@ -1,0 +1,350 @@
+<div class="sos-tracker-wrapper">
+  <!-- Top Emergency Alert Ribbon -->
+  <div class="emergency-safety-ribbon">
+    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <span class="pulse-icon">🚨</span>
+        <strong>24/7 Highway Emergency Response Active</strong>
+        <span class="text-muted d-none d-md-inline">&bull; Keep vehicle hazard lights on and remain behind highway guard rails.</span>
+      </div>
+      <div class="emergency-helplines">
+        <a href="tel:1033" class="helpline-chip" title="National Highway Patrol Helpline">📞 NHAI: 1033</a>
+        <a href="tel:112" class="helpline-chip" title="National Emergency Helpline">🛡️ Emergency: 112</a>
+        <a href="tel:+919820011001" class="helpline-chip highlight" title="DriveMate Central Emergency Desk">DriveMate SOS: +91 98200 11001</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container py-4">
+    <!-- Back / Navigation Bar -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <a routerLink="/my-bookings" class="btn-back-link">
+        &larr; Back to My Bookings
+      </a>
+      <span class="live-indicator">
+        <span class="live-dot"></span> Live Telemetry Active
+      </span>
+    </div>
+
+    <!-- Loading State -->
+    <div class="loading-state-card" *ngIf="isLoading()">
+      <div class="spinner-loader"></div>
+      <h3>Connecting to DriveMate Highway Telemetry...</h3>
+      <p class="text-muted">Fetching real-time patrol dispatch status and distance coordinates.</p>
+    </div>
+
+    <!-- Error State -->
+    <div class="error-state-card" *ngIf="!isLoading() && errorMessage()">
+      <span class="error-icon">⚠️</span>
+      <h3>SOS Case Record Not Found</h3>
+      <p>{{ errorMessage() }}</p>
+      <a routerLink="/support" class="btn btn-primary mt-3">Go to 24/7 Support Desk</a>
+    </div>
+
+    <!-- Loaded Content View -->
+    <div *ngIf="!isLoading() && dispatch()" class="tracker-content animate-fade-in">
+      <!-- HERO DOSSIER CARD -->
+      <div class="tracker-hero-card">
+        <div class="hero-header-flex">
+          <div>
+            <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+              <span class="ticket-code-badge">{{ dispatch()!.ticket_number }}</span>
+
+              <!-- Zone Badge -->
+              <span class="zone-pill" [ngClass]="'zone-' + dispatch()!.coverage_zone">
+                <ng-container [ngSwitch]="dispatch()!.coverage_zone">
+                  <span *ngSwitchCase="'standard'">🟢 Standard Coverage (0–50 km)</span>
+                  <span *ngSwitchCase="'buffer'">🟡 Buffer Zone Review (50–60 km)</span>
+                  <span *ngSwitchCase="'out_of_range'">🔴 Out of Range (&gt;60 km)</span>
+                  <span *ngSwitchDefault>🔵 Manual Verification Pending</span>
+                </ng-container>
+              </span>
+
+              <!-- Case Status Pill -->
+              <span class="status-badge" [ngClass]="'status-' + dispatch()!.case_status">
+                {{ dispatch()!.case_status | uppercase }}
+              </span>
+            </div>
+
+            <h1 class="incident-title">
+              {{ dispatch()!.incident_type | uppercase }} &bull; Roadside Emergency Assistance
+            </h1>
+            <p class="incident-location-txt">
+              📍 <strong>{{ dispatch()!.location_address || dispatch()!.location_description }}</strong>
+              <span *ngIf="dispatch()!.branch"> &bull; Nearest Assistance Hub: <strong>{{ dispatch()!.branch.branch_name }}</strong> ({{ dispatch()!.distance_km }} km away)</span>
+            </p>
+          </div>
+
+          <div class="hero-actions-col">
+            <a
+              *ngIf="dispatch()!.gps_latitude && dispatch()!.gps_longitude"
+              [href]="'https://www.google.com/maps/search/?api=1&query=' + dispatch()!.gps_latitude + ',' + dispatch()!.gps_longitude"
+              target="_blank"
+              class="btn-maps-link">
+              <span>🗺️ Open GPS in Google Maps ↗</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- VISUAL PROGRESS STEPPER -->
+        <div class="tracker-stepper-wrap mt-4">
+          <div class="stepper-track">
+            <!-- STEP 1 -->
+            <div class="step-node" [class.completed]="getStepIndex(dispatch()!) >= 1" [class.active]="getStepIndex(dispatch()!) === 1">
+              <div class="node-circle">1</div>
+              <div class="node-label">SOS Raised</div>
+              <div class="node-sub">Incident logged</div>
+            </div>
+
+            <!-- STEP 2 -->
+            <div class="step-node" [class.completed]="getStepIndex(dispatch()!) >= 2" [class.active]="getStepIndex(dispatch()!) === 2">
+              <div class="node-circle">2</div>
+              <div class="node-label">
+                {{ dispatch()!.coverage_zone === 'out_of_range' ? 'Outside Area' : 'Distance Verified' }}
+              </div>
+              <div class="node-sub">{{ dispatch()!.distance_km }} km from Hub</div>
+            </div>
+
+            <!-- STEP 3 -->
+            <div class="step-node" [class.completed]="getStepIndex(dispatch()!) >= 3" [class.active]="getStepIndex(dispatch()!) === 3">
+              <div class="node-circle">3</div>
+              <div class="node-label">
+                {{ dispatch()!.coverage_zone === 'out_of_range' ? 'Refund Review' : 'Patrol Dispatched' }}
+              </div>
+              <div class="node-sub">
+                {{ dispatch()!.coverage_zone === 'out_of_range' ? 'Policy processing' : (dispatch()!.replacement_details.assigned_employee_name ? 'En route' : 'Assigning crew') }}
+              </div>
+            </div>
+
+            <!-- STEP 4 -->
+            <div class="step-node" [class.completed]="getStepIndex(dispatch()!) >= 4" [class.active]="getStepIndex(dispatch()!) === 4">
+              <div class="node-circle">4</div>
+              <div class="node-label">
+                {{ dispatch()!.coverage_zone === 'out_of_range' ? 'Refund Credited' : 'Arrived On Scene' }}
+              </div>
+              <div class="node-sub">
+                {{ dispatch()!.coverage_zone === 'out_of_range' ? 'UTR issued' : 'Exchange prep' }}
+              </div>
+            </div>
+
+            <!-- STEP 5 -->
+            <div class="step-node" [class.completed]="getStepIndex(dispatch()!) >= 5" [class.active]="getStepIndex(dispatch()!) === 5">
+              <div class="node-circle">5</div>
+              <div class="node-label">Resolved &amp; Safe</div>
+              <div class="node-sub">Journey resumed</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN DETAILS GRID (2 COLUMNS) -->
+      <div class="tracker-grid mt-4">
+        <!-- LEFT COLUMN: Dynamic Assistance Stage Card & Replacement Unit -->
+        <div class="tracker-col-main">
+
+          <!-- 1. BUFFER ZONE REVIEW NOTICE (IF IN BUFFER REVIEW) -->
+          <div class="info-banner buffer-banner" *ngIf="dispatch()!.coverage_zone === 'buffer' && dispatch()!.case_status === 'review_pending'">
+            <div class="banner-icon">🟡</div>
+            <div>
+              <h4>Buffer Zone Availability Review (50–60 km)</h4>
+              <p>Your breakdown is located {{ dispatch()!.distance_km }} km from {{ dispatch()!.branch?.branch_name || 'the hub' }}. Our operations controller is actively checking employee availability, travel time, and replacement inventory to approve roadside replacement.</p>
+            </div>
+          </div>
+
+          <!-- 2. MANUAL VERIFICATION NOTICE (IF GPS UNAVAILABLE) -->
+          <div class="info-banner manual-banner" *ngIf="dispatch()!.coverage_zone === 'manual_verification' && dispatch()!.case_status === 'review_pending'">
+            <div class="banner-icon">🔵</div>
+            <div>
+              <h4>Location Under Manual Operations Verification</h4>
+              <p>GPS coordinates were not available. Our operations team is cross-referencing your highway milestone (<em>"{{ dispatch()!.location_address || dispatch()!.location_description }}"</em>) against expressway markers to coordinate immediate dispatch.</p>
+            </div>
+          </div>
+
+          <!-- 3. ASSIGNED PATROL & MECHANIC CONTACT CARD -->
+          <div class="detail-card patrol-card" *ngIf="dispatch()!.replacement_details.assigned_employee_name">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <h3>👨‍🔧 Dispatched Highway Patrol Unit</h3>
+              <span class="badge badge-success">EN ROUTE</span>
+            </div>
+            <div class="card-body">
+              <div class="patrol-profile-flex">
+                <div class="patrol-avatar">🚗💨</div>
+                <div class="patrol-info">
+                  <h4>{{ dispatch()!.replacement_details.assigned_employee_name }}</h4>
+                  <p class="text-muted mb-1">DriveMate Certified Field Technician &amp; Recovery Patrol</p>
+                  <p class="patrol-phone">
+                    📞 <a [href]="'tel:' + dispatch()!.replacement_details.assigned_employee_phone">{{ dispatch()!.replacement_details.assigned_employee_phone }}</a>
+                  </p>
+                </div>
+                <div class="patrol-eta-box">
+                  <span class="eta-lbl">ESTIMATED ARRIVAL</span>
+                  <span class="eta-val">~{{ dispatch()!.replacement_details.estimated_arrival_minutes || 45 }} MINS</span>
+                  <small class="text-muted">{{ dispatch()!.replacement_details.estimated_arrival_time | date:'shortTime' }}</small>
+                </div>
+              </div>
+
+              <div class="d-flex gap-2 mt-3 flex-wrap">
+                <a [href]="'tel:' + dispatch()!.replacement_details.assigned_employee_phone" class="btn btn-primary btn-call">
+                  📞 Call Patrol Directly
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. REPLACEMENT VEHICLE ALLOCATION CARD -->
+          <div class="detail-card" *ngIf="dispatch()!.replacement_vehicle">
+            <div class="card-header">
+              <h3>🚙 Replacement Vehicle Assigned</h3>
+            </div>
+            <div class="card-body">
+              <div class="vehicle-exchange-card">
+                <div class="veh-specs-col">
+                  <h4>{{ dispatch()!.replacement_vehicle.model_name }}</h4>
+                  <div class="d-flex gap-2 flex-wrap mt-1">
+                    <span class="spec-pill">Plate: <strong>{{ dispatch()!.replacement_vehicle.license_plate_number }}</strong></span>
+                    <span class="spec-pill">Seating: <strong>{{ dispatch()!.replacement_vehicle.seating_capacity }} Seater</strong></span>
+                    <span class="spec-pill">Color: <strong>{{ dispatch()!.replacement_vehicle.color }}</strong></span>
+                    <span class="spec-pill">Fuel: <strong>{{ dispatch()!.replacement_vehicle.fuel_level_percentage }}%</strong></span>
+                  </div>
+                  <p class="text-muted small mt-2">
+                    Upon arrival, employee will inspect odometers, transfer your keys and belongings, and update your active booking so you can resume your journey without interruption.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. HANDOVER RESOLUTION CARD (WHEN HANDOVER COMPLETED) -->
+          <div class="detail-card handover-success-card" *ngIf="dispatch()!.handover_details?.completed_at">
+            <div class="card-header bg-green-light">
+              <h3 class="text-green">✓ Vehicle Exchange &amp; Handover Completed</h3>
+            </div>
+            <div class="card-body">
+              <p>The replacement vehicle has been officially handed over to you. Your active rental booking has been automatically updated with the new vehicle.</p>
+              <div class="specs-grid-2 mt-2">
+                <div>
+                  <span class="text-muted small">Broken Vehicle Destination:</span>
+                  <br><strong>{{ dispatch()!.handover_details.broken_vehicle_destination || 'Authorized Service Garage' }}</strong>
+                </div>
+                <div>
+                  <span class="text-muted small">Handover Completed At:</span>
+                  <br><strong>{{ dispatch()!.handover_details.completed_at | date:'dd MMM yyyy, hh:mm a' }}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. OUT OF RANGE REFUND RESOLUTION CARD (WHEN >60 KM) -->
+          <div class="detail-card refund-card" *ngIf="dispatch()!.coverage_zone === 'out_of_range'">
+            <div class="card-header">
+              <h3>💳 Out-of-Range Resolution &amp; Compensation Policy</h3>
+            </div>
+            <div class="card-body">
+              <p class="text-muted">Because your location ({{ dispatch()!.distance_km }} km) is outside the 60 km roadside assistance radius, DriveMate provides an immediate refund for unused rental duration along with an inconvenience compensation credit.</p>
+
+              <div class="refund-breakdown-box mt-3" *ngIf="dispatch()!.refund_details?.status === 'processed'">
+                <div class="d-flex justify-content-between mb-2">
+                  <span>Unused Rental Refund:</span>
+                  <strong>₹{{ dispatch()!.refund_details.rental_refund_amount | number }}</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                  <span>Inconvenience Compensation:</span>
+                  <strong>₹{{ dispatch()!.refund_details.compensation_amount | number }}</strong>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between font-weight-bold" style="font-size: 1.1rem;">
+                  <span>Total Amount Credited:</span>
+                  <span class="text-green">₹{{ dispatch()!.refund_details.total_refund_amount | number }}</span>
+                </div>
+                <div class="mt-2 text-muted small">
+                  Reference: <code>{{ dispatch()!.refund_details.transaction_reference }}</code> &bull; Credited on {{ dispatch()!.refund_details.processed_at | date:'mediumDate' }}
+                </div>
+              </div>
+
+              <div class="alert alert-warning mt-3" *ngIf="dispatch()!.refund_details?.status === 'pending'">
+                ⏳ <strong>Refund Under Finance Review:</strong> Operations has authorized the reimbursement and our finance desk is processing the credit to your source account.
+              </div>
+            </div>
+          </div>
+
+          <!-- 7. RECORDED AUDIT TIMELINE HISTORY -->
+          <div class="detail-card mt-3">
+            <div class="card-header">
+              <h3>📜 Recorded Incident History &amp; Decision Audit Log</h3>
+            </div>
+            <div class="card-body">
+              <div class="timeline-container">
+                <div class="timeline-item" *ngFor="let item of dispatch()!.timeline; trackBy: trackByIndex">
+                  <div class="timeline-dot"></div>
+                  <div class="timeline-content">
+                    <div class="d-flex justify-content-between align-items-baseline">
+                      <strong class="timeline-title">{{ item.title }}</strong>
+                      <span class="timeline-time">{{ item.timestamp | date:'shortTime' }}</span>
+                    </div>
+                    <p class="timeline-desc">{{ item.description }}</p>
+                    <span class="timeline-author text-muted small">Logged by: {{ item.performed_by }} &bull; {{ item.timestamp | date:'dd MMM yyyy' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Broken Vehicle Specs, Driver Info & Safety Rules -->
+        <div class="tracker-col-sidebar">
+          <!-- Broken Vehicle Involved -->
+          <div class="detail-card">
+            <div class="card-header">
+              <h3>🚗 Breakdown Vehicle</h3>
+            </div>
+            <div class="card-body">
+              <div *ngIf="dispatch()!.broken_vehicle">
+                <h4>{{ dispatch()!.broken_vehicle.model_name }}</h4>
+                <div class="plate-code-pill mt-1">{{ dispatch()!.broken_vehicle.license_plate_number }}</div>
+                <div class="mt-2 text-muted small">
+                  <div>Seating: {{ dispatch()!.broken_vehicle.seating_capacity }} Seater</div>
+                  <div>Color: {{ dispatch()!.broken_vehicle.color }}</div>
+                </div>
+              </div>
+              <div *ngIf="!dispatch()!.broken_vehicle" class="text-muted">
+                {{ dispatch()!.incident_type | uppercase }} reported for rental booking.
+              </div>
+
+              <div class="mt-3 pt-2 border-top">
+                <span class="data-lbl">Driver's Breakdown Remarks:</span>
+                <p class="font-italic text-muted mt-1 small">"{{ dispatch()!.incident_description || 'No additional remarks provided' }}"</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Highway Safety Protocols -->
+          <div class="detail-card safety-protocol-card">
+            <div class="card-header">
+              <h3>⚠️ Highway Safety Protocols</h3>
+            </div>
+            <div class="card-body">
+              <ul class="safety-checklist">
+                <li>
+                  <span class="check-icon">✓</span>
+                  <div><strong>Hazard Warning Lights:</strong> Turn hazard blinkers on immediately.</div>
+                </li>
+                <li>
+                  <span class="check-icon">✓</span>
+                  <div><strong>Hard Shoulder Safety:</strong> Park as far left as possible away from moving expressway traffic.</div>
+                </li>
+                <li>
+                  <span class="check-icon">✓</span>
+                  <div><strong>Remain Behind Guard Rail:</strong> Do not stand in the vehicle blind spot or lane edge.</div>
+                </li>
+                <li>
+                  <span class="check-icon">✓</span>
+                  <div><strong>Reflective Warning Triangle:</strong> If safe, place warning triangle 50m behind vehicle.</div>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
