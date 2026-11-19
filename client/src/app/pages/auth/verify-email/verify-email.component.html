@@ -10,19 +10,26 @@
       </a>
       
       <div class="mail-icon-circle animate-pulse">
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg *ngIf="!isAlreadyVerified()" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
           <polyline points="22,6 12,13 2,6"></polyline>
         </svg>
+        <svg *ngIf="isAlreadyVerified()" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
       </div>
 
-      <h1 class="auth-title">Verify Your Email Address</h1>
+      <h1 class="auth-title">
+        {{ isAlreadyVerified() ? 'Email Address Verified' : 'Verify Your Email Address' }}
+      </h1>
       <p class="auth-subtitle">
-        We sent a 6-digit verification code to:
+        {{ isAlreadyVerified() 
+           ? 'Your DriveMate account is active and verified for self-drive bookings.' 
+           : 'We sent a 6-digit verification code to:' }}
       </p>
-      <div class="email-display-pill">
+      <div class="email-display-pill" *ngIf="email()">
         <span>📧</span>
-        <strong>{{ email() || 'your registered email' }}</strong>
+        <strong>{{ email() }}</strong>
       </div>
     </div>
 
@@ -37,14 +44,29 @@
       <span>{{ successMessage() }}</span>
     </div>
 
+    <!-- Already Verified State -->
+    <div *ngIf="isAlreadyVerified()" class="already-verified-box animate-fade-in text-center" style="margin-top: 1.5rem;">
+      <p style="color: var(--forest-green); font-size: 0.95rem; margin-bottom: 1.5rem;">
+        Your identity is confirmed. You can now access your profile, complete your KYC licence verification, and book vehicles.
+      </p>
+      <div style="display: flex; gap: 0.75rem; flex-direction: column;">
+        <a routerLink="/profile" class="btn btn-primary btn-block">
+          Go to My Profile & Account &rarr;
+        </a>
+        <a routerLink="/fleet" class="btn btn-secondary btn-block">
+          Browse Self-Drive Fleet
+        </a>
+      </div>
+    </div>
+
     <!-- Auto-Verifying State -->
-    <div *ngIf="isVerifyingAuto()" class="verifying-state text-center">
+    <div *ngIf="isVerifyingAuto() && !isAlreadyVerified()" class="verifying-state text-center">
       <div class="spinner-circle"></div>
       <p class="verifying-text">Validating your email verification link...</p>
     </div>
 
     <!-- 6-Digit OTP Form -->
-    <form *ngIf="!isVerifyingAuto()" class="auth-form" (submit)="$event.preventDefault(); submitCode()">
+    <form *ngIf="!isVerifyingAuto() && !isAlreadyVerified()" class="auth-form" (submit)="$event.preventDefault(); submitCode()">
       <div class="otp-inputs-grid" (paste)="onPaste($event)">
         <input
           type="text"

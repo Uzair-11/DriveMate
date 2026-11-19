@@ -13,6 +13,17 @@ let PORT = parseInt(process.env.PORT, 10) || 5000;
 connectDB();
 
 // Middleware
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
 app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
@@ -43,6 +54,24 @@ app.get('/api/health', (req, res) => {
     status: 'online',
     brand: 'DriveMate',
     timestamp: new Date().toISOString()
+  });
+});
+
+// 404 Route Handler
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `API endpoint '${req.method} ${req.originalUrl}' not found on DriveMate server.`
+  });
+});
+
+// Centralized Global Error Handler
+app.use((err, req, res, next) => {
+  console.error('[DriveMate API Server Error]:', err);
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({
+    success: false,
+    message: process.env.NODE_ENV === 'production' ? 'Internal server error occurred.' : (err.message || 'Internal server error.')
   });
 });
 

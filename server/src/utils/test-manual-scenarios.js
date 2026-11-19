@@ -44,8 +44,9 @@ function request(method, path, body = null, headers = {}) {
 
 async function runManualTestCases() {
   const mongoose = require('mongoose');
+  const path = require('path');
   const dotenv = require('dotenv');
-  dotenv.config();
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
   await mongoose.connect(process.env.MONGODB_URI);
   const { PackageBooking, Vehicle, VehicleModel, Branch, RoadsideEmergencyDispatch } = require('../models');
 

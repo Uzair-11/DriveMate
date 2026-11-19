@@ -1,7 +1,8 @@
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'drivemate_jwt_secret_dev_key_2026';
+const isProduction = process.env.NODE_ENV === 'production';
+const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : 'drivemate_jwt_secret_dev_key_2026');
 
 exports.protect = async (req, res, next) => {
   let token;

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
 export interface VehicleCategoryItem {
   id: string;
@@ -92,7 +93,7 @@ export type ScenicRoute = any;
 export class FleetService {
   private http = inject(HttpClient);
   private authService = inject(AuthService);
-  private apiUrl = 'http://localhost:5000/api/fleet';
+  private apiUrl = `${environment.apiUrl}/fleet`;
 
   private getAuthHeaders(): HttpHeaders {
     let token = this.authService.token();

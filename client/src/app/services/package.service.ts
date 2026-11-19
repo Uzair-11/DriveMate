@@ -3,6 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
 export interface PackageSummary {
   id: string;
@@ -82,8 +83,8 @@ export interface PackageDetailData extends PackageSummary {
 export class PackageService {
   private http = inject(HttpClient);
   private authService = inject(AuthService);
-  private apiUrl = 'http://localhost:5000/api/packages';
-  private branchUrl = 'http://localhost:5000/api/branches';
+  private apiUrl = `${environment.apiUrl}/packages`;
+  private branchUrl = `${environment.apiUrl}/branches`;
 
   private getAuthHeaders(): HttpHeaders {
     let token = this.authService.token();

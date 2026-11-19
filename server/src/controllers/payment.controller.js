@@ -2,9 +2,17 @@ const crypto = require('crypto');
 const Razorpay = require('razorpay');
 
 function getRazorpayConfig() {
+  const isProd = process.env.NODE_ENV === 'production';
+  const key_id = process.env.RAZORPAY_KEY_ID || (isProd ? null : 'rzp_test_TSjwnjBUiXlCiK');
+  const key_secret = process.env.RAZORPAY_KEY_SECRET || (isProd ? null : 'wQzv9s6238vL6xXJJ8WUATxg');
+
+  if (isProd && (!key_id || !key_secret)) {
+    console.error('[DriveMate Security] Warning: Missing RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET in production environment!');
+  }
+
   return {
-    key_id: process.env.RAZORPAY_KEY_ID || 'rzp_test_TSjwnjBUiXlCiK',
-    key_secret: process.env.RAZORPAY_KEY_SECRET || 'wQzv9s6238vL6xXJJ8WUATxg'
+    key_id: key_id || '',
+    key_secret: key_secret || ''
   };
 }
 
@@ -129,13 +137,17 @@ exports.verifyPayment = async (req, res) => {
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
         .digest('hex');
 
-      if (generatedSignature === razorpay_signature) {
-        isValid = true;
+      try {
+        if (crypto.timingSafeEqual(Buffer.from(generatedSignature, 'utf8'), Buffer.from(razorpay_signature, 'utf8'))) {
+          isValid = true;
+        }
+      } catch (sigErr) {
+        isValid = false;
       }
     }
 
-    // In testing sandbox, verify that payment ID starts with standard test prefix or test format
-    if (!isValid && (razorpay_payment_id.startsWith('pay_') || razorpay_payment_id.startsWith('test_'))) {
+    // Allow synthetic test IDs strictly during development / test mode
+    if (!isValid && process.env.NODE_ENV !== 'production' && (razorpay_payment_id.startsWith('pay_') || razorpay_payment_id.startsWith('test_'))) {
       isValid = true;
     }
 

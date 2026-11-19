@@ -3,6 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
 export interface OwnerAnalytics {
   financials: {
@@ -193,7 +194,7 @@ export interface BranchPayload {
 export class OwnerService {
   private http = inject(HttpClient);
   private authService = inject(AuthService);
-  private apiUrl = 'http://localhost:5000/api/owner';
+  private apiUrl = `${environment.apiUrl}/owner`;
 
   private getAuthHeaders(): HttpHeaders {
     const token = this.authService.token();
@@ -524,7 +525,7 @@ export class OwnerService {
       Authorization: token ? `Bearer ${token}` : ''
     });
     return this.http.post<{ success: boolean; files: any[]; urls: string[] }>(
-      'http://localhost:5000/api/upload/photos',
+      `${environment.apiUrl}/upload/photos`,
       formData,
       { headers }
     );
@@ -532,7 +533,7 @@ export class OwnerService {
 
   uploadPhotoUrls(urls: string[]): Observable<{ success: boolean; files: Array<{ url: string; fileId?: string; name?: string }>; urls: string[] }> {
     return this.http.post<{ success: boolean; files: any[]; urls: string[] }>(
-      'http://localhost:5000/api/upload/urls',
+      `${environment.apiUrl}/upload/urls`,
       { urls },
       { headers: this.getAuthHeaders() }
     );
@@ -544,7 +545,7 @@ export class OwnerService {
       Authorization: token ? `Bearer ${token}` : ''
     });
     return this.http.post<{ success: boolean; url: string; fileId: string; name: string; docType: string; message: string }>(
-      'http://localhost:5000/api/upload/document',
+      `${environment.apiUrl}/upload/document`,
       formData,
       { headers }
     );

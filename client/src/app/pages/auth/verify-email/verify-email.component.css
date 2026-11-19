@@ -152,3 +152,11 @@
     gap: 0.4rem;
   }
 }
+
+.already-verified-box {
+  background: var(--bg-sand);
+  border: 1px solid var(--border-ochre);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+}
+

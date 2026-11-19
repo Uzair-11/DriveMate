@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export interface StaffHubResponse {
   success: boolean;
@@ -31,7 +32,7 @@ export interface StaffBookingsResponse {
 })
 export class StaffService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:5000/api/staff';
+  private apiUrl = `${environment.apiUrl}/staff`;
 
   private getAuthHeaders(): HttpHeaders {
     let token = '';

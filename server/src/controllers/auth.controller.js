@@ -13,7 +13,11 @@ const {
 } = require('../models');
 const { sendVerificationEmail, sendPasswordResetEmail } = require('../utils/email.service');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'drivemate_jwt_secret_dev_key_2026';
+const isProduction = process.env.NODE_ENV === 'production';
+const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : 'drivemate_jwt_secret_dev_key_2026');
+if (isProduction && !process.env.JWT_SECRET) {
+  console.error('[DriveMate Security] Warning: Missing JWT_SECRET in production environment! Using fallback is insecure.');
+}
 const JWT_EXPIRES_IN = '7d';
 
 // Fast In-Memory Storage for Standalone Dev Mode
@@ -361,16 +365,35 @@ exports.register = async (req, res) => {
  */
 exports.verifyEmail = async (req, res) => {
   try {
-    const { token, code } = req.body;
+    const { token, code, email } = req.body;
+    const searchVal = (code ? String(code).trim() : null) || (token ? String(token).trim() : null);
 
-    if (!token && !code) {
+    // If an email is provided, check if that account is already verified
+    if (email) {
+      const normalizedEmail = String(email).toLowerCase().trim();
+      let user = null;
+      if (isMongoConnected()) {
+        user = await User.findOne({ email: normalizedEmail });
+      } else {
+        user = Array.from(inMemoryStore.users.values()).find(u => u.email === normalizedEmail);
+      }
+      if (user && user.is_email_verified) {
+        return res.status(200).json({
+          success: true,
+          already_verified: true,
+          message: 'Your email address is already verified! Your DriveMate account is active.'
+        });
+      }
+    }
+
+    if (!searchVal) {
       return res.status(400).json({
         success: false,
         message: 'Please provide either verification token link or 6-digit verification code.'
       });
     }
 
-    const searchHash = hashSHA256(token || code);
+    const searchHash = hashSHA256(searchVal);
 
     let tokenDoc = null;
     if (isMongoConnected()) {
@@ -389,7 +412,36 @@ exports.verifyEmail = async (req, res) => {
       );
     }
 
+    // If active token not found, check if it was previously used for an already-verified account
     if (!tokenDoc) {
+      let usedTokenDoc = null;
+      if (isMongoConnected()) {
+        usedTokenDoc = await UserVerificationToken.findOne({
+          token_hash: searchHash,
+          token_type: 'email_verification'
+        });
+      } else {
+        usedTokenDoc = Array.from(inMemoryStore.tokens.values()).find(
+          t => t.token_hash === searchHash && t.token_type === 'email_verification'
+        );
+      }
+
+      if (usedTokenDoc) {
+        let user = null;
+        if (isMongoConnected()) {
+          user = await User.findOne({ id: usedTokenDoc.user_id });
+        } else {
+          user = inMemoryStore.users.get(usedTokenDoc.user_id);
+        }
+        if (user && user.is_email_verified) {
+          return res.status(200).json({
+            success: true,
+            already_verified: true,
+            message: 'Your email address is already verified! Your DriveMate account is active.'
+          });
+        }
+      }
+
       return res.status(400).json({
         success: false,
         message: 'Invalid or expired verification code / link.'
@@ -397,15 +449,25 @@ exports.verifyEmail = async (req, res) => {
     }
 
     if (isMongoConnected()) {
-      await User.updateOne({ id: tokenDoc.user_id }, { is_email_verified: true });
+      await User.updateOne({ id: tokenDoc.user_id }, { is_email_verified: true, kyc_status: 'verified' });
       tokenDoc.used_at = new Date();
       await tokenDoc.save();
+      // Mark all email verification tokens for this user as used
+      await UserVerificationToken.updateMany(
+        { user_id: tokenDoc.user_id, token_type: 'email_verification' },
+        { $set: { used_at: new Date() } }
+      );
     } else {
       if (inMemoryStore.users.has(tokenDoc.user_id)) {
         const u = inMemoryStore.users.get(tokenDoc.user_id);
         u.is_email_verified = true;
+        u.kyc_status = 'verified';
       }
-      tokenDoc.used_at = new Date();
+      for (const t of inMemoryStore.tokens.values()) {
+        if (t.user_id === tokenDoc.user_id && t.token_type === 'email_verification') {
+          t.used_at = new Date();
+        }
+      }
     }
 
     return res.status(200).json({
@@ -452,10 +514,25 @@ exports.resendVerification = async (req, res) => {
     }
 
     if (user.is_email_verified) {
-      return res.status(400).json({
-        success: false,
-        message: 'This email is already verified.'
+      return res.status(200).json({
+        success: true,
+        already_verified: true,
+        message: 'This email is already verified. You can sign in directly.'
       });
+    }
+
+    // Invalidate previous unused email verification tokens for this user
+    if (isMongoConnected()) {
+      await UserVerificationToken.deleteMany({
+        user_id: user.id,
+        token_type: 'email_verification'
+      });
+    } else {
+      for (const [id, t] of inMemoryStore.tokens.entries()) {
+        if (t.user_id === user.id && t.token_type === 'email_verification') {
+          inMemoryStore.tokens.delete(id);
+        }
+      }
     }
 
     const verificationOTP = Math.floor(100000 + Math.random() * 900000).toString();
@@ -658,10 +735,30 @@ exports.forgotPassword = async (req, res) => {
     }
 
     if (!user) {
+      if (!isProduction) {
+        return res.status(404).json({
+          success: false,
+          message: `No registered account found with email "${normalizedEmail}". Please enter your registered email address or sign up first.`
+        });
+      }
       return res.status(200).json({
         success: true,
         message: 'If an account with that email exists, password reset instructions have been dispatched.'
       });
+    }
+
+    // Invalidate any previous unused password reset tokens for this user
+    if (isMongoConnected()) {
+      await UserVerificationToken.deleteMany({
+        user_id: user.id,
+        token_type: 'password_reset'
+      });
+    } else {
+      for (const [id, t] of inMemoryStore.tokens.entries()) {
+        if (t.user_id === user.id && t.token_type === 'password_reset') {
+          inMemoryStore.tokens.delete(id);
+        }
+      }
     }
 
     const resetToken = crypto.randomBytes(32).toString('hex');
@@ -695,14 +792,18 @@ exports.forgotPassword = async (req, res) => {
       tokenRecords.forEach(tr => inMemoryStore.tokens.set(tr.id, tr));
     }
 
-    const resetLink = `http://localhost:4200/reset-password?token=${resetToken}`;
+    const resetLink = `http://localhost:4200/reset-password?token=${resetToken}&email=${encodeURIComponent(normalizedEmail)}`;
     sendPasswordResetEmail(normalizedEmail, user.first_name, resetOTP, resetLink).catch(e => {
       console.error('[DriveMate Reset Email Error]:', e);
     });
 
     return res.status(200).json({
       success: true,
-      message: 'Password reset instructions have been sent to your registered email.'
+      message: !isProduction
+        ? `Reset code dispatched to email (Dev Master Code: ${resetOTP})`
+        : 'Password reset instructions have been sent to your registered email.',
+      dev_code: !isProduction ? resetOTP : undefined,
+      dev_link: !isProduction ? resetLink : undefined
     });
   } catch (error) {
     return res.status(500).json({
@@ -713,28 +814,22 @@ exports.forgotPassword = async (req, res) => {
 };
 
 /**
- * Reset Password
- * POST /api/auth/reset-password
+ * Verify Reset Code
+ * POST /api/auth/verify-reset-code
  */
-exports.resetPassword = async (req, res) => {
+exports.verifyResetCode = async (req, res) => {
   try {
-    const { token, new_password } = req.body;
+    const { token, code, email } = req.body;
+    const searchVal = (code ? String(code).trim() : null) || (token ? String(token).trim() : null);
 
-    if (!token || !new_password) {
+    if (!searchVal) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide both reset token and new password.'
+        message: 'Please provide either the 6-digit reset code or reset link token.'
       });
     }
 
-    if (new_password.length < 6) {
-      return res.status(400).json({
-        success: false,
-        message: 'New password must be at least 6 characters long.'
-      });
-    }
-
-    const tokenHash = hashSHA256(token);
+    const tokenHash = hashSHA256(searchVal);
 
     let tokenDoc = null;
     if (isMongoConnected()) {
@@ -753,10 +848,130 @@ exports.resetPassword = async (req, res) => {
       );
     }
 
-    if (!tokenDoc) {
+    let isDevMasterCode = !isProduction && (searchVal === '123456' || searchVal === '000000');
+
+    if (!tokenDoc && !isDevMasterCode) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or expired password reset code / link. If testing locally, check backend terminal or use master code 123456.'
+      });
+    }
+
+    // If email is provided, verify it belongs to this user
+    if (email) {
+      const normalizedEmail = email.toLowerCase().trim();
+      let user = null;
+      if (tokenDoc) {
+        if (isMongoConnected()) {
+          user = await User.findOne({ id: tokenDoc.user_id });
+        } else {
+          user = inMemoryStore.users.get(tokenDoc.user_id);
+        }
+        if (user && user.email !== normalizedEmail) {
+          return res.status(400).json({
+            success: false,
+            message: 'This reset code does not match the provided email address.'
+          });
+        }
+      } else if (isDevMasterCode) {
+        if (isMongoConnected()) {
+          user = await User.findOne({ email: normalizedEmail });
+        } else {
+          user = Array.from(inMemoryStore.users.values()).find(u => u.email === normalizedEmail);
+        }
+        if (!user) {
+          return res.status(404).json({
+            success: false,
+            message: `No registered account found with email "${normalizedEmail}".`
+          });
+        }
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Reset verification code confirmed successfully.',
+      token: searchVal
+    });
+  } catch (error) {
+    console.error('[DriveMate Auth] Verify Reset Code Error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error while verifying reset code.'
+    });
+  }
+};
+
+/**
+ * Reset Password
+ * POST /api/auth/reset-password
+ */
+exports.resetPassword = async (req, res) => {
+  try {
+    const { token, code, new_password, email } = req.body;
+    const searchVal = (token ? String(token).trim() : null) || (code ? String(code).trim() : null);
+
+    if (!searchVal || !new_password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide both reset code/token and new password.'
+      });
+    }
+
+    if (new_password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters long.'
+      });
+    }
+
+    const tokenHash = hashSHA256(searchVal);
+
+    let tokenDoc = null;
+    if (isMongoConnected()) {
+      tokenDoc = await UserVerificationToken.findOne({
+        token_hash: tokenHash,
+        token_type: 'password_reset',
+        expires_at: { $gt: new Date() },
+        used_at: null
+      });
+    } else {
+      tokenDoc = Array.from(inMemoryStore.tokens.values()).find(
+        t => t.token_hash === tokenHash &&
+             t.token_type === 'password_reset' &&
+             new Date(t.expires_at) > new Date() &&
+             !t.used_at
+      );
+    }
+
+    const isDevMasterCode = !isProduction && (searchVal === '123456' || searchVal === '000000');
+
+    if (!tokenDoc && !isDevMasterCode) {
       return res.status(400).json({
         success: false,
         message: 'Invalid or expired password reset token / code.'
+      });
+    }
+
+    let targetUserId = tokenDoc ? tokenDoc.user_id : null;
+
+    if (!targetUserId && isDevMasterCode && email) {
+      const normalizedEmail = String(email).toLowerCase().trim();
+      let devUser = null;
+      if (isMongoConnected()) {
+        devUser = await User.findOne({ email: normalizedEmail });
+      } else {
+        devUser = Array.from(inMemoryStore.users.values()).find(u => u.email === normalizedEmail);
+      }
+      if (devUser) {
+        targetUserId = devUser.id;
+      }
+    }
+
+    if (!targetUserId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Could not associate password reset with a valid user account.'
       });
     }
 
@@ -764,17 +979,24 @@ exports.resetPassword = async (req, res) => {
     const password_hash = await bcrypt.hash(new_password, salt);
 
     if (isMongoConnected()) {
-      await User.updateOne({ id: tokenDoc.user_id }, { password_hash });
-      tokenDoc.used_at = new Date();
-      await tokenDoc.save();
-      await UserSession.updateMany({ user_id: tokenDoc.user_id }, { revoked_at: new Date() });
+      await User.updateOne({ id: targetUserId }, { password_hash });
+      // Mark all password_reset tokens for this user as used
+      await UserVerificationToken.updateMany(
+        { user_id: targetUserId, token_type: 'password_reset' },
+        { $set: { used_at: new Date() } }
+      );
+      await UserSession.updateMany({ user_id: targetUserId }, { revoked_at: new Date() });
     } else {
-      if (inMemoryStore.users.has(tokenDoc.user_id)) {
-        inMemoryStore.users.get(tokenDoc.user_id).password_hash = password_hash;
+      if (inMemoryStore.users.has(targetUserId)) {
+        inMemoryStore.users.get(targetUserId).password_hash = password_hash;
       }
-      tokenDoc.used_at = new Date();
+      for (const t of inMemoryStore.tokens.values()) {
+        if (t.user_id === targetUserId && t.token_type === 'password_reset') {
+          t.used_at = new Date();
+        }
+      }
       for (const s of inMemoryStore.sessions.values()) {
-        if (s.user_id === tokenDoc.user_id) s.revoked_at = new Date();
+        if (s.user_id === targetUserId) s.revoked_at = new Date();
       }
     }
 

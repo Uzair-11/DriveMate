@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
+import { environment } from '../../environments/environment';
 
 export interface BrandData {
   name: string;
@@ -50,7 +51,7 @@ export interface AboutPageData {
 })
 export class AboutService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:5000/api/about';
+  private apiUrl = `${environment.apiUrl}/about`;
 
   private defaultData: AboutPageData = {
     brand: {

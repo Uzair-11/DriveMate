@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
 export interface RazorpayOrderResponse {
   success: boolean;
@@ -39,7 +40,7 @@ declare const Razorpay: any;
 export class PaymentService {
   private http = inject(HttpClient);
   private authService = inject(AuthService);
-  private apiUrl = 'http://localhost:5000/api/payments';
+  private apiUrl = `${environment.apiUrl}/payments`;
   readonly defaultKeyId = 'rzp_test_TSjwnjBUiXlCiK';
 
   private getAuthHeaders(): HttpHeaders {
@@ -128,14 +129,24 @@ export class PaymentService {
       const prefillEmail = options.prefill?.email || currentUser?.email || '';
       const prefillContact = options.prefill?.contact || currentUser?.phone_number || '';
 
+      // Omit synthetic/fallback orders from official Razorpay options because Razorpay rejects them with network/fetch errors
+      const isSyntheticOrder = options.order_id?.startsWith('order_test_');
+      const orderIdForRzp = isSyntheticOrder ? undefined : (options.order_id || undefined);
+
+      // Avoid Private Network Access (PNA) CORS loopback block:
+      // When running on localhost, passing a relative or localhost image triggers Chrome's PNA block
+      // because the public origin (https://api.razorpay.com) is forbidden from accessing localhost:4200.
+      const isLocalhost = typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
       const rzpOptions: any = {
         key: activeKey,
         amount: Math.round(options.amount * 100), // in paise
         currency: 'INR',
         name: 'DriveMate India',
         description: options.description || 'Self-Drive Vehicle Rental & Security Deposit',
-        image: '/logo/logo-icon-transparent.svg',
-        order_id: options.order_id || undefined,
+        image: isLocalhost ? undefined : 'https://ik.imagekit.io/Shaikh11/drivemate/brand/logo.png',
+        order_id: orderIdForRzp,
         prefill: {
           name: prefillName,
           email: prefillEmail,
@@ -170,12 +181,35 @@ export class PaymentService {
         const RazorpayClass = (window as any).Razorpay;
         const rzp = new RazorpayClass(rzpOptions);
         rzp.on('payment.failed', (resp: any) => {
-          reject(new Error(resp.error?.description || 'Payment transaction failed.'));
+          const desc = resp.error?.description || 'Payment transaction failed.';
+          if (desc.toLowerCase().includes('failed to fetch') || desc.toLowerCase().includes('network')) {
+            reject(new Error('Unable to connect to Razorpay payment gateway (Failed to fetch). An ad-blocker (e.g. Brave Shield, uBlock Origin) or network firewall may be blocking api.razorpay.com.'));
+          } else {
+            reject(new Error(desc));
+          }
         });
         rzp.open();
       } catch (err: any) {
-        reject(new Error(err?.message || 'Error opening Razorpay payment checkout.'));
+        const msg = err?.message || 'Error opening Razorpay payment checkout.';
+        if (msg.toLowerCase().includes('failed to fetch')) {
+          reject(new Error('Unable to connect to Razorpay payment gateway (Failed to fetch). An ad-blocker (e.g. Brave Shield, uBlock Origin) or network firewall may be blocking api.razorpay.com.'));
+        } else {
+          reject(new Error(msg));
+        }
       }
     });
+  }
+
+  /**
+   * Instant Sandbox Test Payment for Local / Development / Ad-Blocker Fallback
+   */
+  async simulateTestPayment(options: RazorpayCheckoutOptions): Promise<RazorpaySuccessResponse> {
+    const ts = Date.now();
+    const hex = Math.random().toString(36).substring(2, 10);
+    return {
+      razorpay_payment_id: `pay_test_${ts}_${hex}`,
+      razorpay_order_id: options.order_id || `order_test_${ts}`,
+      razorpay_signature: `sig_sandbox_valid_${ts}_${hex}`
+    };
   }
 }

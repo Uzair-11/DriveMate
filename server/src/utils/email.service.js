@@ -10,9 +10,9 @@ const createTransporter = () => {
         user: cleanUser,
         pass: cleanPass
       },
-      connectionTimeout: 4000,
-      greetingTimeout: 4000,
-      socketTimeout: 4000
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 10000
     });
   }
   return null;
@@ -75,7 +75,7 @@ exports.sendVerificationEmail = async (toEmail, userName, verificationCode, veri
     };
 
     const sendPromise = transporter.sendMail(mailOptions);
-    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('SMTP Timeout')), 3500));
+    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('SMTP Timeout')), 12000));
     const info = await Promise.race([sendPromise, timeoutPromise]);
 
     console.log('[DriveMate Email] Verification email dispatched successfully:', info?.messageId);
@@ -143,7 +143,7 @@ exports.sendPasswordResetEmail = async (toEmail, userName, resetCode, resetLink)
     };
 
     const sendPromise = transporter.sendMail(mailOptions);
-    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('SMTP Timeout')), 3500));
+    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('SMTP Timeout')), 12000));
     const info = await Promise.race([sendPromise, timeoutPromise]);
 
     console.log('[DriveMate Email] Password reset email dispatched successfully:', info?.messageId);

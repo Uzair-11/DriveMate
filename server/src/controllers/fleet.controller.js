@@ -1226,8 +1226,8 @@ exports.confirmBooking = async (req, res) => {
         isValid = false;
       }
     }
-    // Allow synthetic test sandbox ids
-    if (!isValid && payId && (payId.startsWith('pay_') || payId.startsWith('test_'))) {
+    // Allow synthetic test sandbox ids strictly during development / test mode
+    if (!isValid && process.env.NODE_ENV !== 'production' && payId && (payId.startsWith('pay_') || payId.startsWith('test_'))) {
       isValid = true;
     }
     if (!isValid) {

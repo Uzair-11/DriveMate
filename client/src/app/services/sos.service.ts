@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export interface ActiveRentalResponse {
   success: boolean;
@@ -99,7 +100,7 @@ export interface SosDispatchData {
 })
 export class SosService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:5000/api/sos';
+  private apiUrl = `${environment.apiUrl}/sos`;
 
   private getAuthHeaders() {
     let token = '';

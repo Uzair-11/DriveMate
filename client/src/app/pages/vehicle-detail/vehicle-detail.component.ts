@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { FleetService, VehicleModelItem, HubItem, FleetAddOnItem } from '../../services/fleet.service';
 import { AuthService } from '../../services/auth.service';
 import { PaymentService } from '../../services/payment.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-vehicle-detail',
@@ -744,7 +745,7 @@ export class VehicleDetailComponent implements OnInit, OnDestroy {
     });
 
     this.http.post<{ success: boolean; url: string; message: string }>(
-      'http://localhost:5000/api/upload/document',
+      `${environment.apiUrl}/upload/document`,
       formData,
       { headers }
     ).subscribe({
@@ -785,7 +786,7 @@ export class VehicleDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  async handleBookingSubmit(): Promise<void> {
+  async handleBookingSubmit(useSandbox: boolean = false): Promise<void> {
     if (!this.authService.isLoggedIn()) {
       const vId = this.vehicleId();
       this.router.navigate(['/login'], { queryParams: { returnUrl: `/fleet/${vId}` } });
@@ -841,38 +842,51 @@ export class VehicleDetailComponent implements OnInit, OnDestroy {
       const authoritativeTotal = holdRes.pricing?.grand_total || this.grandTotal();
       const razorpayOrderId = holdRes.razorpay?.order_id;
 
-      // 2. Launch Razorpay Standard Checkout Popup using authoritative server-held order
+      // 2. Launch Razorpay Standard Checkout Popup using authoritative server-held order, or Instant Sandbox
       let paymentResponse: any;
-      try {
-        paymentResponse = await this.paymentService.launchRazorpayCheckout({
+      if (useSandbox) {
+        paymentResponse = await this.paymentService.simulateTestPayment({
           amount: authoritativeTotal,
-          description: `Self-Drive Rental: ${vehicleTitle}`,
-          order_id: razorpayOrderId || undefined,
-          prefill: {
-            name: this.driverFullName(),
-            email: this.driverEmail(),
-            contact: this.driverPhone()
-          },
-          notes: {
-            booking_id: holdRes.booking_id,
-            booking_reference: holdRes.booking_reference_code,
-            vehicle: vehicleTitle,
-            hub: this.pickupHub(),
-            duration_days: holdRes.pricing?.rental_days || this.rentalDays()
-          }
+          order_id: razorpayOrderId,
+          description: `Self-Drive Rental: ${vehicleTitle}`
         });
-      } catch (payErr: any) {
-        // Payment canceled or dismissed by customer: release hold immediately
-        if (holdRes?.booking_id) {
-          try {
-            await firstValueFrom(this.fleetService.releaseHold(holdRes.booking_id));
-          } catch (relErr) {
-            console.warn('[DriveMate] Release hold warning:', relErr);
+      } else {
+        try {
+          paymentResponse = await this.paymentService.launchRazorpayCheckout({
+            amount: authoritativeTotal,
+            description: `Self-Drive Rental: ${vehicleTitle}`,
+            order_id: razorpayOrderId || undefined,
+            prefill: {
+              name: this.driverFullName(),
+              email: this.driverEmail(),
+              contact: this.driverPhone()
+            },
+            notes: {
+              booking_id: holdRes.booking_id,
+              booking_reference: holdRes.booking_reference_code,
+              vehicle: vehicleTitle,
+              hub: this.pickupHub(),
+              duration_days: holdRes.pricing?.rental_days || this.rentalDays()
+            }
+          });
+        } catch (payErr: any) {
+          // Payment canceled or dismissed by customer: release hold immediately
+          if (holdRes?.booking_id) {
+            try {
+              await firstValueFrom(this.fleetService.releaseHold(holdRes.booking_id));
+            } catch (relErr) {
+              console.warn('[DriveMate] Release hold warning:', relErr);
+            }
           }
+          this.isSubmitting.set(false);
+          const rawMsg = payErr.message || '';
+          if (rawMsg.toLowerCase().includes('failed to fetch') || rawMsg.toLowerCase().includes('connect')) {
+            this.bookingError.set('Unable to connect to Razorpay payment gateway (Failed to fetch). This is commonly caused by an ad-blocker (e.g. Brave Shields, uBlock Origin) or network firewall blocking api.razorpay.com. Please disable ad-blockers for this site or use the Instant Sandbox Test Payment option below.');
+          } else {
+            this.bookingError.set(rawMsg || 'Payment checkout was canceled or failed.');
+          }
+          return;
         }
-        this.isSubmitting.set(false);
-        this.bookingError.set(payErr.message || 'Payment checkout was canceled or failed.');
-        return;
       }
 
       // 3. Confirm Reservation Hold with verified Razorpay payment receipt

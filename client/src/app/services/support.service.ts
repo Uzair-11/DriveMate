@@ -3,6 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
 export interface SupportCategoryItem {
   id: string;
@@ -65,7 +66,7 @@ export interface SupportTicketItem {
 export class SupportService {
   private http = inject(HttpClient);
   private authService = inject(AuthService);
-  private apiUrl = 'http://localhost:5000/api/support';
+  private apiUrl = `${environment.apiUrl}/support`;
 
   private getAuthHeaders(): HttpHeaders {
     const token = this.authService.token();

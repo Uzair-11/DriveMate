@@ -1,33 +1,35 @@
 # DriveMate 🚗💨
-> **Rent the drive, own the journey.**  
+
+> **Rent the drive, own the journey.**
 > India's premier self-drive vehicle rental and curated highway expedition platform.
 
 ---
 
 ## 🌟 Overview
 
-**DriveMate** is a full-stack self-drive car and expedition rental platform tailored for the Indian landscape. From rugged 4x4 SUVs (Mahindra Thar, Toyota Fortuner) tackling high-altitude Himalayan passes to luxury sedans and reliable transit city drives, DriveMate provides seamless booking, transparent pricing in Indian Rupees (₹), active FASTag support, DigiLocker driver KYC verification (simulated sandbox), and 24/7 highway SOS emergency assistance.
+**DriveMate** is a full-stack self-drive car and expedition rental platform tailored for the Indian landscape. From rugged 4×4 SUVs (Mahindra Thar, Toyota Fortuner) tackling high-altitude Himalayan passes to luxury sedans and reliable transit city drives, DriveMate provides seamless booking, transparent pricing in Indian Rupees (₹), active FASTag support, DigiLocker driver KYC verification (simulated sandbox), and 24/7 highway SOS emergency assistance.
 
 ---
 
 ## 🚀 Key Features
 
 ### 🚙 Customer Experience
-- **Fleet Discovery Catalog**: Search and filter vehicles across pickup transit hubs, vehicle categories (4x4, Luxury, Sedan, SUV, EV), fuel types, and transmission types in real-time.
-- **Curated Expeditions & Road Trips**: Explore multi-day self-drive itineraries with day-by-day stage breakdowns, departure slots, route maps, and package inclusions/exclusions.
-- **Instant Booking Engine**: Choose transit hubs, travel dates, and optional accessories (dashcam, roof rack, camping tent).
-- **DigiLocker KYC Verification (Sandbox Engine)**: Simulated UIDAI Aadhaar and MoRTH driving license verification.
-- **Razorpay Payments**: Secure payment gateway integration supporting UPI, Cards, Netbanking, and security deposit management.
-- **24/7 Roadside SOS**: Emergency roadside breakdown patrol dispatch with GPS tracking across Indian expressways.
+- **Fleet Discovery Catalog** — Search and filter vehicles across pickup transit hubs, categories (4×4, Luxury, Sedan, SUV, EV), fuel types, and transmission types in real-time.
+- **Curated Expeditions & Road Trips** — Explore multi-day self-drive itineraries with day-by-day stage breakdowns, departure slots, route maps, and package inclusions/exclusions.
+- **Instant Booking Engine** — Choose transit hubs, travel dates, and optional accessories (dashcam, roof rack, camping tent).
+- **DigiLocker KYC Verification (Sandbox)** — Simulated UIDAI Aadhaar and MoRTH driving license verification flow.
+- **Razorpay Payments** — Secure payment gateway integration supporting UPI, Cards, Netbanking, and security deposit management.
+- **24/7 Roadside SOS** — Emergency roadside breakdown patrol dispatch with GPS tracking across Indian expressways.
+- **Email Verification & Forgot Password** — Full email-based account verification and password reset flow via Nodemailer.
 
 ### 👑 Owner & Admin Command Center
-- **Executive Operations Dashboard**: Real-time business intelligence metrics including gross revenue, fleet utilization, and active dispatches.
-- **Fleet Control**: Manage physical inventory, vehicle metrics (odometer, fuel level), compliance documents (RC, Insurance, PUC, AITP, FASTag), and maintenance statuses.
-- **Hubs & Yards Management**: Oversee physical transit yards, stationed fleet, and customer key collection counters.
-- **Bookings Management**: Comprehensive reservation lifecycle control from traveler dossier verification and vehicle allocation to dispatch handovers and return check-in audits.
-- **Expeditions Product Catalog**: Configure, price, and publish curated road-trip itineraries.
-- **Users & KYC Control**: Manage platform roles, inspect customer KYC documents, and approve or reject driver submissions.
-- **Highway SOS Dispatches**: Dispatch mechanics and track emergency recovery operations on expressways.
+- **Executive Operations Dashboard** — Real-time business intelligence: gross revenue, fleet utilization, and active dispatches.
+- **Fleet Control** — Manage physical inventory, vehicle metrics (odometer, fuel level), compliance documents (RC, Insurance, PUC, AITP, FASTag), and maintenance statuses.
+- **Hubs & Yards Management** — Oversee physical transit yards, stationed fleet, and customer key collection counters.
+- **Bookings Management** — Full reservation lifecycle: traveler dossier verification, vehicle allocation, dispatch handovers, and return check-in audits.
+- **Expeditions Product Catalog** — Configure, price, and publish curated road-trip itineraries.
+- **Users & KYC Control** — Manage platform roles, inspect customer KYC documents, and approve or reject driver submissions.
+- **Highway SOS Dispatches** — Dispatch mechanics and track emergency recovery operations on expressways.
 
 ---
 
@@ -35,13 +37,14 @@
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | Angular 18 (Standalone Components, Signals, Reactive Forms, CSS Variables) |
+| **Frontend** | Angular 22 (Standalone Components, Signals, Reactive Forms, CSS Variables, Vitest) |
 | **Backend** | Node.js, Express.js |
-| **Database** | MongoDB with Mongoose ODM |
+| **Database** | MongoDB with Mongoose ODM (34 Collections) |
 | **Authentication** | JWT (JSON Web Tokens), Bcrypt.js |
 | **Media Storage** | ImageKit.io Cloud Storage |
 | **Payments** | Razorpay Gateway Integration |
-| **Mailing** | Nodemailer |
+| **Mailing** | Nodemailer (Email Verification, Password Reset) |
+| **Testing** | Jest + Supertest (Backend), Vitest (Frontend) |
 
 ---
 
@@ -49,27 +52,30 @@
 
 ```
 DriveMate/
-├── client/                     # Angular 18 Single-Page Application
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── components/     # Reusable UI widgets & modals
-│   │   │   ├── pages/          # Application views & admin command center
-│   │   │   │   ├── fleet/      # Vehicle discovery catalog
-│   │   │   │   ├── packages/   # Expeditions & road trips
-│   │   │   │   ├── owner/      # Executive Owner Command Center
-│   │   │   │   ├── support/    # Help desk & FAQ
-│   │   │   │   └── my-bookings/# Customer reservations
-│   │   │   └── services/       # Angular HTTP services & signal stores
-│   │   └── styles.css          # Design system tokens & global styling
+├── client/                     # Angular 22 Single-Page Application
+│   └── src/
+│       ├── app/
+│       │   ├── components/     # Reusable UI widgets & modals
+│       │   ├── pages/          # Application views & admin command center
+│       │   │   ├── auth/       # Login, Register, Verify Email, Forgot Password
+│       │   │   ├── fleet/      # Vehicle discovery catalog
+│       │   │   ├── packages/   # Expeditions & road trips
+│       │   │   ├── owner/      # Executive Owner Command Center
+│       │   │   ├── support/    # Help desk & FAQ
+│       │   │   └── my-bookings/# Customer reservations
+│       │   └── services/       # Angular HTTP services & signal stores
+│       ├── environments/       # Environment config (dev / prod)
+│       └── styles.css          # Design system tokens & global styling
 ├── server/                     # Node.js Express REST API
-│   ├── src/
-│   │   ├── controllers/        # Business logic handlers
-│   │   ├── models/             # Mongoose schemas
-│   │   ├── routes/             # API endpoint definitions
-│   │   ├── middleware/         # Auth, KYC & validation guards
-│   │   └── server.js           # Server bootstrap entry point
+│   └── src/
+│       ├── controllers/        # Business logic handlers
+│       ├── models/             # Mongoose schemas (34 collections)
+│       ├── routes/             # API endpoint definitions
+│       ├── middleware/         # Auth, KYC & validation guards
+│       ├── utils/              # Seed scripts, email service, test utilities
+│       └── server.js           # Server bootstrap entry point
 ├── docs/                       # Project specifications & design guides
-└── logo/                       # Brand identity assets
+└── start.bat                   # One-click Windows launcher
 ```
 
 ---
@@ -77,8 +83,8 @@ DriveMate/
 ## ⚙️ Getting Started
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) (v18 or newer)
-- [MongoDB](https://www.mongodb.com/) (Local instance or MongoDB Atlas cluster)
+- [Node.js](https://nodejs.org/) v18 or newer
+- [MongoDB](https://www.mongodb.com/) (local instance or MongoDB Atlas cluster)
 - [npm](https://www.npmjs.com/)
 
 ### Installation
@@ -89,26 +95,74 @@ DriveMate/
    cd DriveMate
    ```
 
-2. **Install dependencies**:
+2. **Install all dependencies** (root + client + server):
    ```bash
    npm run install:all
    ```
 
-3. **Configure Environment Variables**:
+3. **Configure environment variables**:
    In `server/`, create a `.env` file based on `.env.example`:
    ```bash
    cp server/.env.example server/.env
    ```
    Fill in your MongoDB URI, Razorpay keys, ImageKit credentials, and email credentials.
 
-4. **Run the Application**:
+4. **Run the application**:
    ```bash
    # Run both backend server and frontend client concurrently:
    npm run dev
    ```
+   | Service | URL |
+   | :--- | :--- |
+   | Frontend (Angular) | http://localhost:4200 |
+   | Backend (Express API) | http://localhost:5000 |
 
-   - Frontend will be available at: `http://localhost:4200`
-   - Backend API will be available at: `http://localhost:5000`
+   **Windows users** can also double-click `start.bat` to launch both services.
+
+5. **Run automated test suites**:
+   ```bash
+   # Backend integration tests (Jest + Supertest):
+   npm --prefix server test
+
+   # Frontend component tests (Vitest):
+   npm --prefix client test
+
+   # Production build verification:
+   npm --prefix client run build
+   ```
+
+---
+
+## 🔑 Environment Variables
+
+Create `server/.env` with the following keys:
+
+```env
+# MongoDB
+MONGO_URI=mongodb://localhost:27017/drivemate
+
+# JWT
+JWT_SECRET=your_jwt_secret_here
+
+# ImageKit
+IMAGEKIT_PUBLIC_KEY=your_imagekit_public_key
+IMAGEKIT_PRIVATE_KEY=your_imagekit_private_key
+IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/your_id
+
+# Razorpay
+RAZORPAY_KEY_ID=your_razorpay_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_key_secret
+
+# Nodemailer (Email)
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USER=your_email@gmail.com
+EMAIL_PASS=your_app_password
+
+# App
+CLIENT_URL=http://localhost:4200
+PORT=5000
+```
 
 ---
 

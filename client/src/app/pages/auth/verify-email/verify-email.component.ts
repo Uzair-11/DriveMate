@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, signal, ElementRef, ViewChildren, QueryList } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
@@ -25,6 +25,7 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
   isLoading = signal<boolean>(false);
   isVerifyingAuto = signal<boolean>(false);
   isResending = signal<boolean>(false);
+  isAlreadyVerified = signal<boolean>(false);
   errorMessage = signal<string | null>(null);
   successMessage = signal<string | null>(null);
 
@@ -34,20 +35,28 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
   private timerInterval: any = null;
 
   ngOnInit(): void {
+    if (this.authService.currentUser()?.is_email_verified) {
+      this.isAlreadyVerified.set(true);
+      this.email.set(this.authService.currentUser()!.email);
+    }
+
     this.route.queryParams.subscribe(params => {
       if (params['email']) {
-        this.email.set(params['email']);
+        this.email.set(params['email'].trim());
       } else if (this.authService.currentUser()?.email) {
         this.email.set(this.authService.currentUser()!.email);
       }
 
-      if (params['token']) {
-        this.token.set(params['token']);
-        this.autoVerifyToken(params['token']);
+      if (params['token'] && !this.isAlreadyVerified()) {
+        const cleanToken = params['token'].trim();
+        this.token.set(cleanToken);
+        this.autoVerifyToken(cleanToken);
       }
     });
 
-    this.startResendTimer();
+    if (!this.isAlreadyVerified()) {
+      this.startResendTimer();
+    }
   }
 
   ngOnDestroy(): void {
@@ -75,13 +84,24 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
 
   autoVerifyToken(token: string): void {
     this.isVerifyingAuto.set(true);
+    this.errorMessage.set(null);
+
     this.authService.verifyEmail(token, undefined, this.email()).subscribe({
-      next: (res) => {
+      next: (res: any) => {
         this.isVerifyingAuto.set(false);
         if (res.success) {
-          this.successMessage.set(res.message || 'Email verified successfully! Your account is now active.');
+          this.isAlreadyVerified.set(true);
+          this.successMessage.set(
+            res.already_verified
+              ? 'Your email address is already verified! Redirecting to your account...'
+              : (res.message || 'Email verified successfully! Welcome to DriveMate.')
+          );
           setTimeout(() => {
-            this.router.navigate(['/profile']);
+            if (this.authService.isLoggedIn()) {
+              this.router.navigate(['/profile']);
+            } else {
+              this.router.navigate(['/login']);
+            }
           }, 1800);
         } else {
           this.errorMessage.set(res.message || 'Verification link expired or invalid.');
@@ -89,7 +109,10 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isVerifyingAuto.set(false);
-        this.errorMessage.set(err.error?.message || 'Verification link invalid. Please enter the 6-digit code below.');
+        this.errorMessage.set(
+          err.error?.message ||
+          'Verification link invalid or expired. Please enter the 6-digit code below or click resend.'
+        );
       }
     });
   }
@@ -143,7 +166,7 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
   }
 
   submitCode(fullCode?: string): void {
-    const code = fullCode || this.digits().join('');
+    const code = (fullCode || this.digits().join('')).trim();
     if (code.length !== 6) {
       this.errorMessage.set('Please enter all 6 digits of your verification code.');
       return;
@@ -153,12 +176,21 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
 
     this.authService.verifyEmail(undefined, code, this.email()).subscribe({
-      next: (res) => {
+      next: (res: any) => {
         this.isLoading.set(false);
         if (res.success) {
-          this.successMessage.set('Email verified successfully! Welcome to DriveMate.');
+          this.isAlreadyVerified.set(true);
+          this.successMessage.set(
+            res.already_verified
+              ? 'Your email address is already verified!'
+              : (res.message || 'Email verified successfully! Welcome to DriveMate.')
+          );
           setTimeout(() => {
-            this.router.navigate(['/profile']);
+            if (this.authService.isLoggedIn()) {
+              this.router.navigate(['/profile']);
+            } else {
+              this.router.navigate(['/login']);
+            }
           }, 1500);
         } else {
           this.errorMessage.set(res.message || 'Invalid or expired code.');
@@ -166,13 +198,17 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isLoading.set(false);
-        this.errorMessage.set(err.error?.message || 'Verification failed. Please check the code and try again.');
+        this.errorMessage.set(
+          err.error?.message ||
+          'Verification failed. Please check the 6-digit code or request a fresh one.'
+        );
       }
     });
   }
 
   resendCode(): void {
-    if (!this.email()) {
+    const cleanEmail = this.email().trim();
+    if (!cleanEmail) {
       this.errorMessage.set('Please provide your email address to resend verification code.');
       return;
     }
@@ -180,11 +216,17 @@ export class VerifyEmailComponent implements OnInit, OnDestroy {
     this.isResending.set(true);
     this.errorMessage.set(null);
 
-    this.authService.resendVerification(this.email()).subscribe({
+    this.authService.resendVerification(cleanEmail).subscribe({
       next: (res: any) => {
         this.isResending.set(false);
-        this.showSuccess('A fresh 6-digit verification code has been dispatched to your email!');
-        this.startResendTimer();
+        if (res.already_verified) {
+          this.isAlreadyVerified.set(true);
+          this.showSuccess('This email is already verified! You can proceed to your account.');
+        } else {
+          this.showSuccess('A fresh 6-digit verification code has been dispatched to your email!');
+          this.startResendTimer();
+          this.digits.set(['', '', '', '', '', '']);
+        }
       },
       error: (err) => {
         this.isResending.set(false);

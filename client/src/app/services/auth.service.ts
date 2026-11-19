@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, of, tap } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
+import { environment } from '../../environments/environment';
 
 export interface UserEmergencyContact {
   id: string;
@@ -106,7 +107,7 @@ export interface AuthResponse {
 })
 export class AuthService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:5000/api/auth';
+  private apiUrl = `${environment.apiUrl}/auth`;
 
   currentUser = signal<UserProfile | null>(null);
   token = signal<string | null>(null);
@@ -244,8 +245,16 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${this.apiUrl}/forgot-password`, { email });
   }
 
-  resetPassword(token: string, new_password: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/reset-password`, { token, new_password });
+  verifyResetCode(tokenOrCode: string, email?: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/verify-reset-code`, {
+      token: tokenOrCode,
+      code: tokenOrCode,
+      email
+    });
+  }
+
+  resetPassword(token: string, new_password: string, email?: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/reset-password`, { token, new_password, email });
   }
 
   getProfile(): Observable<FullProfileData> {

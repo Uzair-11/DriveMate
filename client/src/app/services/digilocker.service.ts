@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { AuthService } from './auth.service';
+import { environment } from '../../environments/environment';
 
 export interface DigiLockerInitiateResponse {
   success: boolean;
@@ -49,7 +50,7 @@ export interface DigiLockerStatusResponse {
 export class DigiLockerService {
   private http = inject(HttpClient);
   private authService = inject(AuthService);
-  private apiUrl = 'http://localhost:5000/api/digilocker';
+  private apiUrl = `${environment.apiUrl}/digilocker`;
 
   private getAuthHeaders(): HttpHeaders {
     const t = this.authService.token();

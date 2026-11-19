@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { PackageService, PackageDetailData, PackageGearAddOnItem } from '../../services/package.service';
 import { AuthService } from '../../services/auth.service';
 import { PaymentService } from '../../services/payment.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-package-detail',
@@ -424,7 +425,7 @@ export class PackageDetailComponent implements OnInit {
     });
 
     this.http.post<{ success: boolean; url: string; message: string }>(
-      'http://localhost:5000/api/upload/document',
+      `${environment.apiUrl}/upload/document`,
       formData,
       { headers }
     ).subscribe({
@@ -445,7 +446,7 @@ export class PackageDetailComponent implements OnInit {
     });
   }
 
-  async handlePackageBooking(): Promise<void> {
+  async handlePackageBooking(useSandbox: boolean = false): Promise<void> {
     if (!this.authService.isLoggedIn()) {
       this.router.navigate(['/login']);
       return;
@@ -488,21 +489,41 @@ export class PackageDetailComponent implements OnInit {
         console.warn('[DriveMate] Package order creation note:', err);
       }
 
-      // 2. Launch Razorpay Standard Checkout Popup
-      const paymentResponse = await this.paymentService.launchRazorpayCheckout({
-        amount: totalInr,
-        description: `Expedition: ${pkgTitle}`,
-        order_id: orderId || undefined,
-        prefill: {
-          name: this.driverFullName(),
-          email: this.driverEmail(),
-          contact: this.driverPhone()
-        },
-        notes: {
-          package_title: pkgTitle,
-          travelers: this.numTravelers()
+      // 2. Launch Razorpay Standard Checkout Popup, or Instant Sandbox Simulator
+      let paymentResponse: any;
+      if (useSandbox) {
+        paymentResponse = await this.paymentService.simulateTestPayment({
+          amount: totalInr,
+          order_id: orderId || undefined,
+          description: `Expedition: ${pkgTitle}`
+        });
+      } else {
+        try {
+          paymentResponse = await this.paymentService.launchRazorpayCheckout({
+            amount: totalInr,
+            description: `Expedition: ${pkgTitle}`,
+            order_id: orderId || undefined,
+            prefill: {
+              name: this.driverFullName(),
+              email: this.driverEmail(),
+              contact: this.driverPhone()
+            },
+            notes: {
+              package_title: pkgTitle,
+              travelers: this.numTravelers()
+            }
+          });
+        } catch (payErr: any) {
+          this.isSubmitting.set(false);
+          const rawMsg = payErr.message || '';
+          if (rawMsg.toLowerCase().includes('failed to fetch') || rawMsg.toLowerCase().includes('connect')) {
+            this.bookingError.set('Unable to connect to Razorpay payment gateway (Failed to fetch). This is commonly caused by an ad-blocker (e.g. Brave Shields, uBlock Origin) or network firewall blocking api.razorpay.com. Please disable ad-blockers for this site or use the Instant Sandbox Test Payment option below.');
+          } else {
+            this.bookingError.set(rawMsg || 'Payment checkout was canceled or failed.');
+          }
+          return;
         }
-      });
+      }
 
       // 3. Confirm Expedition Booking in Database with verified Razorpay receipt
       const gearArray = Object.keys(this.selectedGearQuantities()).map(id => ({
