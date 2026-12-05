@@ -1,7 +1,7 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, of, tap } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { Observable, of, firstValueFrom } from 'rxjs';
+import { catchError, finalize, map, shareReplay, tap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 
 export interface UserEmergencyContact {
@@ -31,6 +31,7 @@ export interface UserDocument {
 export interface DrivingLicenseInfo {
   id?: string;
   license_number: string;
+  license_number_masked?: string;
   issuing_state: string;
   issuing_country: string;
   license_category: string;
@@ -88,6 +89,7 @@ export interface UserProfile {
 export interface FullProfileData {
   user: UserProfile;
   driving_license?: DrivingLicenseInfo | null;
+  driving_license_masked?: string | null;
   emergency_contacts: UserEmergencyContact[];
   documents: UserDocument[];
 }
@@ -96,7 +98,6 @@ export interface AuthResponse {
   success: boolean;
   message: string;
   token?: string;
-  refresh_token?: string;
   user?: UserProfile;
   reset_token?: string;
   verification_otp?: string;
@@ -110,51 +111,83 @@ export class AuthService {
   private apiUrl = `${environment.apiUrl}/auth`;
 
   currentUser = signal<UserProfile | null>(null);
+  // Short-lived JWT is kept strictly in memory (never in localStorage)
   token = signal<string | null>(null);
-  isLoggedIn = computed(() => !!this.currentUser());
+  isLoggedIn = computed(() => !!this.currentUser() && !!this.token());
   isOwner = computed(() => this.currentUser()?.role === 'owner');
   isAdmin = computed(() => this.currentUser()?.role === 'admin');
   isStaff = computed(() => this.currentUser()?.role === 'staff');
   isOwnerOrAdmin = computed(() => ['owner', 'admin'].includes(this.currentUser()?.role || ''));
   isStaffOrAbove = computed(() => ['staff', 'admin', 'owner'].includes(this.currentUser()?.role || ''));
 
+  private refreshInFlight$: Observable<string | null> | null = null;
+
   constructor() {
-    this.loadFromStorage();
+    this.cleanupLegacyTokenStorage();
+  }
+
+  private cleanupLegacyTokenStorage(): void {
+    try {
+      localStorage.removeItem('drivemate_token');
+      localStorage.removeItem('drivemate_refresh_token');
+      localStorage.removeItem('drivemate_user');
+    } catch (e) {}
   }
 
   private getAuthHeaders(): HttpHeaders {
     const t = this.token();
     return new HttpHeaders({
       'Content-Type': 'application/json',
-      Authorization: t ? `Bearer ${t}` : ''
+      ...(t ? { Authorization: `Bearer ${t}` } : {})
     });
   }
 
-  private loadFromStorage(): void {
+  setSession(user: UserProfile, token: string): void {
+    this.currentUser.set(user);
+    this.token.set(token);
+  }
+
+  clearLocalSession(): void {
+    this.currentUser.set(null);
+    this.token.set(null);
+    this.cleanupLegacyTokenStorage();
+  }
+
+  async initializeSession(): Promise<void> {
     try {
-      const savedUser = localStorage.getItem('drivemate_user');
-      const savedToken = localStorage.getItem('drivemate_token');
-      if (savedUser && savedToken) {
-        this.currentUser.set(JSON.parse(savedUser));
-        this.token.set(savedToken);
-      }
+      await firstValueFrom(this.refreshAccessToken());
     } catch (e) {
-      console.warn('[AuthService] Could not parse stored user session');
+      this.clearLocalSession();
     }
   }
 
-  saveToStorage(user: UserProfile, token: string, refreshToken?: string): void {
-    this.currentUser.set(user);
-    this.token.set(token);
-    try {
-      localStorage.setItem('drivemate_user', JSON.stringify(user));
-      localStorage.setItem('drivemate_token', token);
-      if (refreshToken) {
-        localStorage.setItem('drivemate_refresh_token', refreshToken);
-      }
-    } catch (e) {
-      console.warn('[AuthService] Could not save session to localStorage');
+  refreshAccessToken(): Observable<string | null> {
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
     }
+
+    this.refreshInFlight$ = this.http
+      .post<AuthResponse>(`${this.apiUrl}/refresh`, {}, { withCredentials: true })
+      .pipe(
+        map(res => {
+          if (res.success && res.token && res.user) {
+            this.setSession(res.user, res.token);
+            return res.token;
+          }
+          this.clearLocalSession();
+          return null;
+        }),
+        catchError(() => {
+          this.clearLocalSession();
+          return of(null);
+        }),
+        finalize(() => {
+          this.refreshInFlight$ = null;
+        }),
+        shareReplay(1)
+      );
+
+    return this.refreshInFlight$;
   }
 
   async detectRealLocation(): Promise<string> {
@@ -167,7 +200,7 @@ export class AuthService {
         const country = data.countryName || 'India';
         if (city && state && country) {
           const loc = `${city}, ${state}, ${country}`;
-          try { localStorage.setItem('drivemate_detected_location', loc); } catch(e) {}
+          try { localStorage.setItem('drivemate_detected_location', loc); } catch (e) {}
           return loc;
         }
       }
@@ -179,7 +212,7 @@ export class AuthService {
         const d2 = await res2.json();
         if (d2.city && d2.region && d2.country) {
           const loc2 = `${d2.city}, ${d2.region}, ${d2.country}`;
-          try { localStorage.setItem('drivemate_detected_location', loc2); } catch(e) {}
+          try { localStorage.setItem('drivemate_detected_location', loc2); } catch (e) {}
           return loc2;
         }
       }
@@ -197,15 +230,15 @@ export class AuthService {
     return this.http.put<{ success: boolean; message: string }>(
       `${this.apiUrl}/sessions/current-location`,
       { location },
-      { headers: this.getAuthHeaders() }
+      { headers: this.getAuthHeaders(), withCredentials: true }
     );
   }
 
   register(userData: any): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, userData).pipe(
+    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, userData, { withCredentials: true }).pipe(
       tap(res => {
         if (res.success && res.user && res.token) {
-          this.saveToStorage(res.user, res.token, res.refresh_token);
+          this.setSession(res.user, res.token);
         }
       })
     );
@@ -214,12 +247,12 @@ export class AuthService {
   login(credentials: { email: string; password: string; location?: string }): Observable<AuthResponse> {
     let loc = credentials.location;
     if (!loc) {
-      try { loc = localStorage.getItem('drivemate_detected_location') || undefined; } catch(e) {}
+      try { loc = localStorage.getItem('drivemate_detected_location') || undefined; } catch (e) {}
     }
-    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, { ...credentials, location: loc }).pipe(
+    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, { ...credentials, location: loc }, { withCredentials: true }).pipe(
       tap(res => {
         if (res.success && res.user && res.token) {
-          this.saveToStorage(res.user, res.token, res.refresh_token);
+          this.setSession(res.user, res.token);
         }
       })
     );
@@ -229,9 +262,7 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${this.apiUrl}/verify-email`, { token, code, email }).pipe(
       tap(res => {
         if (res.success && this.currentUser()) {
-          const updated = { ...this.currentUser()!, is_email_verified: true, kyc_status: 'verified' as const };
-          this.currentUser.set(updated);
-          localStorage.setItem('drivemate_user', JSON.stringify(updated));
+          this.currentUser.set({ ...this.currentUser()!, is_email_verified: true });
         }
       })
     );
@@ -259,13 +290,13 @@ export class AuthService {
 
   getProfile(): Observable<FullProfileData> {
     return this.http.get<{ success: boolean; data: FullProfileData }>(`${this.apiUrl}/me`, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     }).pipe(
       map(res => res.data),
       tap(data => {
         if (data && data.user) {
           this.currentUser.set(data.user);
-          localStorage.setItem('drivemate_user', JSON.stringify(data.user));
         }
       })
     );
@@ -277,13 +308,12 @@ export class AuthService {
 
   updateProfile(profileData: Partial<UserProfile>): Observable<{ success: boolean; message: string; user: UserProfile }> {
     return this.http.put<{ success: boolean; message: string; user: UserProfile }>(`${this.apiUrl}/profile`, profileData, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     }).pipe(
       tap(res => {
         if (res.success && res.user) {
-          const merged = { ...this.currentUser(), ...res.user };
-          this.currentUser.set(merged);
-          localStorage.setItem('drivemate_user', JSON.stringify(merged));
+          this.currentUser.set({ ...this.currentUser(), ...res.user });
         }
       })
     );
@@ -291,7 +321,8 @@ export class AuthService {
 
   updateLicense(licenseData: any): Observable<{ success: boolean; message: string; license: DrivingLicenseInfo }> {
     return this.http.post<{ success: boolean; message: string; license: DrivingLicenseInfo }>(`${this.apiUrl}/driving-license`, licenseData, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     });
   }
 
@@ -299,15 +330,11 @@ export class AuthService {
     return this.http.post<{ success: boolean; message: string; user?: UserProfile; driving_license?: DrivingLicenseInfo }>(
       `${this.apiUrl}/restart-kyc`,
       {},
-      { headers: this.getAuthHeaders() }
+      { headers: this.getAuthHeaders(), withCredentials: true }
     ).pipe(
       tap(res => {
         if (res.user) {
-          const merged = { ...this.currentUser(), ...res.user, kyc_status: 'pending' as const, kyc_rejection_reason: undefined };
-          this.currentUser.set(merged);
-          try {
-            localStorage.setItem('drivemate_user', JSON.stringify(merged));
-          } catch (e) {}
+          this.currentUser.set({ ...this.currentUser(), ...res.user, kyc_status: 'pending' as const, kyc_rejection_reason: undefined });
         }
       })
     );
@@ -315,31 +342,36 @@ export class AuthService {
 
   addEmergencyContact(contact: { contact_name: string; relationship: string; phone_number: string }): Observable<{ success: boolean; message: string; contact: UserEmergencyContact }> {
     return this.http.post<{ success: boolean; message: string; contact: UserEmergencyContact }>(`${this.apiUrl}/emergency-contacts`, contact, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     });
   }
 
   deleteEmergencyContact(id: string): Observable<{ success: boolean; message: string }> {
     return this.http.delete<{ success: boolean; message: string }>(`${this.apiUrl}/emergency-contacts/${id}`, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     });
   }
 
   addDocument(doc: { document_type: string; document_number: string; front_image_url?: string }): Observable<{ success: boolean; message: string; document: UserDocument }> {
     return this.http.post<{ success: boolean; message: string; document: UserDocument }>(`${this.apiUrl}/documents`, doc, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     });
   }
 
   changePassword(current_password: string, new_password: string): Observable<{ success: boolean; message: string }> {
     return this.http.put<{ success: boolean; message: string }>(`${this.apiUrl}/change-password`, { current_password, new_password }, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     });
   }
 
   getSessions(): Observable<UserSessionInfo[]> {
     return this.http.get<{ success: boolean; sessions: UserSessionInfo[] }>(`${this.apiUrl}/sessions`, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     }).pipe(
       map(res => res.sessions)
     );
@@ -347,25 +379,16 @@ export class AuthService {
 
   revokeSession(id: string): Observable<{ success: boolean; message: string }> {
     return this.http.delete<{ success: boolean; message: string }>(`${this.apiUrl}/sessions/${id}`, {
-      headers: this.getAuthHeaders()
+      headers: this.getAuthHeaders(),
+      withCredentials: true
     });
   }
 
   logout(): void {
-    const refreshToken = localStorage.getItem('drivemate_refresh_token');
-    if (refreshToken) {
-      this.http.post(`${this.apiUrl}/logout`, { refresh_token: refreshToken }).subscribe({
-        next: () => {},
-        error: () => {}
-      });
-    }
-
-    this.currentUser.set(null);
-    this.token.set(null);
-    try {
-      localStorage.removeItem('drivemate_user');
-      localStorage.removeItem('drivemate_token');
-      localStorage.removeItem('drivemate_refresh_token');
-    } catch (e) {}
+    this.http.post(`${this.apiUrl}/logout`, {}, { withCredentials: true }).subscribe({
+      next: () => {},
+      error: () => {}
+    });
+    this.clearLocalSession();
   }
 }

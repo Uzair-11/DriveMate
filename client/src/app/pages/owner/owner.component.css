@@ -3657,5 +3657,67 @@
   padding: 2.2rem;
 }
 
+.reorder-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.drag-handle {
+  cursor: grab;
+  color: #94A3B8;
+  font-weight: 800;
+  user-select: none;
+}
+
+.btn-order-step {
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-order-step:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.btn-stock-pill {
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1E293B;
+  cursor: pointer;
+}
+
+.btn-stock-pill:hover {
+  border-color: var(--warm-ochre, #D4A373);
+  background: #FFFBEB;
+}
+
+.stock-hub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.stock-hub-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0.85rem;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+}
+
 
 

@@ -86,6 +86,7 @@ export interface CreateVehiclePayload {
   image_url?: string;
   images?: string[];
   branch_id?: string;
+  transfer_reason?: string;
   license_plate_number: string;
   vin_number: string;
   color?: string;
@@ -185,6 +186,10 @@ export interface BranchPayload {
   contact_email?: string;
   latitude?: number;
   longitude?: number;
+  maps_url?: string | null;
+  open_time?: string;
+  close_time?: string;
+  delivery_fee?: number;
   is_active?: boolean;
 }
 
@@ -427,10 +432,14 @@ export class OwnerService {
     );
   }
 
-  updateUserRole(id: string, role: string): Observable<any> {
+  updateUserRole(id: string, role: string, assigned_branch_id?: string | null): Observable<any> {
+    const payload: { role: string; assigned_branch_id?: string | null } = { role };
+    if (assigned_branch_id !== undefined) {
+      payload.assigned_branch_id = assigned_branch_id;
+    }
     return this.http.put<{ success: boolean; message: string; user: any }>(
       `${this.apiUrl}/users/${id}/role`,
-      { role },
+      payload,
       { headers: this.getAuthHeaders() }
     );
   }
@@ -640,6 +649,88 @@ export class OwnerService {
   deleteAddOn(id: string): Observable<any> {
     return this.http.delete<{ success: boolean; message: string }>(
       `${this.apiUrl}/addons/${id}`,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  reorderAddOns(ordered_ids: string[]): Observable<any> {
+    return this.http.put<{ success: boolean; message: string; addons: any[] }>(
+      `${this.apiUrl}/addons/reorder`,
+      { ordered_ids },
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  updateAddOnStock(addonId: string, branchId: string, total_quantity: number): Observable<any> {
+    return this.http.put<{ success: boolean; message: string; stock: any }>(
+      `${this.apiUrl}/addons/${addonId}/stock/${branchId}`,
+      { total_quantity },
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  // --- Protection Plans & Pricing Audit Logs ---
+
+  getProtectionPlans(): Observable<any[]> {
+    return this.http.get<{ success: boolean; count: number; protection_plans: any[] }>(
+      `${this.apiUrl}/protection-plans`,
+      { headers: this.getAuthHeaders() }
+    ).pipe(
+      map(res => res.protection_plans || [])
+    );
+  }
+
+  createProtectionPlan(payload: any): Observable<any> {
+    return this.http.post<{ success: boolean; message: string; protection_plan: any }>(
+      `${this.apiUrl}/protection-plans`,
+      payload,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  updateProtectionPlan(id: string, payload: any): Observable<any> {
+    return this.http.patch<{ success: boolean; message: string; protection_plan: any }>(
+      `${this.apiUrl}/protection-plans/${id}`,
+      payload,
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  reorderProtectionPlans(ordered_ids: string[]): Observable<any> {
+    return this.http.put<{ success: boolean; message: string; protection_plans: any[] }>(
+      `${this.apiUrl}/protection-plans/reorder`,
+      { ordered_ids },
+      { headers: this.getAuthHeaders() }
+    );
+  }
+
+  getPricingAuditLogs(params?: { entity_type?: string; entity_id?: string }): Observable<any[]> {
+    const query = new URLSearchParams();
+    if (params?.entity_type) query.set('entity_type', params.entity_type);
+    if (params?.entity_id) query.set('entity_id', params.entity_id);
+    const qs = query.toString();
+    const url = qs ? `${this.apiUrl}/pricing-audit-logs?${qs}` : `${this.apiUrl}/pricing-audit-logs`;
+    return this.http.get<{ success: boolean; logs: any[] }>(
+      url,
+      { headers: this.getAuthHeaders() }
+    ).pipe(
+      map(res => res.logs || [])
+    );
+  }
+
+  getBillingSettings(): Observable<{ id: string; grace_minutes: number; updated_at?: string }> {
+    return this.http.get<{ success: boolean; settings: { id: string; grace_minutes: number; updated_at?: string } }>(
+      `${this.apiUrl}/settings/billing`,
+      { headers: this.getAuthHeaders() }
+    ).pipe(
+      map(res => res.settings || { id: 'global', grace_minutes: 60 })
+    );
+  }
+
+  updateBillingSettings(grace_minutes: number): Observable<any> {
+    return this.http.put<{ success: boolean; message: string; settings: any }>(
+      `${this.apiUrl}/settings/billing`,
+      { grace_minutes },
       { headers: this.getAuthHeaders() }
     );
   }

@@ -649,8 +649,8 @@ export class ProfileComponent implements OnInit {
       return;
     }
 
-    if (this.newPassword().length < 6) {
-      this.showError('New password must be at least 6 characters.');
+    if (this.newPassword().length < 8) {
+      this.showError('New password must be at least 8 characters.');
       return;
     }
 

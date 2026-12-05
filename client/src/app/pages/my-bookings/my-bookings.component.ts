@@ -10,10 +10,24 @@ export interface BookingAddOnItem {
   id: string;
   add_on_id: string;
   gear_name: string;
+  name_snapshot?: string;
   gear_description?: string;
   category?: string;
   quantity: number;
   unit_price: number;
+  unit_price_snapshot?: number;
+  pricing_type?: 'per_day' | 'flat';
+  days?: number;
+  line_total?: number;
+}
+
+export interface BookingProtectionSnapshot {
+  plan_id: string;
+  name_snapshot: string;
+  price_per_day_snapshot: number;
+  days: number;
+  line_total: number;
+  is_legacy?: boolean;
 }
 
 export interface PackageBookingDetail {
@@ -33,6 +47,7 @@ export interface PackageBookingDetail {
   payment_status: 'paid' | 'pending' | 'refunded' | 'partially_refunded';
   booking_status: 'confirmed' | 'completed' | 'cancelled' | 'pending' | 'in_progress';
   special_requests?: string;
+  protection_plan?: BookingProtectionSnapshot;
   add_ons?: BookingAddOnItem[];
   created_at: string;
   is_vehicle_rental?: boolean;
@@ -171,8 +186,9 @@ export class MyBookingsComponent implements OnInit {
     if (b.base_daily_rate) return b.base_daily_rate;
     const days = this.getRentalDays(b);
     const addons = this.getAddonsTotal(b);
+    const protection = this.getProtectionTotal(b);
     const taxable = this.getTaxableSubtotal(b);
-    return Math.max(0, Math.round((taxable - addons) / days));
+    return Math.max(0, Math.round((taxable - addons - protection) / days));
   }
 
   getBaseRentalTotal(b: PackageBookingDetail | null): number {
@@ -180,10 +196,25 @@ export class MyBookingsComponent implements OnInit {
     return this.getBaseRentalRate(b) * this.getRentalDays(b);
   }
 
+  getProtectionTotal(b: PackageBookingDetail | null): number {
+    if (!b || !b.protection_plan) return 0;
+    if (b.protection_plan.line_total != null) return Number(b.protection_plan.line_total) || 0;
+    const days = b.protection_plan.days || this.getRentalDays(b);
+    return (Number(b.protection_plan.price_per_day_snapshot) || 0) * days;
+  }
+
+  getAddonLineTotal(b: PackageBookingDetail | null, g: BookingAddOnItem): number {
+    if (g.line_total != null) return Number(g.line_total) || 0;
+    const rate = Number(g.unit_price_snapshot ?? g.unit_price) || 0;
+    const qty = Number(g.quantity) || 1;
+    if (g.pricing_type === 'flat') return rate * qty;
+    const days = g.days || this.getRentalDays(b);
+    return rate * qty * days;
+  }
+
   getAddonsTotal(b: PackageBookingDetail | null): number {
     if (!b || !b.add_ons) return 0;
-    const days = this.getRentalDays(b);
-    return b.add_ons.reduce((sum, item) => sum + (item.quantity * item.unit_price * days), 0);
+    return b.add_ons.reduce((sum, item) => sum + this.getAddonLineTotal(b, item), 0);
   }
 
   getTaxableSubtotal(b: PackageBookingDetail | null): number {

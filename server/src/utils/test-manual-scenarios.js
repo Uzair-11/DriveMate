@@ -236,22 +236,24 @@ async function runManualTestCases() {
   const freshBookingId = freshHold.data?.booking_id;
   const freshBookingRef = freshHold.data?.booking_reference_code;
 
-  // Confirm booking
+  // Confirm booking using the exact Razorpay order ID issued by reserve-hold
   const confirmRes = await request('POST', '/api/fleet/confirm-booking', {
     booking_id: freshBookingId,
     payment_id: 'pay_test_confirmed_123',
-    razorpay_order_id: 'order_test_confirmed_123',
+    razorpay_order_id: freshHold.data?.razorpay?.order_id,
     razorpay_signature: 'test_signature_valid'
   }, { Authorization: `Bearer ${customerToken}` });
 
-  // --- TC8: Razorpay Create-Order and Verify Signature ---
+  // --- TC8: Razorpay Create-Order (Server-Calculated) and Verify Signature ---
   const orderRes = await request('POST', '/api/payments/create-order', {
-    amount: 4500,
-    booking_type: 'rental'
+    booking_id: freshBookingId
   }, { Authorization: `Bearer ${customerToken}` });
 
   const orderId = orderRes.data?.order_id;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || 'wQzv9s6238vL6xXJJ8WUATxg';
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keySecret) {
+    throw new Error('RAZORPAY_KEY_SECRET environment variable must be set to run manual scenario tests.');
+  }
   const paymentId = 'pay_real_test_456789';
   const validSig = crypto.createHmac('sha256', keySecret).update(`${orderId}|${paymentId}`).digest('hex');
 

@@ -43,6 +43,42 @@ const packageGearAddOnSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
     index: true
+  },
+  pricing_type: {
+    type: String,
+    enum: ['per_day', 'flat'],
+    default: 'per_day',
+    index: true
+  },
+  max_quantity_per_booking: {
+    type: Number,
+    default: 5,
+    min: 1
+  },
+  applicable_vehicle_types: {
+    type: [String],
+    default: []
+  },
+  short_description: {
+    type: String,
+    trim: true,
+    maxlength: 200,
+    default: ''
+  },
+  image_url: {
+    type: String,
+    trim: true,
+    default: null
+  },
+  low_stock_threshold: {
+    type: Number,
+    min: 0,
+    default: 2
+  },
+  sort_order: {
+    type: Number,
+    default: 0,
+    index: true
   }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },

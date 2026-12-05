@@ -9,6 +9,8 @@
     "start:client": "npm --prefix client start",
     "dev:server": "npm --prefix server run dev",
     "build:client": "npm --prefix client run build",
+    "clean": "node -e \"const fs=require('fs'); for (const p of ['client/dist','client/.angular']) fs.rmSync(p,{recursive:true,force:true});\"",
+    "package:zip": "npm run clean && node scripts/create-clean-zip.js",
     "install:all": "npm install && npm --prefix server install && npm --prefix client install"
   },
   "keywords": [

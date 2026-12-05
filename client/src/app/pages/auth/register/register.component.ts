@@ -50,8 +50,8 @@ export class RegisterComponent {
       return;
     }
 
-    if (this.password().length < 6) {
-      this.errorMessage.set('Password must be at least 6 characters long.');
+    if (this.password().length < 8) {
+      this.errorMessage.set('Password must be at least 8 characters long.');
       return;
     }
 

@@ -37,12 +37,15 @@ export class SupportComponent implements OnInit {
   faqSearch = signal<string>('');
   expandedFaqSlug = signal<string>('');
   isLoadingFaqs = signal<boolean>(true);
+  faqLoadError = signal<string>('');
 
   // Tickets State
   categories = signal<SupportCategoryItem[]>([]);
+  categoriesLoadError = signal<string>('');
   myTickets = signal<SupportTicketItem[]>([]);
   selectedTicket = signal<SupportTicketItem | null>(null);
   isLoadingTickets = signal<boolean>(false);
+  ticketsLoadError = signal<string>('');
 
   // New Ticket Form State
   newCategoryId = signal<string>('');
@@ -52,15 +55,21 @@ export class SupportComponent implements OnInit {
   isSubmittingTicket = signal<boolean>(false);
   ticketCreatedSuccess = signal<boolean>(false);
   createdTicketNumber = signal<string>('');
+  ticketFormError = signal<string>('');
 
   // Ticket Message Reply State
   replyMessageText = signal<string>('');
   isSendingReply = signal<boolean>(false);
+  replyError = signal<string>('');
 
   // Feedback State
   feedbackRating = signal<number>(5);
   feedbackComment = signal<string>('');
   feedbackSubmitted = signal<boolean>(false);
+  isSubmittingRating = signal<boolean>(false);
+  ratingError = signal<string>('');
+
+  sosFormError = signal<string>('');
 
   // 24/7 Roadside SOS State
   showSosModal = signal<boolean>(false);
@@ -141,40 +150,57 @@ export class SupportComponent implements OnInit {
 
   loadFaqs(): void {
     this.isLoadingFaqs.set(true);
+    this.faqLoadError.set('');
     this.supportService.getFaqs().subscribe({
       next: (cats) => {
         this.faqCategories.set(cats);
         this.isLoadingFaqs.set(false);
       },
-      error: () => {
+      error: (err) => {
         this.isLoadingFaqs.set(false);
+        this.faqLoadError.set(err?.error?.message || 'Unable to load FAQ articles right now. Please try again.');
       }
     });
   }
 
   loadCategories(): void {
+    this.categoriesLoadError.set('');
     this.supportService.getCategories().subscribe({
       next: (cats) => {
         this.categories.set(cats);
-        if (cats.length > 0) {
+        if (cats.length > 0 && !this.newCategoryId()) {
           this.newCategoryId.set(cats[0].id);
         }
       },
-      error: () => {}
+      error: () => {
+        this.categoriesLoadError.set('Unable to load issue categories. Retry or describe your topic clearly below.');
+      }
     });
   }
 
   loadMyTickets(): void {
     this.isLoadingTickets.set(true);
+    this.ticketsLoadError.set('');
     this.supportService.getMyTickets().subscribe({
       next: (tickets) => {
         this.myTickets.set(tickets);
         this.isLoadingTickets.set(false);
       },
-      error: () => {
+      error: (err) => {
         this.isLoadingTickets.set(false);
+        this.ticketsLoadError.set(err?.error?.message || 'Unable to load your support tickets right now. Please try again.');
       }
     });
+  }
+
+  resetFaqFilters(): void {
+    this.faqSearch.set('');
+    this.selectedFaqCategory.set('all');
+  }
+
+  resetTicketFilters(): void {
+    this.ticketSearch.set('');
+    this.ticketStatusFilter.set('all');
   }
 
   toggleFaq(slug: string): void {
@@ -186,6 +212,9 @@ export class SupportComponent implements OnInit {
   }
 
   openTicketDetails(ticket: SupportTicketItem): void {
+    this.replyError.set('');
+    this.ratingError.set('');
+    this.feedbackSubmitted.set(false);
     this.supportService.getTicketById(ticket.id).subscribe({
       next: (fullTicket) => {
         this.selectedTicket.set(fullTicket);
@@ -199,17 +228,21 @@ export class SupportComponent implements OnInit {
   closeTicketDrawer(): void {
     this.selectedTicket.set(null);
     this.replyMessageText.set('');
+    this.replyError.set('');
+    this.ratingError.set('');
+    this.isSubmittingRating.set(false);
     this.feedbackSubmitted.set(false);
   }
 
   submitNewTicket(): void {
+    this.ticketFormError.set('');
     if (!this.authService.isLoggedIn()) {
       this.router.navigate(['/login']);
       return;
     }
 
     if (!this.newSubject().trim() || !this.newDescription().trim()) {
-      alert('Please fill out the subject and description.');
+      this.ticketFormError.set('Please enter both a subject and detailed description before submitting.');
       return;
     }
 
@@ -224,34 +257,46 @@ export class SupportComponent implements OnInit {
     this.supportService.createTicket(payload).subscribe({
       next: (res) => {
         this.isSubmittingTicket.set(false);
+        this.ticketFormError.set('');
         this.createdTicketNumber.set(res.data?.ticket_number || 'SUP-2026-CREATED');
         this.ticketCreatedSuccess.set(true);
         this.newSubject.set('');
         this.newDescription.set('');
         this.loadMyTickets();
       },
-      error: () => {
+      error: (err) => {
         this.isSubmittingTicket.set(false);
-        this.createdTicketNumber.set('SUP-2026-' + Math.floor(100000 + Math.random() * 900000));
-        this.ticketCreatedSuccess.set(true);
+        this.ticketCreatedSuccess.set(false);
+        this.ticketFormError.set(
+          err?.error?.message || 'Unable to submit your support ticket right now. Your details are preserved—please try again.'
+        );
       }
     });
   }
 
   sendTicketReply(): void {
     const ticket = this.selectedTicket();
-    if (!ticket || !this.replyMessageText().trim()) return;
+    this.replyError.set('');
+    if (!ticket) return;
+    if (!this.replyMessageText().trim()) {
+      this.replyError.set('Please enter a message before sending your reply.');
+      return;
+    }
 
     this.isSendingReply.set(true);
     this.supportService.addTicketMessage(ticket.id, this.replyMessageText().trim()).subscribe({
-      next: (res) => {
+      next: () => {
         this.isSendingReply.set(false);
+        this.replyError.set('');
         this.replyMessageText.set('');
         // Refresh ticket details
         this.openTicketDetails(ticket);
       },
-      error: () => {
+      error: (err) => {
         this.isSendingReply.set(false);
+        this.replyError.set(
+          err?.error?.message || 'Could not send your reply. Your text is kept—please retry.'
+        );
       }
     });
   }
@@ -260,12 +305,19 @@ export class SupportComponent implements OnInit {
     const ticket = this.selectedTicket();
     if (!ticket) return;
 
+    this.ratingError.set('');
+    this.isSubmittingRating.set(true);
     this.supportService.submitFeedback(ticket.id, this.feedbackRating(), this.feedbackComment()).subscribe({
       next: () => {
+        this.isSubmittingRating.set(false);
         this.feedbackSubmitted.set(true);
       },
-      error: () => {
-        this.feedbackSubmitted.set(true);
+      error: (err) => {
+        this.isSubmittingRating.set(false);
+        this.feedbackSubmitted.set(false);
+        this.ratingError.set(
+          err?.error?.message || 'Unable to save your rating right now. Please try again.'
+        );
       }
     });
   }
@@ -274,6 +326,7 @@ export class SupportComponent implements OnInit {
   openSosModal(): void {
     this.showSosModal.set(true);
     this.sosDispatchSuccess.set(false);
+    this.sosFormError.set('');
 
     if (this.authService.isLoggedIn()) {
       this.sosService.getActiveRental().subscribe({
@@ -294,6 +347,7 @@ export class SupportComponent implements OnInit {
   closeSosModal(): void {
     this.showSosModal.set(false);
     this.sosDispatchSuccess.set(false);
+    this.sosFormError.set('');
   }
 
   detectGpsLocation(): void {
@@ -321,8 +375,9 @@ export class SupportComponent implements OnInit {
   }
 
   dispatchRoadsideSos(): void {
+    this.sosFormError.set('');
     if (!this.sosLocation().trim()) {
-      alert('Please enter or detect your current highway location.');
+      this.sosFormError.set('Please enter or detect your current highway location before dispatching SOS.');
       return;
     }
 
@@ -341,6 +396,7 @@ export class SupportComponent implements OnInit {
     this.sosService.raiseSos(payload).subscribe({
       next: (res) => {
         this.isDispatchingSos.set(false);
+        this.sosFormError.set('');
         const ticket = res.ticket_number || res.data?.ticket_number || 'SOS-2026-DISPATCHED';
         const dId = res.dispatch_id || res.data?.id || ticket;
         this.dispatchedSosTicket.set(ticket);
@@ -351,7 +407,9 @@ export class SupportComponent implements OnInit {
       },
       error: (err) => {
         this.isDispatchingSos.set(false);
-        alert(err.error?.message || 'Failed to dispatch Highway SOS. Please call our 24/7 hotline directly: +91 98200 11001');
+        this.sosFormError.set(
+          err?.error?.message || 'Failed to dispatch Highway SOS. Please retry or call our 24/7 hotline directly: +91 98200 11001.'
+        );
       }
     });
   }

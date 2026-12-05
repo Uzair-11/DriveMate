@@ -32,6 +32,41 @@ const packageBookingAddOnSchema = new mongoose.Schema({
     required: [true, 'Unit price is required'],
     min: 0
   },
+  name_snapshot: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  unit_price_snapshot: {
+    type: Number,
+    min: 0,
+    default: null
+  },
+  pricing_type: {
+    type: String,
+    enum: ['per_day', 'flat'],
+    default: 'per_day'
+  },
+  days: {
+    type: Number,
+    min: 1,
+    default: 1
+  },
+  line_total: {
+    type: Number,
+    min: 0,
+    default: 0
+  },
+  branch_id: {
+    type: String,
+    ref: 'Branch',
+    default: null,
+    index: true
+  },
+  stock_released_at: {
+    type: Date,
+    default: null
+  },
   created_at: {
     type: Date,
     default: Date.now

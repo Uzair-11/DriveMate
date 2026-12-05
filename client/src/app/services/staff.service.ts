@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
 
 export interface StaffHubResponse {
   success: boolean;
@@ -32,16 +33,14 @@ export interface StaffBookingsResponse {
 })
 export class StaffService {
   private http = inject(HttpClient);
+  private authService = inject(AuthService);
   private apiUrl = `${environment.apiUrl}/staff`;
 
   private getAuthHeaders(): HttpHeaders {
-    let token = '';
-    if (typeof window !== 'undefined') {
-      token = localStorage.getItem('drivemate_token') || '';
-    }
+    const token = this.authService.token() || '';
     return new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
     });
   }
 

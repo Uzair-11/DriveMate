@@ -442,12 +442,22 @@
         </div>
 
         <div class="form-group">
-          <label>Assigned Hub / Yard</label>
-          <select [(ngModel)]="editFormData.branch_id">
+          <label>Assigned Hub / Yard *</label>
+          <select [(ngModel)]="editFormData.branch_id" required>
+            <option value="" disabled>-- Select Assigned Hub --</option>
             <option *ngFor="let b of fleetMeta().branches; trackBy: trackById" [value]="b.id">
               {{ b.branch_name }} ({{ b.city }})
             </option>
           </select>
+        </div>
+
+        <div class="form-group" *ngIf="originalBranchId() && editFormData.branch_id !== originalBranchId()">
+          <label>Base Hub Transfer Reason *</label>
+          <input
+            type="text"
+            [ngModel]="transferReason()"
+            (ngModelChange)="transferReason.set($event)"
+            placeholder="Reason for relocating unit (logged in audit log)">
         </div>
 
         <div class="form-group">

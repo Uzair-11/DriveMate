@@ -87,13 +87,10 @@ export class PackageService {
   private branchUrl = `${environment.apiUrl}/branches`;
 
   private getAuthHeaders(): HttpHeaders {
-    let token = this.authService.token();
-    if (!token) {
-      token = localStorage.getItem('drivemate_token');
-    }
+    const token = this.authService.token();
     return new HttpHeaders({
       'Content-Type': 'application/json',
-      Authorization: token ? `Bearer ${token}` : ''
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
     });
   }
 

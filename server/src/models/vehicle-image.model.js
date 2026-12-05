@@ -28,6 +28,12 @@ const vehicleImageSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  alt_text: {
+    type: String,
+    trim: true,
+    maxlength: 200,
+    default: null
+  },
   created_at: {
     type: Date,
     default: Date.now

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard, staffGuard, ownerOrAdminGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -87,11 +88,13 @@ export const routes: Routes = [
   },
   {
     path: 'profile',
+    canActivate: [authGuard],
     loadComponent: () => import('./pages/profile/profile.component').then(m => m.ProfileComponent),
     title: 'My Profile & Account Center - DriveMate'
   },
   {
     path: 'my-bookings',
+    canActivate: [authGuard],
     loadComponent: () => import('./pages/my-bookings/my-bookings.component').then(m => m.MyBookingsComponent),
     title: 'My Road Trips & Bookings - DriveMate India'
   },
@@ -110,6 +113,7 @@ export const routes: Routes = [
   },
   {
     path: 'staff',
+    canActivate: [staffGuard],
     loadComponent: () => import('./pages/staff/staff.component').then(m => m.StaffComponent),
     title: 'Station & Field Operations Staff Portal - DriveMate India'
   },
@@ -119,6 +123,7 @@ export const routes: Routes = [
   },
   {
     path: 'owner',
+    canActivate: [ownerOrAdminGuard],
     loadComponent: () => import('./pages/owner/owner.component').then(m => m.OwnerComponent),
     title: 'Executive Owner Command Center - DriveMate India'
   },
@@ -130,9 +135,9 @@ export const routes: Routes = [
     path: 'admin',
     redirectTo: 'owner'
   },
-  // Dedicated Owner / Admin Detail Routes
   {
     path: 'owner/fleet/:id',
+    canActivate: [ownerOrAdminGuard],
     loadComponent: () => import('./pages/owner/details/vehicle-detail-admin/vehicle-detail-admin.component').then(m => m.VehicleDetailAdminComponent),
     title: 'Vehicle Fleet Dossier - DriveMate Admin'
   },
@@ -142,6 +147,7 @@ export const routes: Routes = [
   },
   {
     path: 'owner/hubs/:id',
+    canActivate: [ownerOrAdminGuard],
     loadComponent: () => import('./pages/owner/details/hub-detail-admin/hub-detail-admin.component').then(m => m.HubDetailAdminComponent),
     title: 'Transit Yard Hub Dossier - DriveMate Admin'
   },
@@ -159,6 +165,7 @@ export const routes: Routes = [
   },
   {
     path: 'owner/bookings/:id',
+    canActivate: [ownerOrAdminGuard],
     loadComponent: () => import('./pages/owner/details/booking-detail-admin/booking-detail-admin.component').then(m => m.BookingDetailAdminComponent),
     title: 'Trip Reservation Dossier - DriveMate Admin'
   },
@@ -168,6 +175,7 @@ export const routes: Routes = [
   },
   {
     path: 'owner/expeditions/:id',
+    canActivate: [ownerOrAdminGuard],
     loadComponent: () => import('./pages/owner/details/expedition-detail-admin/expedition-detail-admin.component').then(m => m.ExpeditionDetailAdminComponent),
     title: 'Expedition Product Dossier - DriveMate Admin'
   },
@@ -185,6 +193,7 @@ export const routes: Routes = [
   },
   {
     path: 'owner/users/:id',
+    canActivate: [ownerOrAdminGuard],
     loadComponent: () => import('./pages/owner/details/user-detail-admin/user-detail-admin.component').then(m => m.UserDetailAdminComponent),
     title: 'Driver KYC & Profile Dossier - DriveMate Admin'
   },
@@ -202,6 +211,7 @@ export const routes: Routes = [
   },
   {
     path: 'owner/sos/:id',
+    canActivate: [ownerOrAdminGuard],
     loadComponent: () => import('./pages/owner/details/sos-detail-admin/sos-detail-admin.component').then(m => m.SosDetailAdminComponent),
     title: 'Highway SOS Emergency Dossier - DriveMate Admin'
   },

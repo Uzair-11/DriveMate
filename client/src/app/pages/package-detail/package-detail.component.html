@@ -3,7 +3,27 @@
      Brand: DriveMate | "Rent the drive, own the journey."
      ========================================================================== -->
 
-<div class="package-detail-page-wrapper" *ngIf="packageData()">
+<!-- Loading Skeleton -->
+<div class="container py-5" *ngIf="isLoading()" aria-busy="true" aria-label="Loading road-trip details">
+  <div class="ux-skeleton-block" style="height: 360px; margin-bottom: 1.5rem;"></div>
+  <div class="ux-skeleton-block" style="height: 180px;"></div>
+</div>
+
+<!-- Explicit Load Error / Not Found State -->
+<div class="container py-5" *ngIf="!isLoading() && !packageData()">
+  <div class="ux-state-card" role="alert">
+    <h2>Unable to Load Road-Trip Details</h2>
+    <p>{{ loadError() || 'This expedition package is currently unavailable.' }}</p>
+    <div class="d-flex justify-content-center gap-2 mt-3">
+      <button *ngIf="activePackageId()" type="button" class="btn btn-primary btn-sm" (click)="retryLoad()">
+        Retry Loading Package
+      </button>
+      <a routerLink="/packages" class="btn btn-outline btn-sm">Back to All Road Trips</a>
+    </div>
+  </div>
+</div>
+
+<div class="package-detail-page-wrapper" *ngIf="!isLoading() && packageData()">
   <!-- Breadcrumb Bar -->
   <div class="detail-breadcrumb-bar">
     <div class="container">
@@ -223,17 +243,26 @@
           <!-- Origin Branch -->
           <div class="form-group">
             <label class="form-lbl">Starting Origin Hub *</label>
-            <select [(ngModel)]="selectedOriginBranchId" name="originBranch" class="calc-select">
+            <select
+              *ngIf="packageData()?.origin_branches?.length; else noOriginHubsTpl"
+              [(ngModel)]="selectedOriginBranchId"
+              name="originBranch"
+              class="calc-select">
               <option *ngFor="let ob of packageData()?.origin_branches; trackBy: trackById" [value]="ob.branch_id">
                 📍 {{ ob.branch.branch_name }} ({{ ob.estimated_distance_km }} km) - &#8377;{{ ob.custom_base_price }}
               </option>
             </select>
+            <ng-template #noOriginHubsTpl>
+              <div class="ux-inline-alert ux-warning" role="status">
+                No starting hubs are configured for this route yet. Please contact support or choose another expedition.
+              </div>
+            </ng-template>
           </div>
 
           <!-- Departure Slot -->
           <div class="form-group">
             <label class="form-lbl">Select Scheduled Departure Slot *</label>
-            <div class="slots-list-group">
+            <div class="slots-list-group" *ngIf="packageData()?.departure_slots?.length; else noSlotsTpl">
               <label
                 class="slot-radio-card"
                 *ngFor="let slot of packageData()?.departure_slots; trackBy: trackById"
@@ -255,6 +284,11 @@
                 </div>
               </label>
             </div>
+            <ng-template #noSlotsTpl>
+              <div class="ux-inline-alert ux-warning" role="status">
+                <span>No upcoming departure slots are open right now. <a routerLink="/support" style="text-decoration: underline;">Request custom dates</a> or <a routerLink="/packages" style="text-decoration: underline;">browse other road trips</a>.</span>
+              </div>
+            </ng-template>
           </div>
 
           <!-- Number of Travelers -->
@@ -709,7 +743,7 @@
                 </div>
               </div>
               
-              <div class="gateway-mode-pill">
+              <div class="gateway-mode-pill" *ngIf="showSandboxBadge()">
                 <span class="mode-pulse-dot"></span>
                 <span>Sandbox Active</span>
               </div>
@@ -748,7 +782,7 @@
                 <button type="button" class="btn btn-sm btn-outline-danger" (click)="handlePackageBooking(false)" [disabled]="isSubmitting()">
                   Retry Razorpay
                 </button>
-                <button type="button" class="btn btn-sm btn-primary" (click)="handlePackageBooking(true)" [disabled]="isSubmitting()">
+                <button *ngIf="mockPaymentsEnabled()" type="button" class="btn btn-sm btn-primary" (click)="handlePackageBooking(true)" [disabled]="isSubmitting()">
                   ⚡ Instant Sandbox Payment
                 </button>
               </div>

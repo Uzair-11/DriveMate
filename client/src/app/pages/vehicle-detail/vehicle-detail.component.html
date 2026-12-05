@@ -1,1196 +1,1208 @@
-<!-- ==========================================================================
-     DriveMate India - Vehicle Details Showroom & Real-Time Booking Engine
-     Brand: DriveMate | "Rent the drive, own the journey."
-     ========================================================================== -->
-
-<!-- Skeleton Loading State (Good UX Rules 5 & 6) -->
-<div class="vehicle-detail-wrapper skeleton-page-wrapper" *ngIf="isLoading()">
+<div class="vehicle-detail-wrapper" *ngIf="!isLoading() && vehicle() as v; else loadingOrErrorState">
+  <!-- Breadcrumb & Back Strip -->
   <div class="detail-breadcrumb-bar">
-    <div class="container">
-      <div class="skeleton-breadcrumb-bar">
-        <span class="skeleton-shimmer" style="width: 60px; height: 14px; display: inline-block; border-radius: 4px;"></span>
-        <span class="skeleton-shimmer" style="width: 10px; height: 14px; display: inline-block; border-radius: 4px; margin: 0 8px;"></span>
-        <span class="skeleton-shimmer" style="width: 100px; height: 14px; display: inline-block; border-radius: 4px;"></span>
-        <span class="skeleton-shimmer" style="width: 10px; height: 14px; display: inline-block; border-radius: 4px; margin: 0 8px;"></span>
-        <span class="skeleton-shimmer" style="width: 140px; height: 14px; display: inline-block; border-radius: 4px;"></span>
-      </div>
-    </div>
-  </div>
-
-  <div class="container detail-layout-grid">
-    <!-- Left Column Skeleton -->
-    <div class="vehicle-showroom-col">
-      <div class="gallery-showcase-card skeleton-card">
-        <div class="skeleton-shimmer skeleton-main-viewport"></div>
-        <div class="skeleton-thumbs-row">
-          <div class="skeleton-shimmer skeleton-thumb-box" *ngFor="let t of [1,2,3,4]; trackBy: trackByIndex"></div>
-        </div>
-      </div>
-      <div class="vehicle-overview-card skeleton-card">
-        <div class="skeleton-shimmer" style="width: 45%; height: 32px; border-radius: 6px; margin-bottom: 0.8rem;"></div>
-        <div class="skeleton-shimmer" style="width: 75%; height: 16px; border-radius: 4px; margin-bottom: 2rem;"></div>
-        <div class="skeleton-specs-grid">
-          <div class="skeleton-shimmer skeleton-spec-card" *ngFor="let s of [1,2,3,4,5,6]; trackBy: trackByIndex"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Right Column Skeleton (Booking Engine) -->
-    <aside class="booking-sidebar-col">
-      <div class="booking-calculator-card skeleton-card">
-        <div class="skeleton-shimmer" style="width: 65%; height: 28px; border-radius: 6px; margin-bottom: 1.5rem;"></div>
-        <div class="skeleton-shimmer" style="width: 100%; height: 42px; border-radius: 6px; margin-bottom: 1rem;"></div>
-        <div class="skeleton-shimmer" style="width: 100%; height: 42px; border-radius: 6px; margin-bottom: 1rem;"></div>
-        <div class="skeleton-shimmer" style="width: 100%; height: 80px; border-radius: 8px; margin-bottom: 1.5rem;"></div>
-        <div class="skeleton-shimmer" style="width: 100%; height: 50px; border-radius: 8px;"></div>
-      </div>
-    </aside>
-  </div>
-</div>
-
-<!-- Empty / Not Found State (Good UX Rules 14 & 26) -->
-<div class="vehicle-detail-wrapper vehicle-not-found-wrapper" *ngIf="!isLoading() && !vehicle()">
-  <div class="container not-found-container">
-    <div class="not-found-card animate-fade-in">
-      <div class="not-found-icon">🚙</div>
-      <h2 class="not-found-title">Vehicle Not Found</h2>
-      <p class="not-found-sub">
-        The vehicle you are searching for is unavailable or may have been updated in our fleet catalog.
-      </p>
-      <div class="not-found-actions">
-        <a routerLink="/fleet" class="btn btn-primary btn-explore">
-          Explore Self-Drive Fleet
-        </a>
-        <a routerLink="/packages" class="btn btn-outline">
-          Discover Overland Expeditions
-        </a>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="vehicle-detail-wrapper" *ngIf="!isLoading() && vehicle()">
-  <!-- Breadcrumb Navigation -->
-  <div class="detail-breadcrumb-bar">
-    <div class="container">
-      <nav class="breadcrumb-nav">
+    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <nav class="breadcrumb-nav" aria-label="Breadcrumb">
         <a routerLink="/" class="bc-link">Home</a>
-        <span class="bc-sep">/</span>
-        <a routerLink="/fleet" class="bc-link">Self-Drive Fleet</a>
-        <span class="bc-sep">/</span>
-        <span class="bc-current">{{ vehicle()?.name }}</span>
+        <span class="bc-sep" aria-hidden="true">›</span>
+        <a routerLink="/fleet" class="bc-link">Fleet</a>
+        <span class="bc-sep" aria-hidden="true">›</span>
+        <span class="bc-current">{{ v.brand }} {{ v.model_name }}</span>
       </nav>
+      <a routerLink="/fleet" class="back-fleet-link">← Back to Fleet</a>
     </div>
   </div>
 
-  <div class="container detail-layout-grid animate-fade-in">
-    <!-- Left Column: Vehicle Showroom, Specs & Features -->
-    <div class="vehicle-showroom-col">
-      <!-- Main Gallery Showcase with Left/Right Navigation -->
-      <div class="gallery-showcase-card">
-        <div class="main-image-viewport">
-          <img [src]="activeImageUrl() || vehicle()?.image" [alt]="vehicle()?.name" class="main-display-img">
-          
-          <!-- Gallery Left / Right Arrows -->
-          <button
-            type="button"
-            class="gallery-nav-arrow arrow-left"
-            *ngIf="galleryImages().length > 1"
-            (click)="previousImage()"
-            aria-label="Previous Image"
-            title="Previous Image">
-            &#10094;
-          </button>
-          
-          <button
-            type="button"
-            class="gallery-nav-arrow arrow-right"
-            *ngIf="galleryImages().length > 1"
-            (click)="nextImage()"
-            aria-label="Next Image"
-            title="Next Image">
-            &#10095;
-          </button>
-
-          <!-- Floating Badges -->
-          <span class="category-floating-badge">{{ vehicle()?.categoryLabel }}</span>
-          <span class="gallery-counter-pill" *ngIf="galleryImages().length > 1">
-            <span class="curr-idx">{{ activeImageIndex() + 1 }}</span>
-            <span class="slash">/</span>
-            <span class="total-idx">{{ galleryImages().length }}</span>
-          </span>
-          <span class="stock-floating-pill" [class.in-stock]="vehicle()?.availableFleetCount! > 0">
-            &#9679; {{ vehicle()?.availableFleetCount }} Available in Ahmedabad Yard
-          </span>
-        </div>
-
-        <!-- Thumbnails Strip -->
-        <div class="thumbnails-strip" *ngIf="galleryImages().length > 1">
-          <div
-            *ngFor="let imgUrl of galleryImages(); let idx = index; trackBy: trackByIndex"
-            class="thumb-item"
-            [class.active]="activeImageIndex() === idx"
-            (click)="selectImage(idx)">
-            <img [src]="imgUrl" [alt]="vehicle()?.name + ' view ' + (idx + 1)" loading="lazy" decoding="async">
-          </div>
-        </div>
-      </div>
-
-      <!-- Vehicle Header Title & Highlights -->
-      <div class="vehicle-intro-card">
-        <div class="intro-top-row">
-          <div>
-            <span class="brand-tag-small">{{ vehicle()?.brand }}</span>
-            <h1 class="vehicle-headline">{{ vehicle()?.name }}</h1>
-            <p class="vehicle-model-year">Model Year: {{ vehicle()?.model_year }} &bull; All-India Tourist Permit (AITP)</p>
+  <!-- Main Two-Column Grid: Booking Workspace + Left Showroom Content | Sticky Right Summary -->
+  <div class="container">
+    <div class="detail-layout-grid">
+      <!-- ===================================================================== -->
+      <!-- MAIN COLUMN: Gallery + Interactive Booking Flow + Vehicle Info        -->
+      <!-- ===================================================================== -->
+      <main class="vehicle-main-col">
+        <!-- 1. HERO GALLERY SHOWCASE -->
+        <section class="gallery-showcase-card" aria-label="Vehicle photo gallery">
+          <div class="main-image-viewport">
+            <img
+              [src]="activeImageUrl() || v.image"
+              [alt]="galleryImages()[activeImageIndex()]?.alt_text || (v.brand + ' ' + v.model_name)"
+              class="main-display-img"
+              (click)="openLightbox()">
+            <button
+              type="button"
+              class="gallery-expand-btn"
+              (click)="openLightbox()"
+              aria-label="Open full-screen photo gallery">
+              🔍 View Photos ({{ galleryImages().length }})
+            </button>
+            <button
+              type="button"
+              class="gallery-arrow-btn prev"
+              *ngIf="galleryImages().length > 1"
+              (click)="previousImage()"
+              aria-label="Previous vehicle photo">
+              ‹
+            </button>
+            <button
+              type="button"
+              class="gallery-arrow-btn next"
+              *ngIf="galleryImages().length > 1"
+              (click)="nextImage()"
+              aria-label="Next vehicle photo">
+              ›
+            </button>
           </div>
 
-          <div class="rating-review-block">
-            <div class="rating-stars">
-              <span class="star">&#9733;</span>
-              <strong>{{ vehicle()?.rating }}</strong>
-            </div>
-            <span class="review-count">({{ vehicle()?.reviewCount }} Verified Drives)</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Technical Specifications Grid -->
-      <div class="specs-section-card">
-        <h3 class="card-section-title">Technical Specifications</h3>
-        <div class="specs-detail-grid">
-          <div class="spec-detail-box">
-            <div class="spec-icon">&#128188;</div>
-            <div class="spec-info">
-              <span class="spec-lbl">DRIVETRAIN</span>
-              <strong class="spec-val">{{ vehicle()?.specs?.drivetrain }}</strong>
-            </div>
+          <div class="thumbnail-strip" *ngIf="galleryImages().length > 1" role="list" aria-label="Photo thumbnails">
+            <button
+              *ngFor="let img of galleryImages(); let i = index; trackBy: trackByIndex"
+              type="button"
+              class="thumb-btn"
+              [class.active]="i === activeImageIndex()"
+              (click)="selectImage(i)"
+              [attr.aria-label]="'View ' + img.alt_text">
+              <img [src]="img.image_url" [alt]="img.alt_text" class="thumb-img">
+            </button>
           </div>
 
-          <div class="spec-detail-box">
-            <div class="spec-icon">&#9881;</div>
-            <div class="spec-info">
-              <span class="spec-lbl">TRANSMISSION</span>
-              <strong class="spec-val">{{ vehicle()?.specs?.transmission }}</strong>
-            </div>
-          </div>
-
-          <div class="spec-detail-box">
-            <div class="spec-icon">&#9981;</div>
-            <div class="spec-info">
-              <span class="spec-lbl">FUEL TYPE</span>
-              <strong class="spec-val">{{ vehicle()?.specs?.fuelType }}</strong>
-            </div>
-          </div>
-
-          <div class="spec-detail-box">
-            <div class="spec-icon">&#128101;</div>
-            <div class="spec-info">
-              <span class="spec-lbl">SEATING CAPACITY</span>
-              <strong class="spec-val">{{ vehicle()?.specs?.seats }} Passengers</strong>
-            </div>
-          </div>
-
-          <div class="spec-detail-box">
-            <div class="spec-icon">&#129523;</div>
-            <div class="spec-info">
-              <span class="spec-lbl">STORAGE &amp; BOOT</span>
-              <strong class="spec-val">{{ vehicle()?.specs?.storage }}</strong>
-            </div>
-          </div>
-
-          <div class="spec-detail-box">
-            <div class="spec-icon">&#128663;</div>
-            <div class="spec-info">
-              <span class="spec-lbl">ENGINE DISPLACEMENT</span>
-              <strong class="spec-val">{{ vehicle()?.specs?.engineCapacityCc || 1997 }} cc mStallion Turbo</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Included Amenities & Features -->
-      <div class="features-included-card">
-        <h3 class="card-section-title">Included 4x4 Off-Road Equipment &amp; Features</h3>
-        <div class="features-chips-cloud">
-          <span class="feature-badge" *ngFor="let f of vehicle()?.features; trackBy: trackByValue">
-            &#10003; {{ f }}
-          </span>
-        </div>
-      </div>
-
-      <!-- DriveMate Rental Policies -->
-      <div class="rules-section-card">
-        <h3 class="card-section-title">DriveMate Rental Policies in India</h3>
-        <ul class="rules-list">
-          <li><strong>Driving Licence:</strong> Valid Original Indian DL (LMV 4-Wheeler). Driver must be 21+ years old.</li>
-          <li><strong>Operating Hours:</strong> Yard pickup &amp; return check-in available between <strong>08:00 AM – 11:00 PM</strong>.</li>
-          <li><strong>Rental Duration:</strong> Bookings allowed up to <strong>30 days in advance</strong>; maximum rental duration is <strong>3 months (90 days)</strong>.</li>
-          <li><strong>FASTag:</strong> Automatic cashless toll plaza deduction across all National Expressways.</li>
-          <li><strong>Fuel Policy:</strong> Full-to-Full policy. Return at same level or pay standard fuel rate.</li>
-        </ul>
-      </div>
-    </div>
-
-    <!-- Right Column: Interactive Real-Time Guided Booking Engine -->
-    <aside class="booking-sidebar-col">
-      <div class="booking-calculator-card sticky-calculator">
-        <!-- Saved Draft Restored Banner -->
-        <div class="draft-restored-pill animate-fade-in" *ngIf="isDraftRestored() && currentStep() < 5">
-          <div class="draft-pill-left">
-            <span class="draft-pill-dot"></span>
-            <span class="draft-pill-text">Draft Restored (Step {{ currentStep() }} of 4)</span>
-          </div>
-          <button type="button" class="btn-reset-draft" (click)="resetBookingProgress()" title="Start a fresh booking">Start Fresh &times;</button>
-        </div>
-
-        <!-- Stepper Progress Tracker -->
-        <div class="booking-stepper-nav">
-          <div class="step-indicator" [class.completed]="currentStep() > 1" [class.current]="currentStep() === 1" [class.active]="currentStep() >= 1" (click)="goToStep(1)">
-            <span class="step-num">1</span>
-            <span class="step-txt">Dates</span>
-          </div>
-          <div class="step-connector" [class.filled]="currentStep() >= 2"></div>
-          <div class="step-indicator" [class.completed]="currentStep() > 2" [class.current]="currentStep() === 2" [class.active]="currentStep() >= 2" (click)="goToStep(2)">
-            <span class="step-num">2</span>
-            <span class="step-txt">Add-ons</span>
-          </div>
-          <div class="step-connector" [class.filled]="currentStep() >= 3"></div>
-          <div class="step-indicator" [class.completed]="currentStep() > 3" [class.current]="currentStep() === 3" [class.active]="currentStep() >= 3" (click)="goToStep(3)">
-            <span class="step-num">3</span>
-            <span class="step-txt">Driver KYC</span>
-          </div>
-          <div class="step-connector" [class.filled]="currentStep() >= 4"></div>
-          <div class="step-indicator" [class.completed]="currentStep() > 4" [class.current]="currentStep() === 4" [class.active]="currentStep() >= 4" (click)="goToStep(4)">
-            <span class="step-num">4</span>
-            <span class="step-txt">Payment</span>
-          </div>
-        </div>
-
-        <div class="calc-header">
-          <div class="calc-rate-row">
-            <span class="calc-rate-lbl">{{ vehicle()?.name }}</span>
-            <div class="calc-rate-val">
-              <span class="cur-sym">&#8377;</span>
-              <strong>{{ vehicle()?.pricePerDay }}</strong>
-              <span class="unit">/day</span>
-            </div>
-          </div>
-          <div class="calc-perks-row">
-            <span class="calc-perk-chip">Unlimited KMs</span>
-            <span class="calc-perk-chip">FASTag Equipped</span>
-            <span class="calc-perk-chip">24x7 SOS</span>
-          </div>
-        </div>
-
-        <!-- Error alert banner -->
-        <div class="booking-alert-banner animate-fade-in" *ngIf="bookingError()">
-          ⚠️ {{ bookingError() }}
-        </div>
-
-        <!-- STEP 1: DATES & TRANSIT HUBS (30-DAY ADVANCE, 90-DAY RETURN, 8AM-11PM OPERATING HOURS) -->
-        <div class="stepper-content animate-fade-in" *ngIf="currentStep() === 1">
-          <h4 class="step-section-heading">📍 Select Transit Hub &amp; Schedule</h4>
-          
-          <div class="form-group">
-            <label class="calc-form-lbl">Pick-up Origin Hub *</label>
-            <select [(ngModel)]="pickupHub" name="pickupHub" class="calc-input">
-              <option *ngFor="let hub of hubs(); trackBy: trackById" [value]="hub.id">
-                📍 {{ hub.name }} ({{ hub.city }})
-              </option>
-            </select>
-          </div>
-
-          <!-- Date Pickers with Boundaries -->
-          <div class="form-row">
-            <div class="form-group">
-              <label class="calc-form-lbl">Pick-up Date *</label>
-              <input
-                type="date"
-                [ngModel]="pickupDate()"
-                (ngModelChange)="onPickupDateChange($event)"
-                name="pickupDate"
-                [min]="minPickupDate()"
-                [max]="maxPickupDate()"
-                class="calc-input"
-                required>
-            </div>
-            <div class="form-group">
-              <label class="calc-form-lbl">Return Date *</label>
-              <input
-                type="date"
-                [ngModel]="dropoffDate()"
-                (ngModelChange)="onDropoffDateChange($event)"
-                name="dropoffDate"
-                [min]="minDropoffDate()"
-                [max]="maxDropoffDate()"
-                class="calc-input"
-                required>
-            </div>
-          </div>
-          <div class="boundary-hints-box mb-2">
-            <small class="text-muted">📅 Advance booking up to <strong>30 days</strong> &bull; Return within <strong>3 months (90 days)</strong></small>
-          </div>
-
-          <!-- EXECUTIVE BESPOKE TIME SELECTOR (08:00 AM – 11:00 PM) -->
-          <div class="luxury-time-section mb-3">
-            <div class="luxury-time-header">
-              <label class="calc-form-lbl mb-0">TRANSIT TIMINGS</label>
-              <span class="yard-hours-tag">Yard Hours 08:00 – 23:00</span>
-            </div>
-
-            <!-- Dual Time Pill Cards -->
-            <div class="luxury-time-grid">
-              <!-- Pick-up Time Pill -->
-              <div
-                class="luxury-time-card"
-                [class.is-active]="activeTimePicker() === 'pickup'"
-                (click)="openTimePicker('pickup')">
-                <div class="time-card-top">
-                  <span class="time-direction-lbl">PICK-UP</span>
-                  <span class="time-indicator-dot pickup-dot"></span>
-                </div>
-                <div class="time-card-value">
-                  <svg class="time-clock-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                  </svg>
-                  <span class="time-digits">{{ pickupTime12() }}</span>
-                  <span class="time-caret-arrow">&#9662;</span>
-                </div>
-              </div>
-
-              <!-- Return Time Pill -->
-              <div
-                class="luxury-time-card"
-                [class.is-active]="activeTimePicker() === 'dropoff'"
-                (click)="openTimePicker('dropoff')">
-                <div class="time-card-top">
-                  <span class="time-direction-lbl">RETURN</span>
-                  <span class="time-indicator-dot dropoff-dot"></span>
-                </div>
-                <div class="time-card-value">
-                  <svg class="time-clock-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                  </svg>
-                  <span class="time-digits">{{ dropoffTime12() }}</span>
-                  <span class="time-caret-arrow">&#9662;</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Popover / Expandable Slot Matrix Tray -->
-            <div class="luxury-slots-tray animate-fade-in" *ngIf="activeTimePicker()">
-              <div class="slots-tray-header">
-                <span class="tray-title">
-                  Select {{ activeTimePicker() === 'pickup' ? 'Pick-up' : 'Return' }} Time
+          <div class="hero-meta-header">
+            <div>
+              <div class="meta-badges-row">
+                <span class="cat-badge">{{ v.categoryLabel }}</span>
+                <span class="year-badge">{{ v.model_year }} Model</span>
+                <span class="rating-pill" *ngIf="v.reviewCount && v.reviewCount > 0">
+                  ★ {{ v.rating }} ({{ v.reviewCount }} reviews)
                 </span>
-                
-                <!-- Period Filter Tabs -->
-                <div class="period-tabs-group">
-                  <button
-                    type="button"
-                    class="period-tab"
-                    [class.active]="activeTimePeriodTab() === 'all'"
-                    (click)="activeTimePeriodTab.set('all')">All</button>
-                  <button
-                    type="button"
-                    class="period-tab"
-                    [class.active]="activeTimePeriodTab() === 'morning'"
-                    (click)="activeTimePeriodTab.set('morning')">Morning</button>
-                  <button
-                    type="button"
-                    class="period-tab"
-                    [class.active]="activeTimePeriodTab() === 'afternoon'"
-                    (click)="activeTimePeriodTab.set('afternoon')">Afternoon</button>
-                  <button
-                    type="button"
-                    class="period-tab"
-                    [class.active]="activeTimePeriodTab() === 'evening'"
-                    (click)="activeTimePeriodTab.set('evening')">Evening</button>
-                </div>
+                <span
+                  class="avail-status-pill"
+                  [class.avail-zero]="selectedHubAvailableUnits() === 0"
+                  aria-live="polite">
+                  <ng-container *ngIf="selectedHubAvailableUnits() !== null">
+                    {{ selectedHubAvailableUnits()! > 0 ? (selectedHubAvailableUnits() + ' available at selected hub') : 'Sold out for selected dates' }}
+                  </ng-container>
+                  <ng-container *ngIf="selectedHubAvailableUnits() === null">
+                    Checking hub availability...
+                  </ng-container>
+                </span>
               </div>
+              <h1 class="vehicle-hero-title">{{ v.brand }} {{ v.model_name }}</h1>
+            </div>
+            <div class="hero-rate-pill">
+              <span class="hero-rate-amt">{{ v.pricePerDay | inr }}</span>
+              <span class="hero-rate-unit">/ day + GST</span>
+            </div>
+          </div>
+        </section>
 
-              <!-- Morning Slots Group -->
-              <div class="slots-group-block" *ngIf="activeTimePeriodTab() === 'all' || activeTimePeriodTab() === 'morning'">
-                <span class="group-label">MORNING (08:00 AM – 11:30 AM)</span>
-                <div class="slots-chip-grid">
-                  <button
-                    type="button"
-                    *ngFor="let slot of timeSlotsMorning; trackBy: trackByValue"
-                    class="slot-chip"
-                    [class.selected]="(activeTimePicker() === 'pickup' ? pickupTime() : dropoffTime()) === slot"
-                    [class.disabled-slot]="isTimeSlotDisabled(slot, activeTimePicker())"
-                    [disabled]="isTimeSlotDisabled(slot, activeTimePicker())"
-                    [title]="isTimeSlotDisabled(slot, activeTimePicker()) ? 'Past time for today' : formatTime12(slot)"
-                    (click)="selectTimeSlot(slot)">
-                    {{ formatTime12(slot) }}
-                  </button>
-                </div>
-              </div>
+        <!-- 2. INTERACTIVE BOOKING ENGINE WORKSPACE -->
+        <section class="booking-workspace-card" aria-label="Vehicle reservation steps">
+          <!-- Stepper Header -->
+          <div class="stepper-nav-bar" role="tablist" aria-label="Booking progress">
+            <button
+              *ngFor="let st of visibleStepperItems(); trackBy: trackById"
+              type="button"
+              class="stepper-tab-btn"
+              [class.active]="currentStep() === st.id"
+              [class.completed]="currentStep() > st.id"
+              (click)="goToStep(st.id)"
+              [attr.aria-selected]="currentStep() === st.id"
+              role="tab">
+              <span class="step-dot">{{ currentStep() > st.id ? '✓' : st.displayNum }}</span>
+              <span class="step-label-text">{{ st.label }}</span>
+            </button>
+          </div>
 
-              <!-- Afternoon Slots Group -->
-              <div class="slots-group-block" *ngIf="activeTimePeriodTab() === 'all' || activeTimePeriodTab() === 'afternoon'">
-                <span class="group-label">AFTERNOON (12:00 PM – 04:30 PM)</span>
-                <div class="slots-chip-grid">
-                  <button
-                    type="button"
-                    *ngFor="let slot of timeSlotsAfternoon; trackBy: trackByValue"
-                    class="slot-chip"
-                    [class.selected]="(activeTimePicker() === 'pickup' ? pickupTime() : dropoffTime()) === slot"
-                    [class.disabled-slot]="isTimeSlotDisabled(slot, activeTimePicker())"
-                    [disabled]="isTimeSlotDisabled(slot, activeTimePicker())"
-                    [title]="isTimeSlotDisabled(slot, activeTimePicker()) ? 'Past time for today' : formatTime12(slot)"
-                    (click)="selectTimeSlot(slot)">
-                    {{ formatTime12(slot) }}
-                  </button>
-                </div>
-              </div>
-
-              <!-- Evening Slots Group -->
-              <div class="slots-group-block" *ngIf="activeTimePeriodTab() === 'all' || activeTimePeriodTab() === 'evening'">
-                <span class="group-label">EVENING &amp; NIGHT (05:00 PM – 11:00 PM)</span>
-                <div class="slots-chip-grid">
-                  <button
-                    type="button"
-                    *ngFor="let slot of timeSlotsEvening; trackBy: trackByValue"
-                    class="slot-chip"
-                    [class.selected]="(activeTimePicker() === 'pickup' ? pickupTime() : dropoffTime()) === slot"
-                    [class.disabled-slot]="isTimeSlotDisabled(slot, activeTimePicker())"
-                    [disabled]="isTimeSlotDisabled(slot, activeTimePicker())"
-                    [title]="isTimeSlotDisabled(slot, activeTimePicker()) ? 'Past time for today' : formatTime12(slot)"
-                    (click)="selectTimeSlot(slot)">
-                    {{ formatTime12(slot) }}
-                  </button>
-                </div>
-              </div>
+          <!-- Draft Restored Banner (Shown only once on Step 1 until dismissed) -->
+          <div class="draft-restored-banner" *ngIf="currentStep() === 1 && isDraftRestored() && draftNotice()" role="status">
+            <div class="draft-restored-content">
+              <strong>Saved Draft Applied:</strong>
+              <span>{{ draftNotice() }}</span>
+            </div>
+            <div class="draft-restored-actions">
+              <button type="button" class="btn-draft-action" (click)="resetBookingProgress()">Start Fresh</button>
+              <button type="button" class="btn-draft-dismiss" (click)="dismissDraftBanner()" aria-label="Dismiss saved draft notice">✕</button>
             </div>
           </div>
 
-          <!-- Auto-Calculated Duration Badge -->
-          <div class="duration-badge-row">
-            <span>🎯 <strong>Auto-Calculated Duration:</strong></span>
-            <strong class="text-ochre font-weight-bold">{{ rentalDays() }} Day(s) ({{ rentalDays() * 24 }} Hours)</strong>
+          <!-- Global Validation / API Error Banner -->
+          <div class="booking-error-alert" *ngIf="bookingError()" role="alert">
+            <span aria-hidden="true">⚠️</span>
+            <span>{{ bookingError() }}</span>
           </div>
 
-          <!-- Inline Step 1 Error Feedback (Good UX Rule 10 & 11) -->
-          <div class="step-inline-error animate-fade-in mt-3" *ngIf="bookingError() && currentStep() === 1">
-            <span>⚠️ {{ bookingError() }}</span>
-          </div>
-
-          <!-- Guest User Notice -->
-          <div class="guest-login-notice animate-fade-in mt-3" *ngIf="!authService.isLoggedIn()">
-            <div class="d-flex align-items-center gap-2">
-              <span class="lock-icon">&#128274;</span>
-              <div class="notice-text">
-                <strong>Login Required to Reserve</strong>
-                <p class="mb-0 text-muted small">You can explore specs and check availability, but must log in to proceed with booking.</p>
+          <!-- ================================================================= -->
+          <!-- STEP 1: HUB & DATES                                               -->
+          <!-- ================================================================= -->
+          <div class="step-pane" *ngIf="currentStep() === 1">
+            <!-- Pick-up & Return Hub Card -->
+            <div class="hub-card-panel">
+              <div class="panel-title-row">
+                <h2 class="step-section-heading">1. Pick-up &amp; return yard</h2>
+                <span class="hub-lock-chip" *ngIf="isPickupHubLocked()">🔒 Base Yard Locked</span>
               </div>
-            </div>
-          </div>
 
-          <button type="button" class="btn btn-primary btn-block mt-3" (click)="nextStep()">
-            <span *ngIf="authService.isLoggedIn()">Proceed to Add-ons &amp; Cover &rarr;</span>
-            <span *ngIf="!authService.isLoggedIn()">&#128274; Log In to Book Vehicle</span>
-          </button>
-        </div>
-
-        <!-- STEP 2: ADD-ONS & PROTECTION TIERS -->
-        <div class="stepper-content animate-fade-in" *ngIf="currentStep() === 2">
-          <h4 class="step-section-heading">🛡️ Protection Plan &amp; Add-ons</h4>
-
-          <!-- Protection Tier -->
-          <div class="form-group mb-3">
-            <label class="calc-form-lbl">Select Protection Coverage</label>
-            <div class="protection-cards-grid">
-              <label class="protection-card" [class.selected]="protectionTier() === 'basic'">
-                <input type="radio" name="protectionTier" value="basic" [checked]="protectionTier() === 'basic'" (change)="protectionTier.set('basic')">
-                <div class="p-card-body">
-                  <strong>Standard Cover</strong>
-                  <small class="text-muted">Third-party liability + Standard Comprehensive.</small>
-                  <span class="p-card-price">Included</span>
-                </div>
-              </label>
-
-              <label class="protection-card" [class.selected]="protectionTier() === 'zero_dep'">
-                <input type="radio" name="protectionTier" value="zero_dep" [checked]="protectionTier() === 'zero_dep'" (change)="protectionTier.set('zero_dep')">
-                <div class="p-card-body">
-                  <div class="d-flex justify-content-between align-items-center">
-                    <strong>Zero-Dep Adventure</strong>
-                    <span class="badge-pop">POPULAR</span>
+              <div *ngIf="isPickupHubLocked(); else multiHubSelect" class="locked-hub-unified-card" aria-disabled="true">
+                <div class="locked-hub-row">
+                  <span class="locked-hub-icon" aria-hidden="true">📍</span>
+                  <div class="locked-hub-info">
+                    <div class="locked-hub-title">
+                      Pick-up &amp; return:
+                      <strong id="locked-pickup-hub">{{ pickupHubName() }}</strong>
+                    </div>
+                    <div class="locked-hub-sub">
+                      Drop-off: <span id="readonly-dropoff-hub">{{ pickupHubName() }}</span> · {{ pickupHubHoursLabel() }}
+                    </div>
+                    <div class="locked-hub-reason">
+                      This model is stationed exclusively at this base yard (round-trip same-hub return).
+                    </div>
                   </div>
-                  <small class="text-muted">Zero deductible for minor body/glass scratches.</small>
-                  <span class="p-card-price text-ochre">+ &#8377;499/day</span>
                 </div>
-              </label>
+              </div>
+
+              <ng-template #multiHubSelect>
+                <div class="multi-hub-picker">
+                  <label for="pickupHubSelect" class="field-label">Select pick-up hub *</label>
+                  <select
+                    id="pickupHubSelect"
+                    class="dm-select-input"
+                    [ngModel]="pickupHub()"
+                    (ngModelChange)="onPickupHubChange($event)">
+                    <option *ngFor="let h of stationedHubsForVehicle(); trackBy: trackById" [value]="h.id">
+                      {{ h.name }} · {{ $any(h).availableCount ?? h.vehicleCount }} available
+                    </option>
+                  </select>
+                  <div class="readonly-return-note">
+                    Return yard: <strong id="readonly-dropoff-hub">{{ pickupHubName() }}</strong> (round-trip same-hub return · {{ pickupHubHoursLabel() }})
+                  </div>
+                  <span id="locked-pickup-hub" class="sr-only">{{ pickupHubName() }}</span>
+                </div>
+              </ng-template>
+
+              <!-- Optional Local Doorstep Delivery -->
+              <div class="doorstep-toggle-box">
+                <label class="checkbox-card-label">
+                  <input
+                    type="checkbox"
+                    [ngModel]="wantsDelivery()"
+                    (ngModelChange)="wantsDelivery.set($event); scheduleQuoteRefresh()">
+                  <span>
+                    <strong>Request doorstep delivery in {{ pickupHubCity() || 'hub city' }}</strong>
+                    <span class="delivery-fee-tag">
+                      {{ pickupHubDeliveryFee() > 0 ? ('+' + (pickupHubDeliveryFee() | inr)) : 'No extra fee' }}
+                    </span>
+                  </span>
+                </label>
+
+                <div class="delivery-fields-grid" *ngIf="wantsDelivery()">
+                  <div>
+                    <label for="deliveryPincodeInput" class="field-label">City Pincode *</label>
+                    <input
+                      id="deliveryPincodeInput"
+                      type="text"
+                      maxlength="6"
+                      class="dm-text-input"
+                      autocomplete="postal-code"
+                      [ngModel]="deliveryPincode()"
+                      (ngModelChange)="deliveryPincode.set($event)"
+                      placeholder="e.g. 400051">
+                  </div>
+                  <div>
+                    <label for="deliveryAddressInput" class="field-label">Full Street Address ({{ pickupHubCity() }}) *</label>
+                    <input
+                      id="deliveryAddressInput"
+                      type="text"
+                      class="dm-text-input"
+                      autocomplete="street-address"
+                      [ngModel]="deliveryAddress()"
+                      (ngModelChange)="deliveryAddress.set($event)"
+                      placeholder="Flat / House No, Street, Landmark">
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
 
-          <!-- Add-ons Selection -->
-          <div class="addons-section">
-            <label class="calc-form-lbl">Curated Expedition Add-ons &amp; Gear</label>
-            
-            <!-- Dynamic Add-ons Loaded from Database -->
-            <div *ngIf="availableAddons().length > 0" class="dynamic-addons-list">
-              <label
-                *ngFor="let addon of availableAddons(); trackBy: trackById"
-                class="addon-checkbox-label"
-                [class.active]="isAddonSelected(addon.id)">
-                <input
-                  type="checkbox"
-                  [checked]="isAddonSelected(addon.id)"
-                  (change)="toggleAddon(addon.id)">
-                <div>
-                  <strong>{{ addon.icon_name || '⛺' }} {{ addon.item_name }}</strong>
-                  <span class="addon-sub">&#8377;{{ addon.daily_rental_rate }}/day &bull; {{ addon.description || (addon.category | uppercase) }}</span>
+            <!-- Interactive Calendar + Dates & Time Slot Pickers -->
+            <div class="schedule-card-panel">
+              <div class="panel-title-row">
+                <h2 class="step-section-heading">2. Select trip dates &amp; times</h2>
+                <button
+                  type="button"
+                  class="btn-link-toggle"
+                  (click)="showDateCalendar.set(!showDateCalendar())">
+                  {{ showDateCalendar() ? 'Hide calendar' : 'Show calendar' }}
+                </button>
+              </div>
+
+              <div class="calendar-host" *ngIf="showDateCalendar()">
+                <app-date-range-calendar
+                  [minDate]="minPickupDate()"
+                  [maxAdvanceDays]="30"
+                  [maxDurationDays]="90"
+                  [unavailableDates]="unavailableDates()"
+                  [dateAvailability]="dateAvailability()"
+                  [startDate]="pickupDate()"
+                  [endDate]="dropoffDate()"
+                  (rangeSelected)="onCalendarRangeSelected($event)"
+                  (validationMessage)="onCalendarValidationMessage($event)">
+                </app-date-range-calendar>
+                <div class="calendar-warn-text" *ngIf="calendarValidationError()" role="alert">
+                  {{ calendarValidationError() }}
                 </div>
-              </label>
-            </div>
+              </div>
 
-            <!-- Fallback Static Add-ons if list not loaded yet -->
-            <div *ngIf="availableAddons().length === 0">
-              <label class="addon-checkbox-label" [class.active]="addonRoofTent()">
-                <input type="checkbox" [(ngModel)]="addonRoofTent" name="addonRoofTent">
-                <div>
-                  <strong>⛺ Roof-Top Expedition Tent (2-Person)</strong>
-                  <span class="addon-sub">&#8377;700/day &bull; Weatherproof hardshell mounting</span>
+              <!-- Side-by-Side Date & Time Inputs + Neutral Helper Text Underneath -->
+              <div class="schedule-dates-section">
+                <div class="date-inputs-row">
+                  <div class="date-col-box">
+                    <label for="pickupDateInput" class="field-label">Pick-up Date *</label>
+                    <input
+                      id="pickupDateInput"
+                      type="date"
+                      class="dm-text-input"
+                      [min]="minPickupDate()"
+                      [max]="maxPickupDate()"
+                      [ngModel]="pickupDate()"
+                      (ngModelChange)="onPickupDateChange($event)">
+                    <button
+                      type="button"
+                      class="time-slot-trigger"
+                      (click)="openTimePicker('pickup')"
+                      aria-label="Choose pick-up time slot">
+                      <span>🕒 {{ pickupTime12() }}</span>
+                      <span class="time-change-hint">Change</span>
+                    </button>
+                  </div>
+
+                  <div class="date-col-box">
+                    <label for="dropoffDateInput" class="field-label">Return Date *</label>
+                    <input
+                      id="dropoffDateInput"
+                      type="date"
+                      class="dm-text-input"
+                      [min]="minDropoffDate()"
+                      [max]="maxDropoffDate()"
+                      [ngModel]="dropoffDate()"
+                      (ngModelChange)="onDropoffDateChange($event)">
+                    <button
+                      type="button"
+                      class="time-slot-trigger"
+                      (click)="openTimePicker('dropoff')"
+                      aria-label="Choose return time slot">
+                      <span>🕒 {{ dropoffTime12() }}</span>
+                      <span class="time-change-hint">Change</span>
+                    </button>
+                  </div>
                 </div>
-              </label>
 
-              <label class="addon-checkbox-label" [class.active]="addonHelmet()">
-                <input type="checkbox" [(ngModel)]="addonHelmet" name="addonHelmet">
-                <div>
-                  <strong>🪖 Riding Helmet &amp; Armor Pack</strong>
-                  <span class="addon-sub">&#8377;200/day &bull; ECE certified safety gear</span>
-                </div>
-              </label>
-
-              <label class="addon-checkbox-label" [class.active]="addonActionCam()">
-                <input type="checkbox" [(ngModel)]="addonActionCam" name="addonActionCam">
-                <div>
-                  <strong>📷 GoPro 4K Action Camera Kit</strong>
-                  <span class="addon-sub">&#8377;450/day &bull; Dashboard mount + 128GB SD Card</span>
-                </div>
-              </label>
-
-              <label class="addon-checkbox-label" [class.active]="addonChildSeat()">
-                <input type="checkbox" [(ngModel)]="addonChildSeat" name="addonChildSeat">
-                <div>
-                  <strong>💺 Child Safety Booster Seat</strong>
-                  <span class="addon-sub">&#8377;300/day &bull; ISOFIX crash-tested safety</span>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div class="stepper-actions-row mt-3">
-            <button type="button" class="btn btn-outline" (click)="prevStep()">&larr; Back</button>
-            <button type="button" class="btn btn-primary" (click)="nextStep()">Next: Driver KYC</button>
-          </div>
-        </div>
-
-        <!-- STEP 3: DRIVER KYC & VERIFICATION -->
-        <div class="stepper-content animate-fade-in" *ngIf="currentStep() === 3">
-          <div class="kyc-section-header mb-3">
-            <h4 class="step-section-heading mb-1">Driver Verification &amp; KYC</h4>
-            <span class="kyc-sub-note">Parivahan MoRTH &amp; AITP compliance for self-drive rentals</span>
-          </div>
-
-          <!-- Login Check Notice if guest -->
-          <div *ngIf="!authService.isLoggedIn()" class="login-req-banner mb-3">
-            <span>🔒 Please <a routerLink="/login" class="text-ochre font-weight-bold">Log In</a> or <a routerLink="/register" class="text-ochre font-weight-bold">Register</a> to complete driver verification.</span>
-          </div>
-
-          <!-- KYC Rejected Warning in Booking Stepper -->
-          <div *ngIf="authService.currentUser()?.kyc_status === 'rejected'" class="alert alert-danger mb-3 animate-fade-in" style="background: #FFF1F2; border: 1.5px solid #FECDD3; color: #991B1B; border-radius: 8px; padding: 1rem 1.25rem;">
-            <div class="d-flex align-items-center gap-3">
-              <span style="font-size: 1.6rem; flex-shrink: 0;">🚨</span>
-              <div>
-                <strong style="color: #991B1B; display: block; margin-bottom: 0.2rem;">KYC Verification Failed</strong>
-                <span style="font-size: 0.88rem; color: #7F1D1D;">Reason: {{ authService.currentUser()?.kyc_rejection_reason || 'Previous document verification was rejected.' }}</span>
-                <p class="mb-0 mt-1" style="font-size: 0.84rem;">
-                  Please <a routerLink="/profile" [queryParams]="{ tab: 'license', restart: '1' }" style="color: #B91C1C; font-weight: 800; text-decoration: underline;">Restart KYC in your Profile</a> or re-submit a valid Driving Licence below.
+                <p id="date-boundary-hint" class="date-helper-text">
+                  Advance booking up to 30 days · Return within 90 days · Yard hours {{ pickupHubHoursLabel() }}
                 </p>
               </div>
-            </div>
-          </div>
 
-          <!-- CASE 1: KYC IS APPROVED -> SHOW ONLY APPROVED SIGN & DETAILS -->
-          <div class="kyc-approved-only-card animate-fade-in mb-3" *ngIf="isKycApproved()">
-            <div class="approved-seal-hero">
-              <div class="approved-badge-seal-circle">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </div>
-              <div class="approved-hero-text">
-                <div class="d-flex align-items-center gap-2">
-                  <h3 class="approved-hero-title">KYC Approved</h3>
-                  <span class="approved-pill-badge">✓ VERIFIED DRIVER</span>
+              <!-- Transparent Duration & Grace Period Summary -->
+              <div class="duration-grace-card" aria-live="polite">
+                <div class="duration-main-line">
+                  <span class="duration-badge">{{ effectiveRentalDays() }} {{ effectiveRentalDays() === 1 ? 'Day' : 'Days' }} Billed</span>
+                  <strong>{{ durationBillingSummary().actualText }}</strong>
+                  <span class="duration-arrow">· Billed as {{ durationBillingSummary().days }} {{ durationBillingSummary().days === 1 ? 'day' : 'days' }}</span>
                 </div>
-                <p class="approved-hero-sub">Your Parivahan MoRTH &amp; DigiLocker driver credentials are authenticated. No paperwork or verification required at pickup.</p>
+                <div class="duration-grace-sub">
+                  {{ durationBillingSummary().reason }}
+                </div>
               </div>
-            </div>
-
-            <div class="approved-info-grid">
-              <div class="approved-info-item">
-                <span class="appr-lbl">PRIMARY DRIVER</span>
-                <strong class="appr-val">{{ driverFullName() || authService.currentUser()?.first_name + ' ' + (authService.currentUser()?.last_name || '') }}</strong>
-              </div>
-              <div class="approved-info-item">
-                <span class="appr-lbl">CONTACT NUMBER</span>
-                <strong class="appr-val">{{ driverPhone() || authService.currentUser()?.phone_number || '+91 Verified' }}</strong>
-              </div>
-              <div class="approved-info-item">
-                <span class="appr-lbl">DRIVING LICENCE</span>
-                <strong class="appr-val font-mono-style">{{ drivingLicenseNumber() || 'VERIFIED AITP' }}</strong>
-              </div>
-              <div class="approved-info-item">
-                <span class="appr-lbl">SECURITY DEPOSIT</span>
-                <strong class="appr-val text-green font-weight-bold">&#8377;0 Zero Deposit Waiver Active</strong>
-              </div>
-            </div>
-
-            <div class="approved-check-notice mt-3">
-              <span>🚗 <strong>Instant Fleet Key Handover:</strong> Your identity is 100% pre-cleared for expedited vehicle handover.</span>
-            </div>
-
-            <div class="stepper-actions-row mt-4">
-              <button type="button" class="btn btn-outline" (click)="prevStep()">&larr; Back</button>
-              <button type="button" class="btn btn-primary" (click)="nextStep()">Proceed to Payment</button>
             </div>
           </div>
 
-          <!-- CASE 2: KYC NOT APPROVED -> SHOW KYC FORM / UPLOADS -->
-          <div *ngIf="!isKycApproved()">
-            <!-- 1. AUTO-POPULATED PROFILE KYC CARD (When user has saved license in profile) -->
-            <div class="kyc-profile-card mb-3 animate-fade-in" *ngIf="isProfileKycLoaded() && drivingLicenseNumber() && !isEditingKyc()">
-              <div class="kyc-profile-top">
-                <div class="kyc-profile-status">
-                  <span class="status-indicator-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                      <polyline points="9 12 11 14 15 10"></polyline>
-                    </svg>
-                  </span>
+          <!-- ================================================================= -->
+          <!-- STEP 2: COVERAGE PLANS & ADD-ON GEAR                              -->
+          <!-- ================================================================= -->
+          <div class="step-pane" *ngIf="currentStep() === 2">
+            <h2 class="step-section-heading">Choose protection cover</h2>
+            <p class="step-sub-helper">One protection plan is required for every booking. Prices shown per billable day ({{ effectiveRentalDays() }} {{ effectiveRentalDays() === 1 ? 'day' : 'days' }}).</p>
+
+            <div class="protection-cards-stack">
+              <div
+                *ngFor="let plan of protectionPlans(); trackBy: trackById"
+                class="protection-plan-card"
+                [class.selected]="selectedPlan()?.id === plan.id"
+                role="radio"
+                tabindex="0"
+                [attr.aria-checked]="selectedPlan()?.id === plan.id"
+                (click)="selectProtectionPlan(plan)"
+                (keydown.enter)="selectProtectionPlan(plan)"
+                (keydown.space)="selectProtectionPlan(plan); $event.preventDefault()">
+                <div class="prot-card-top">
                   <div>
-                    <strong class="kyc-profile-title">Profile Details Auto-Filled</strong>
-                    <span class="kyc-profile-sub">Loaded from your DriveMate account</span>
+                    <div class="prot-title-row">
+                      <strong>{{ plan.name }}</strong>
+                      <span class="prot-badge-popular" *ngIf="plan.is_popular">Most Popular</span>
+                      <span class="prot-badge-default" *ngIf="plan.is_default && !plan.is_popular">Included Default</span>
+                    </div>
+                    <p class="prot-short-desc">{{ plan.short_description || plan.description }}</p>
                   </div>
-                </div>
-                <button type="button" class="btn-link-edit" (click)="isEditingKyc.set(true)">
-                  Edit Details
-                </button>
-              </div>
-
-              <div class="kyc-profile-grid">
-                <div class="kyc-profile-item">
-                  <span class="kpi-lbl">PRIMARY DRIVER</span>
-                  <strong class="kpi-val">{{ driverFullName() || 'Driver' }}</strong>
-                </div>
-                <div class="kyc-profile-item">
-                  <span class="kpi-lbl">CONTACT</span>
-                  <strong class="kpi-val">{{ driverPhone() || authService.currentUser()?.phone_number || '+91' }}</strong>
-                </div>
-                <div class="kyc-profile-item">
-                  <span class="kpi-lbl">DRIVING LICENSE</span>
-                  <strong class="kpi-val font-mono-style">{{ drivingLicenseNumber() }} ({{ drivingLicenseState() }})</strong>
-                </div>
-                <div class="kyc-profile-item">
-                  <span class="kpi-lbl">EXPIRY DATE</span>
-                  <strong class="kpi-val">{{ drivingLicenseExpiry() || '2032-12-31' }}</strong>
-                </div>
-              </div>
-
-              <!-- Attached Scans Indicator -->
-              <div class="kyc-scans-status-row" *ngIf="dlFrontUrl() || dlBackUrl()">
-                <span class="scan-status-tag" *ngIf="dlFrontUrl()">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  Front DL Scan Attached
-                </span>
-                <span class="scan-status-tag" *ngIf="dlBackUrl()">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  Back DL Scan Attached
-                </span>
-              </div>
-            </div>
-
-            <!-- 2. INTERACTIVE KYC FORM (Shown when no license in profile OR user clicks Edit Details) -->
-            <div class="kyc-edit-form animate-fade-in" *ngIf="!isProfileKycLoaded() || !drivingLicenseNumber() || isEditingKyc()">
-              <div class="form-row" *ngIf="isEditingKyc()">
-                <div class="d-flex justify-content-between align-items-center mb-2 w-100">
-                  <span class="text-muted font-weight-bold" style="font-size: 0.8rem;">Update License Information</span>
-                  <button type="button" class="btn-cancel-edit" (click)="isEditingKyc.set(false)">Cancel Edit</button>
-                </div>
-              </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="calc-form-lbl">Driver Full Name *</label>
-                  <input
-                    type="text"
-                    [(ngModel)]="driverFullName"
-                    name="driverFullName"
-                    placeholder="As per Government ID"
-                    class="calc-input"
-                    required>
-                </div>
-                <div class="form-group">
-                  <label class="calc-form-lbl">Mobile Number *</label>
-                  <input
-                    type="tel"
-                    [(ngModel)]="driverPhone"
-                    name="driverPhone"
-                    placeholder="+91 98765 43210"
-                    class="calc-input"
-                    required>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label class="calc-form-lbl">Driving License Number *</label>
-                <input
-                  type="text"
-                  [(ngModel)]="drivingLicenseNumber"
-                  name="drivingLicenseNumber"
-                  placeholder="e.g. GJ0120230091823"
-                  class="calc-input font-mono-style text-uppercase"
-                  required>
-              </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="calc-form-lbl">Issuing State</label>
-                  <select [(ngModel)]="drivingLicenseState" name="drivingLicenseState" class="calc-input">
-                    <option value="Gujarat">Gujarat</option>
-                    <option value="Maharashtra">Maharashtra</option>
-                    <option value="Delhi">Delhi NCR</option>
-                    <option value="Karnataka">Karnataka</option>
-                    <option value="Rajasthan">Rajasthan</option>
-                    <option value="Goa">Goa</option>
-                    <option value="Himachal Pradesh">Himachal Pradesh</option>
-                    <option value="Ladakh">Ladakh</option>
-                    <option value="Tamil Nadu">Tamil Nadu</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label class="calc-form-lbl">License Expiry Date *</label>
-                  <input
-                    type="date"
-                    [(ngModel)]="drivingLicenseExpiry"
-                    name="drivingLicenseExpiry"
-                    class="calc-input"
-                    required>
-                </div>
-              </div>
-
-              <!-- Document Upload Dropzones -->
-              <div class="luxury-upload-section mb-3">
-                <label class="calc-form-lbl mb-2">Driving License Photos (Front &amp; Back)</label>
-                
-                <div class="luxury-upload-grid">
-                  <!-- Front Scan Dropzone Tile -->
-                  <div class="luxury-upload-tile" [class.has-file]="!!dlFrontUrl()" [class.is-uploading]="isUploadingFront()">
-                    <input
-                      type="file"
-                      #frontDlInput
-                      accept="image/*,.pdf"
-                      (change)="uploadDlPhoto($event, 'front')"
-                      class="d-none">
-
-                    <!-- State 1: Uploading Spinner -->
-                    <div class="upload-tile-loading" *ngIf="isUploadingFront()">
-                      <div class="spinner-dot"></div>
-                      <span>Uploading Front Scan...</span>
-                    </div>
-
-                    <!-- State 2: Uploaded Preview -->
-                    <div class="upload-tile-success" *ngIf="!isUploadingFront() && dlFrontUrl()">
-                      <div class="tile-preview-wrap">
-                        <img [src]="dlFrontUrl()" alt="Front DL Scan" class="tile-preview-img">
-                        <span class="tile-check-pill">✓ Attached</span>
-                      </div>
-                      <div class="tile-actions">
-                        <button type="button" class="btn-tile-replace" (click)="frontDlInput.click()">Replace</button>
-                        <a [href]="dlFrontUrl()" target="_blank" class="btn-tile-view">View</a>
-                      </div>
-                    </div>
-
-                    <!-- State 3: Empty Dropzone -->
-                    <div class="upload-tile-empty" *ngIf="!isUploadingFront() && !dlFrontUrl()" (click)="frontDlInput.click()">
-                      <svg class="tile-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                        <rect x="3" y="4" width="18" height="16" rx="3"></rect>
-                        <circle cx="9" cy="10" r="2"></circle>
-                        <path d="M15 8h2"></path>
-                        <path d="M15 12h2"></path>
-                        <path d="M7 16h10"></path>
-                      </svg>
-                      <strong>Front of License</strong>
-                      <span>Click to browse photo</span>
-                    </div>
-                  </div>
-
-                  <!-- Back Scan Dropzone Tile -->
-                  <div class="luxury-upload-tile" [class.has-file]="!!dlBackUrl()" [class.is-uploading]="isUploadingBack()">
-                    <input
-                      type="file"
-                      #backDlInput
-                      accept="image/*,.pdf"
-                      (change)="uploadDlPhoto($event, 'back')"
-                      class="d-none">
-
-                    <!-- State 1: Uploading Spinner -->
-                    <div class="upload-tile-loading" *ngIf="isUploadingBack()">
-                      <div class="spinner-dot"></div>
-                      <span>Uploading Back Scan...</span>
-                    </div>
-
-                    <!-- State 2: Uploaded Preview -->
-                    <div class="upload-tile-success" *ngIf="!isUploadingBack() && dlBackUrl()">
-                      <div class="tile-preview-wrap">
-                        <img [src]="dlBackUrl()" alt="Back DL Scan" class="tile-preview-img">
-                        <span class="tile-check-pill">✓ Attached</span>
-                      </div>
-                      <div class="tile-actions">
-                        <button type="button" class="btn-tile-replace" (click)="backDlInput.click()">Replace</button>
-                        <a [href]="dlBackUrl()" target="_blank" class="btn-tile-view">View</a>
-                      </div>
-                    </div>
-
-                    <!-- State 3: Empty Dropzone -->
-                    <div class="upload-tile-empty" *ngIf="!isUploadingBack() && !dlBackUrl()" (click)="backDlInput.click()">
-                      <svg class="tile-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                        <rect x="3" y="4" width="18" height="16" rx="3"></rect>
-                        <path d="M7 8h10"></path>
-                        <path d="M7 12h10"></path>
-                        <path d="M7 16h6"></path>
-                      </svg>
-                      <strong>Back of License</strong>
-                      <span>Click to browse photo</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3. SECONDARY CO-DRIVER ACCORDION (OPTIONAL) -->
-            <div class="luxury-co-driver-card mb-3">
-              <div class="co-driver-toggle-header" (click)="showCoDriver.set(!showCoDriver())">
-                <div class="d-flex align-items-center gap-2">
-                  <span class="co-driver-toggle-icon">{{ showCoDriver() ? '−' : '+' }}</span>
-                  <strong class="co-driver-title">Secondary Driver Details (Optional)</strong>
-                </div>
-                <span class="co-driver-status-badge">{{ showCoDriver() ? 'Expanded' : 'Optional' }}</span>
-              </div>
-
-              <div class="co-driver-fields mt-3 animate-fade-in" *ngIf="showCoDriver()">
-                <div class="form-row">
-                  <div class="form-group">
-                    <label class="calc-form-lbl">Co-Driver Full Name</label>
-                    <input
-                      type="text"
-                      [(ngModel)]="coDriverName"
-                      name="coDriverName"
-                      placeholder="Authorized 2nd driver"
-                      class="calc-input">
-                  </div>
-                  <div class="form-group">
-                    <label class="calc-form-lbl">Co-Driver Mobile Number</label>
-                    <input
-                      type="tel"
-                      [(ngModel)]="coDriverPhone"
-                      name="coDriverPhone"
-                      placeholder="+91 98765 00000"
-                      class="calc-input">
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 4. SPECIAL REQUESTS -->
-            <div class="form-group mb-3">
-              <label class="calc-form-lbl">Special Travel Requests</label>
-              <input
-                type="text"
-                [(ngModel)]="specialRequests"
-                name="specialRequests"
-                placeholder="e.g. Roof crossbars, child booster seat, expedition gear"
-                class="calc-input">
-            </div>
-
-            <!-- Inline Step 3 Error Feedback (Good UX Rule 10 & 11) -->
-            <div class="step-inline-error animate-fade-in mb-3" *ngIf="bookingError() && currentStep() === 3">
-              <span>⚠️ {{ bookingError() }}</span>
-            </div>
-
-            <div class="stepper-actions-row mt-4">
-              <button type="button" class="btn btn-outline" (click)="prevStep()">&larr; Back</button>
-              <button type="button" class="btn btn-primary" (click)="nextStep()">Proceed to Payment</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- STEP 4: SUMMARY & PAYMENT -->
-        <div class="stepper-content animate-fade-in" *ngIf="currentStep() === 4">
-          <h4 class="step-section-heading">💳 Booking Summary &amp; Payment</h4>
-
-          <!-- Live Fare Breakdown -->
-          <div class="fare-breakdown-card mb-3">
-            <div class="fare-line">
-              <span>Base Vehicle Rental ({{ rentalDays() }} Days &times; &#8377;{{ vehicle()?.pricePerDay }}):</span>
-              <strong>&#8377;{{ baseRentalTotal() }}</strong>
-            </div>
-
-            <div class="fare-line" *ngIf="addonsTotal() > 0">
-              <span>Expedition Gear &amp; Add-ons:</span>
-              <strong>&#8377;{{ addonsTotal() }}</strong>
-            </div>
-
-            <div class="fare-line" *ngIf="protectionAmount() > 0">
-              <span>Zero-Dep Protection (&#8377;499 &times; {{ rentalDays() }}):</span>
-              <strong>&#8377;{{ protectionAmount() }}</strong>
-            </div>
-
-            <div class="fare-line">
-              <span>GST (18% Statutory Tax):</span>
-              <strong>&#8377;{{ gstAmount() }}</strong>
-            </div>
-
-            <div class="fare-line" *ngIf="refundableDeposit() > 0">
-              <span>Refundable Security Deposit:</span>
-              <strong>&#8377;{{ refundableDeposit() }}</strong>
-            </div>
-
-            <div class="fare-total-divider"></div>
-
-            <div class="fare-line total-line">
-              <div>
-                <strong>Grand Total Payable</strong>
-                <span class="instant-confirm-text">⚡ Instant Yard Lock</span>
-              </div>
-              <strong class="grand-total-amount text-green">&#8377;{{ grandTotal() }}</strong>
-            </div>
-          </div>
-
-          <!-- Luxury Payment Gateway Card -->
-          <div class="luxury-payment-gateway-card mb-3">
-            <div class="gateway-header">
-              <div class="gateway-brand">
-                <div class="gateway-logo-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                    <line x1="2" y1="10" x2="22" y2="10"></line>
-                  </svg>
-                </div>
-                <div class="gateway-brand-text">
-                  <div class="d-flex align-items-center gap-2">
-                    <strong class="gateway-name">Razorpay</strong>
-                    <span class="gateway-shield-badge">
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
-                      Verified
+                  <div class="prot-price-col">
+                    <strong class="prot-price-val">
+                      {{ plan.price_per_day > 0 ? ((plan.price_per_day | inr) + '/day') : '₹0 (Included)' }}
+                    </strong>
+                    <span class="prot-total-sub" *ngIf="plan.price_per_day > 0">
+                      {{ (plan.price_per_day * effectiveRentalDays()) | inr }} total
                     </span>
                   </div>
-                  <span class="gateway-subtext">Official Payment Gateway Partner</span>
+                </div>
+
+                <ul class="prot-bullets-list" *ngIf="plan.coverage_bullets?.length">
+                  <li *ngFor="let bullet of plan.coverage_bullets">{{ bullet }}</li>
+                </ul>
+              </div>
+            </div>
+
+            <h2 class="step-section-heading mt-section">Optional expedition gear &amp; add-ons</h2>
+            <p class="step-sub-helper">Stock reflects live availability at <strong>{{ pickupHubName() }}</strong> for your selected trip window.</p>
+
+            <div class="addons-grid-list">
+              <div
+                *ngFor="let addon of availableAddons(); trackBy: trackById"
+                class="addon-item-card"
+                [class.selected]="isAddonSelected(addon.id)"
+                [class.out-of-stock]="getMaxSelectableQty(addon) === 0">
+                <div class="addon-main-left">
+                  <img
+                    *ngIf="addon.image_url; else emojiThumb"
+                    [src]="addon.image_url"
+                    [alt]="addon.item_name"
+                    class="addon-thumb-img">
+                  <ng-template #emojiThumb>
+                    <span class="addon-emoji-icon" aria-hidden="true">{{ addon.icon_name || '⛺' }}</span>
+                  </ng-template>
+                  <div class="addon-text-col">
+                    <div class="addon-name-row">
+                      <strong>{{ addon.item_name }}</strong>
+                      <span
+                        class="addon-stock-badge"
+                        [class.low]="isAddonLowStock(addon)"
+                        [class.empty]="getMaxSelectableQty(addon) === 0">
+                        <ng-container *ngIf="getMaxSelectableQty(addon) === 0">Out of stock for dates</ng-container>
+                        <ng-container *ngIf="getMaxSelectableQty(addon) > 0 && isAddonLowStock(addon)">
+                          Only {{ addon.available_quantity }} left
+                        </ng-container>
+                        <ng-container *ngIf="getMaxSelectableQty(addon) > 0 && !isAddonLowStock(addon) && addon.available_quantity !== undefined">
+                          {{ addon.available_quantity }} left
+                        </ng-container>
+                      </span>
+                    </div>
+                    <p class="addon-desc-line">{{ addon.short_description || addon.description }}</p>
+                    <div class="addon-rate-line">
+                      <strong>{{ addon.daily_rental_rate | inr }}</strong>
+                      <span>{{ addon.pricing_type === 'flat' ? ' flat / booking' : ' / day' }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="addon-stepper-controls">
+                  <button
+                    type="button"
+                    class="stepper-qty-btn"
+                    [disabled]="getAddonQuantity(addon.id) <= 0"
+                    (click)="stepAddonQuantity(addon, -1, $event)"
+                    [attr.aria-label]="'Decrease ' + addon.item_name + ' quantity'">
+                    −
+                  </button>
+                  <span class="stepper-qty-value" aria-live="polite">{{ getAddonQuantity(addon.id) }}</span>
+                  <button
+                    type="button"
+                    class="stepper-qty-btn"
+                    [disabled]="getAddonQuantity(addon.id) >= getMaxSelectableQty(addon)"
+                    (click)="stepAddonQuantity(addon, 1, $event)"
+                    [attr.aria-label]="'Increase ' + addon.item_name + ' quantity'">
+                    +
+                  </button>
                 </div>
               </div>
-              
-              <div class="gateway-mode-pill">
-                <span class="mode-pulse-dot"></span>
-                <span>Sandbox Active</span>
-              </div>
-            </div>
-
-            <!-- Accepted Channels -->
-            <div class="gateway-channels-row">
-              <span class="channel-chip"><span class="chip-icon">⚡</span> UPI / QR Scan</span>
-              <span class="channel-chip"><span class="chip-icon">💳</span> Credit / Debit Cards</span>
-              <span class="channel-chip"><span class="chip-icon">🏦</span> NetBanking (50+ Banks)</span>
-              <span class="channel-chip"><span class="chip-icon">👛</span> Wallets</span>
-            </div>
-
-            <!-- Security Notice -->
-            <div class="gateway-security-notice">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-              </svg>
-              <span>PCI-DSS Level 1 &bull; 256-bit Bank-Grade Encryption</span>
             </div>
           </div>
 
-          <!-- Step 4 Action Error Card with Direct Recovery (Good UX Rules 4, 10, 11 & 28) -->
-          <div class="booking-action-error-card animate-fade-in mb-3" *ngIf="bookingError() && currentStep() === 4">
-            <div class="d-flex align-items-center gap-2">
-              <span style="font-size: 1.25rem;">⚠️</span>
+          <!-- ================================================================= -->
+          <!-- STEP 3: DRIVER KYC & AGE VERIFICATION (Only if not pre-verified)  -->
+          <!-- ================================================================= -->
+          <div class="step-pane" *ngIf="currentStep() === 3">
+            <h2 class="step-section-heading">Driver KYC &amp; licence verification</h2>
+            <p class="step-sub-helper">Your licence must remain valid through {{ dropoffDate() }}, and primary driver must be 21+ years on pick-up date.</p>
+
+            <div class="kyc-form-grid">
               <div>
-                <strong>Payment Action Required</strong>
-                <p class="m-0 text-muted small">{{ bookingError() }}</p>
+                <label for="driverFullNameInput" class="field-label">Full Legal Name *</label>
+                <input
+                  id="driverFullNameInput"
+                  type="text"
+                  class="dm-text-input"
+                  autocomplete="name"
+                  [ngModel]="driverFullName()"
+                  (ngModelChange)="driverFullName.set($event)"
+                  placeholder="As printed on Driving Licence">
+              </div>
+
+              <div>
+                <label for="driverPhoneInput" class="field-label">Mobile Number (+91) *</label>
+                <input
+                  id="driverPhoneInput"
+                  type="tel"
+                  class="dm-text-input"
+                  autocomplete="tel"
+                  [ngModel]="driverPhone()"
+                  (ngModelChange)="driverPhone.set($event)"
+                  placeholder="10-digit mobile number">
+              </div>
+
+              <div>
+                <label for="driverEmailInput" class="field-label">Email Address *</label>
+                <input
+                  id="driverEmailInput"
+                  type="email"
+                  class="dm-text-input"
+                  autocomplete="email"
+                  [ngModel]="driverEmail()"
+                  (ngModelChange)="driverEmail.set($event)"
+                  placeholder="For booking pass & invoice">
+              </div>
+
+              <div>
+                <label for="driverDobInput" class="field-label">Date of Birth (21+ required) *</label>
+                <input
+                  id="driverDobInput"
+                  type="date"
+                  class="dm-text-input"
+                  [ngModel]="driverDob()"
+                  (ngModelChange)="driverDob.set($event)">
+              </div>
+
+              <div>
+                <label for="dlNumberInput" class="field-label">Indian Driving Licence No. *</label>
+                <input
+                  id="dlNumberInput"
+                  type="text"
+                  class="dm-text-input"
+                  [ngModel]="drivingLicenseNumber()"
+                  (ngModelChange)="drivingLicenseNumber.set($event)"
+                  placeholder="e.g. GJ0120201234567">
+                <span class="field-hint-small" *ngIf="drivingLicenseNumber()">
+                  Masked on pass: <strong>{{ maskedDlDisplay() }}</strong>
+                </span>
+              </div>
+
+              <div>
+                <label for="dlExpiryInput" class="field-label">Licence Expiry Date *</label>
+                <input
+                  id="dlExpiryInput"
+                  type="date"
+                  class="dm-text-input"
+                  [min]="dropoffDate() || minPickupDate()"
+                  [ngModel]="drivingLicenseExpiry()"
+                  (ngModelChange)="drivingLicenseExpiry.set($event)">
+              </div>
+
+              <div>
+                <label for="dlStateInput" class="field-label">Issuing State *</label>
+                <input
+                  id="dlStateInput"
+                  type="text"
+                  class="dm-text-input"
+                  [ngModel]="drivingLicenseState()"
+                  (ngModelChange)="drivingLicenseState.set($event)">
               </div>
             </div>
-            <div class="mt-2 pt-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
-              <span class="small text-muted">Your booking options, KYC, and dates are safely preserved.</span>
-              <div class="d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-sm btn-outline-danger" (click)="handleBookingSubmit(false)" [disabled]="isSubmitting()">
-                  Retry Razorpay
+
+            <div class="dl-upload-grid">
+              <div class="dl-upload-box">
+                <label for="dlFrontUpload" class="field-label">Licence Front Side *</label>
+                <input
+                  id="dlFrontUpload"
+                  type="file"
+                  accept="image/*,.pdf"
+                  class="dm-file-input"
+                  (change)="uploadDlPhoto($event, 'front')">
+                <div class="upload-status-line" *ngIf="isUploadingFront()">Uploading front copy...</div>
+                <div class="upload-status-ok" *ngIf="dlFrontUrl() && !isUploadingFront()">✓ Front copy uploaded</div>
+              </div>
+
+              <div class="dl-upload-box">
+                <label for="dlBackUpload" class="field-label">Licence Back Side (optional)</label>
+                <input
+                  id="dlBackUpload"
+                  type="file"
+                  accept="image/*,.pdf"
+                  class="dm-file-input"
+                  (change)="uploadDlPhoto($event, 'back')">
+                <div class="upload-status-line" *ngIf="isUploadingBack()">Uploading back copy...</div>
+                <div class="upload-status-ok" *ngIf="dlBackUrl() && !isUploadingBack()">✓ Back copy uploaded</div>
+              </div>
+            </div>
+
+            <div class="co-driver-card">
+              <label class="checkbox-card-label">
+                <input type="checkbox" [ngModel]="showCoDriver()" (ngModelChange)="showCoDriver.set($event)">
+                <span><strong>Add Co-Driver (optional)</strong></span>
+              </label>
+              <div class="kyc-form-grid mt-2" *ngIf="showCoDriver()">
+                <div>
+                  <label for="coDriverNameInput" class="field-label">Co-Driver Name</label>
+                  <input id="coDriverNameInput" type="text" class="dm-text-input" [ngModel]="coDriverName()" (ngModelChange)="coDriverName.set($event)">
+                </div>
+                <div>
+                  <label for="coDriverPhoneInput" class="field-label">Co-Driver Phone</label>
+                  <input id="coDriverPhoneInput" type="tel" class="dm-text-input" [ngModel]="coDriverPhone()" (ngModelChange)="coDriverPhone.set($event)">
+                </div>
+              </div>
+              <div class="mt-2">
+                <label for="specialReqInput" class="field-label">Special Requests / Notes</label>
+                <input
+                  id="specialReqInput"
+                  type="text"
+                  class="dm-text-input"
+                  [ngModel]="specialRequests()"
+                  (ngModelChange)="specialRequests.set($event)"
+                  placeholder="Optional pick-up notes, child booster fitting, luggage instructions">
+              </div>
+            </div>
+          </div>
+
+          <!-- ================================================================= -->
+          <!-- STEP 4: REVIEW & PAY (Step 3 for KYC-Verified Drivers)            -->
+          <!-- ================================================================= -->
+          <div class="step-pane" *ngIf="currentStep() === 4">
+            <h2 class="step-section-heading">Review itinerary &amp; confirm payment</h2>
+
+            <!-- Active 10-Min Hold / Payment Dismiss / Expiry Recovery Cards -->
+            <div class="hold-active-banner" *ngIf="activeHold()" aria-live="polite">
+              <div class="hold-banner-header">
+                <div>
+                  <strong>⏳ Car Held Exclusively for You ({{ activeHold()?.booking_reference_code }})</strong>
+                  <p class="hold-banner-sub" *ngIf="!paymentDismissedMessage()">
+                    Complete payment within the timer to lock your reservation.
+                  </p>
+                  <p class="hold-banner-warn" *ngIf="paymentDismissedMessage()">
+                    {{ paymentDismissedMessage() }} — Your hold stays reserved until the timer ends.
+                  </p>
+                </div>
+                <div class="hold-timer-chip" id="hold-countdown-timer">{{ holdCountdownDisplay() }}</div>
+              </div>
+              <div class="hold-banner-actions">
+                <button
+                  type="button"
+                  class="btn-resume-pay"
+                  [disabled]="isSubmitting()"
+                  (click)="resumeExistingHoldPayment(false)">
+                  Resume Payment ({{ grandTotal() | inr }})
                 </button>
-                <button type="button" class="btn btn-sm btn-primary" (click)="handleBookingSubmit(true)" [disabled]="isSubmitting()">
-                  ⚡ Instant Sandbox Payment
+                <button
+                  type="button"
+                  class="btn-cancel-hold"
+                  [disabled]="isSubmitting()"
+                  (click)="cancelActiveHold()">
+                  Cancel Hold
+                </button>
+              </div>
+            </div>
+
+            <div class="hold-expired-banner" *ngIf="expiredHoldNotice() && !activeHold()" role="alert">
+              <p>{{ expiredHoldNotice() }}</p>
+              <button
+                type="button"
+                class="btn-rebook-hold"
+                [disabled]="isSubmitting()"
+                (click)="rebookExpiredSelection()">
+                Rebook Same Selection
+              </button>
+            </div>
+
+            <!-- 1. Itinerary Summary with Edit Buttons -->
+            <div class="review-section-card">
+              <div class="review-card-hdr">
+                <h3>Trip Itinerary</h3>
+                <button type="button" class="btn-edit-step" (click)="goToStep(1)">Edit</button>
+              </div>
+              <div class="review-grid-2">
+                <div>
+                  <span class="review-lbl">Pick-up</span>
+                  <strong>{{ pickupDate() }} · {{ pickupTime12() }}</strong>
+                </div>
+                <div>
+                  <span class="review-lbl">Return</span>
+                  <strong>{{ dropoffDate() }} · {{ dropoffTime12() }}</strong>
+                </div>
+                <div>
+                  <span class="review-lbl">Pick-up &amp; Return Hub</span>
+                  <strong>{{ pickupHubName() }}</strong>
+                </div>
+                <div>
+                  <span class="review-lbl">Duration</span>
+                  <strong>{{ durationBillingSummary().actualText }} · Billed as {{ effectiveRentalDays() }} {{ effectiveRentalDays() === 1 ? 'day' : 'days' }}</strong>
+                </div>
+                <div class="full-span" *ngIf="wantsDelivery()">
+                  <span class="review-lbl">Doorstep Delivery Address</span>
+                  <strong>{{ deliveryAddress() }} ({{ deliveryPincode() }})</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Driver Summary (Masked DL + Inline 21+ DOB if not yet stored) -->
+            <div class="review-section-card">
+              <div class="review-card-hdr">
+                <h3>Driver &amp; KYC Details</h3>
+                <button type="button" class="btn-edit-step" *ngIf="!isKycApproved()" (click)="goToStep(3)">Edit</button>
+              </div>
+              <div class="review-grid-2">
+                <div>
+                  <span class="review-lbl">Driver Name</span>
+                  <strong>{{ driverFullName() || 'Registered Member' }}</strong>
+                </div>
+                <div>
+                  <span class="review-lbl">Verified Driving Licence</span>
+                  <strong class="mono-text" id="review-masked-dl">{{ maskedDlDisplay() || 'Verified on Profile' }}</strong>
+                </div>
+                <div *ngIf="isKycApproved()">
+                  <span class="review-lbl">Security Deposit Status</span>
+                  <strong class="text-forest">✓ Verified KYC · ₹0 Deposit Waiver Applied</strong>
+                </div>
+                <div *ngIf="!driverDob()">
+                  <label for="reviewDobInput" class="field-label">Confirm Date of Birth (21+ required) *</label>
+                  <input
+                    id="reviewDobInput"
+                    type="date"
+                    class="dm-text-input"
+                    [ngModel]="driverDob()"
+                    (ngModelChange)="driverDob.set($event)">
+                </div>
+              </div>
+
+              <!-- Co-driver & Special Requests directly accessible on Review step for fast-track verified users -->
+              <div class="review-extra-inputs" *ngIf="isKycApproved()">
+                <label class="checkbox-card-label mt-2">
+                  <input type="checkbox" [ngModel]="showCoDriver()" (ngModelChange)="showCoDriver.set($event)">
+                  <span>Add Co-Driver (optional)</span>
+                </label>
+                <div class="review-grid-2 mt-2" *ngIf="showCoDriver()">
+                  <div>
+                    <label for="revCoName" class="field-label">Co-Driver Name</label>
+                    <input id="revCoName" type="text" class="dm-text-input" [ngModel]="coDriverName()" (ngModelChange)="coDriverName.set($event)">
+                  </div>
+                  <div>
+                    <label for="revCoPhone" class="field-label">Co-Driver Phone</label>
+                    <input id="revCoPhone" type="tel" class="dm-text-input" [ngModel]="coDriverPhone()" (ngModelChange)="coDriverPhone.set($event)">
+                  </div>
+                </div>
+                <div class="mt-2">
+                  <label for="revSpecialReq" class="field-label">Special Requests / Notes</label>
+                  <input
+                    id="revSpecialReq"
+                    type="text"
+                    class="dm-text-input"
+                    [ngModel]="specialRequests()"
+                    (ngModelChange)="specialRequests.set($event)"
+                    placeholder="Optional delivery instructions or trip requests">
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Complete Itemized Price Breakdown (with Edit Protection/Gear link) -->
+            <div class="review-section-card">
+              <div class="review-card-hdr">
+                <h3>Itemized Charges</h3>
+                <button type="button" class="btn-edit-step" (click)="goToStep(2)">Edit Cover / Gear</button>
+              </div>
+              <div class="review-line-items">
+                <div class="rev-line">
+                  <span>Base Vehicle Rental ({{ effectiveRentalDays() }} {{ effectiveRentalDays() === 1 ? 'Day' : 'Days' }} × {{ effectiveDailyRate() | inr }})</span>
+                  <strong>{{ baseRentalTotal() | inr }}</strong>
+                </div>
+                <div class="rev-line">
+                  <span>Protection: {{ selectedPlan()?.name || 'Standard Cover' }}</span>
+                  <strong>{{ protectionAmount() > 0 ? (protectionAmount() | inr) : '₹0 (Included)' }}</strong>
+                </div>
+                <div class="rev-line" *ngFor="let item of selectedAddonItems(); trackBy: trackById">
+                  <span>{{ item.item_name }} ({{ item.quantity > 1 ? item.quantity + ' × ' : '' }}{{ item.pricingType === 'flat' ? 'flat' : (effectiveRentalDays() + 'd') }})</span>
+                  <strong>{{ item.lineTotal | inr }}</strong>
+                </div>
+                <div class="rev-line" *ngIf="deliveryFeeAmount() > 0">
+                  <span>Doorstep Delivery Fee ({{ pickupHubCity() }})</span>
+                  <strong>{{ deliveryFeeAmount() | inr }}</strong>
+                </div>
+                <div class="rev-line">
+                  <span>GST (18% Statutory Tax)</span>
+                  <strong>{{ gstAmount() | inr }}</strong>
+                </div>
+                <div class="rev-line deposit-sep-line">
+                  <span>Refundable Security Deposit</span>
+                  <strong [class.text-forest]="refundableDeposit() === 0">
+                    {{ refundableDeposit() > 0 ? (refundableDeposit() | inr) : '₹0 (Waived via Verified KYC)' }}
+                  </strong>
+                </div>
+                <div class="rev-grand-total" aria-live="polite">
+                  <span>Grand Total Payable</span>
+                  <strong>{{ grandTotal() | inr }}</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Cancellation Policy, Hold Note & Terms Agreement -->
+            <div class="review-terms-box">
+              <div class="review-policy-mini">
+                <strong>Cancellation &amp; Hold Policy:</strong> Free cancellation up to 24 hrs before pick-up; full refund of refundable deposit within 48 hrs of return inspection.
+                <br>
+                <span>We hold the car exclusively for <strong>10 minutes</strong> after you tap Pay.</span>
+              </div>
+              <label class="checkbox-card-label terms-check-row">
+                <input
+                  id="termsCheckbox"
+                  type="checkbox"
+                  [ngModel]="termsAccepted()"
+                  (ngModelChange)="termsAccepted.set($event)">
+                <span>I confirm driver is 21+ with a valid DL through {{ dropoffDate() }}, and accept the DriveMate Rental Agreement &amp; Cancellation Policy. *</span>
+              </label>
+            </div>
+
+            <!-- 5. Payment Channels Summary & Live/Sandbox Indicator -->
+            <div class="payment-gateway-footer">
+              <div class="sandbox-mode-pill" *ngIf="showSandboxBadge()">
+                Test Mode · Sandbox Checkout Active
+              </div>
+              <p class="payment-channels-text">
+                Accepts UPI, Credit &amp; Debit Cards, NetBanking, and Wallets secured via Razorpay.
+              </p>
+              <div class="payment-cta-row">
+                <button
+                  type="button"
+                  class="btn-pay-primary"
+                  [disabled]="isSubmitting()"
+                  (click)="handleBookingSubmit(false)">
+                  {{ isSubmitting() ? 'Reserving Vehicle...' : ('Lock & Pay ' + (grandTotal() | inr)) }}
+                </button>
+                <button
+                  *ngIf="mockPaymentsEnabled()"
+                  type="button"
+                  class="btn-pay-sandbox"
+                  [disabled]="isSubmitting()"
+                  (click)="handleBookingSubmit(true)">
+                  Simulate Test Payment
                 </button>
               </div>
             </div>
           </div>
 
-          <div class="stepper-actions-row mt-3">
-            <button type="button" class="btn btn-outline" (click)="prevStep()" [disabled]="isSubmitting()">&larr; Back</button>
-            <button type="button" class="btn btn-primary btn-reserve-vehicle" (click)="handleBookingSubmit()" [disabled]="isSubmitting()">
-              <span *ngIf="!isSubmitting()">Pay &#8377;{{ grandTotal() }} via Razorpay</span>
-              <span *ngIf="isSubmitting()" class="d-flex align-items-center gap-2 justify-content-center">
-                <span class="spinner-dot"></span>
-                Processing with Razorpay...
+          <!-- Step Navigation Footer (Steps 1-3) -->
+          <div class="stepper-nav-footer" *ngIf="currentStep() < 4">
+            <button
+              type="button"
+              class="btn-step-back"
+              *ngIf="currentStep() > 1"
+              (click)="prevStep()">
+              ← Back
+            </button>
+            <button
+              type="button"
+              class="btn-step-continue"
+              (click)="nextStep()">
+              {{ primaryStepActionLabel() }} →
+            </button>
+          </div>
+        </section>
+
+        <!-- 3. TECHNICAL SPECS & MATCHED ICONS -->
+        <section class="info-showcase-card" aria-label="Technical specifications">
+          <h2 class="section-title-left">Specifications &amp; Capabilities</h2>
+          <div class="specs-clean-grid">
+            <div class="spec-tile">
+              <span class="spec-icon-wrap" aria-hidden="true">🪑</span>
+              <div>
+                <span class="spec-lbl">Seating</span>
+                <strong>{{ v.specs.seats }} Adults</strong>
+              </div>
+            </div>
+            <div class="spec-tile">
+              <span class="spec-icon-wrap" aria-hidden="true">🛞</span>
+              <div>
+                <span class="spec-lbl">Drivetrain</span>
+                <strong>{{ v.specs.drivetrain }}</strong>
+              </div>
+            </div>
+            <div class="spec-tile">
+              <span class="spec-icon-wrap" aria-hidden="true">⚙️</span>
+              <div>
+                <span class="spec-lbl">Transmission</span>
+                <strong>{{ v.specs.transmission }}</strong>
+              </div>
+            </div>
+            <div class="spec-tile">
+              <span class="spec-icon-wrap" aria-hidden="true">⛽</span>
+              <div>
+                <span class="spec-lbl">Fuel Type</span>
+                <strong>{{ v.specs.fuelType }}</strong>
+              </div>
+            </div>
+            <div class="spec-tile">
+              <span class="spec-icon-wrap" aria-hidden="true">🧳</span>
+              <div>
+                <span class="spec-lbl">Luggage</span>
+                <strong>{{ v.specs.storage }}</strong>
+              </div>
+            </div>
+            <div class="spec-tile" *ngIf="v.specs.engineCapacityCc">
+              <span class="spec-icon-wrap" aria-hidden="true">🔧</span>
+              <div>
+                <span class="spec-lbl">Engine</span>
+                <strong>{{ v.specs.engineCapacityCc }} cc</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="features-checklist-block" *ngIf="v.features?.length">
+            <h3 class="sub-block-title">Included Equipment &amp; Features</h3>
+            <ul class="features-2col-grid">
+              <li *ngFor="let feat of v.features; trackBy: trackByValue">
+                <span class="feat-check" aria-hidden="true">✓</span>
+                <span>{{ feat }}</span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 4. BASE HUB DETAILS CARD (Maps, Hours, Phone) -->
+        <section class="info-showcase-card" *ngIf="pickupHubObj() as hub" aria-label="Base yard details">
+          <div class="hub-info-hdr">
+            <div>
+              <h2 class="section-title-left mb-1">Base Yard: {{ pickupHubName() }}</h2>
+              <p class="hub-address-text">{{ hub.address }}, {{ hub.city }}</p>
+            </div>
+            <a
+              *ngIf="pickupHubMapsLink()"
+              [href]="pickupHubMapsLink()"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-maps-link">
+              📍 Get Directions
+            </a>
+          </div>
+          <div class="hub-meta-pills">
+            <span class="hub-meta-pill">🕒 Yard Hours: {{ pickupHubHoursLabel() }}</span>
+            <span class="hub-meta-pill">📞 Dispatch Desk: {{ $any(hub).contact_phone || '+91 79846 22267' }}</span>
+          </div>
+        </section>
+
+        <!-- 5. ACCORDION POLICIES -->
+        <section class="info-showcase-card" aria-label="Rental policies">
+          <h2 class="section-title-left">Rental Policies &amp; Conditions</h2>
+          <div class="policy-accordions">
+            <div class="policy-acc-item">
+              <button
+                type="button"
+                class="policy-acc-trigger"
+                [attr.aria-expanded]="openPolicyAccordion() === 'cancellation'"
+                (click)="togglePolicyAccordion('cancellation')">
+                <span>Cancellation &amp; Refund Policy</span>
+                <span aria-hidden="true">{{ openPolicyAccordion() === 'cancellation' ? '−' : '+' }}</span>
+              </button>
+              <div class="policy-acc-body" *ngIf="openPolicyAccordion() === 'cancellation'">
+                Free 100% cancellation up to 24 hours before pick-up. Cancellations within 24 hours incur a 1-day rental charge. Refundable security deposits are released within 48 hours of return yard inspection.
+              </div>
+            </div>
+
+            <div class="policy-acc-item">
+              <button
+                type="button"
+                class="policy-acc-trigger"
+                [attr.aria-expanded]="openPolicyAccordion() === 'fuel'"
+                (click)="togglePolicyAccordion('fuel')">
+                <span>Fuel, FASTag &amp; Extra-Hour Grace Policy</span>
+                <span aria-hidden="true">{{ openPolicyAccordion() === 'fuel' ? '−' : '+' }}</span>
+              </button>
+              <div class="policy-acc-body" *ngIf="openPolicyAccordion() === 'fuel'">
+                Vehicles are handed over with a full tank and should be returned at the same level. Return overruns up to the grace threshold ({{ durationBillingSummary().graceMinutes }} mins) are waived; beyond the grace threshold an extra rental day applies. FASTag tolls are reconciled on return.
+              </div>
+            </div>
+
+            <div class="policy-acc-item">
+              <button
+                type="button"
+                class="policy-acc-trigger"
+                [attr.aria-expanded]="openPolicyAccordion() === 'eligibility'"
+                (click)="togglePolicyAccordion('eligibility')">
+                <span>Driver Age (21+) &amp; Licence Eligibility</span>
+                <span aria-hidden="true">{{ openPolicyAccordion() === 'eligibility' ? '−' : '+' }}</span>
+              </button>
+              <div class="policy-acc-body" *ngIf="openPolicyAccordion() === 'eligibility'">
+                Primary driver and any co-driver must be at least 21 years old at pick-up and hold a valid Indian LMV driving licence that does not expire before the return date. Approved DigiLocker KYC waives the standard refundable security deposit.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. MORE VEHICLES AT THIS HUB STRIP -->
+        <section class="info-showcase-card" *ngIf="otherVehiclesAtHub().length > 0" aria-label="More vehicles at this hub">
+          <h2 class="section-title-left">More vehicles at {{ pickupHubCity() || 'this hub' }}</h2>
+          <div class="more-hub-strip">
+            <a
+              *ngFor="let other of otherVehiclesAtHub(); trackBy: trackById"
+              [routerLink]="['/fleet', other.id]"
+              class="more-car-mini-card">
+              <img [src]="other.image" [alt]="other.brand + ' ' + other.model_name" class="more-car-img">
+              <div class="more-car-info">
+                <strong>{{ other.brand }} {{ other.model_name }}</strong>
+                <span class="more-car-price">{{ other.pricePerDay | inr }} / day</span>
+              </div>
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <!-- ===================================================================== -->
+      <!-- RIGHT STICKY SUMMARY SIDEBAR (Visible from Step 1 through Step 4)     -->
+      <!-- ===================================================================== -->
+      <aside class="sticky-summary-sidebar" aria-label="Live price breakdown">
+        <div class="summary-sticky-card">
+          <div class="summary-car-head">
+            <img [src]="v.image" [alt]="v.brand + ' ' + v.model_name" class="summary-thumb">
+            <div>
+              <strong class="summary-car-title">{{ v.brand }} {{ v.model_name }}</strong>
+              <span class="summary-hub-tag">{{ pickupHubName() }}</span>
+            </div>
+          </div>
+
+          <div class="summary-itinerary-box">
+            <div class="sum-it-row">
+              <span>Pick-up</span>
+              <strong>{{ pickupDate() }} · {{ pickupTime12() }}</strong>
+            </div>
+            <div class="sum-it-row">
+              <span>Return</span>
+              <strong>{{ dropoffDate() }} · {{ dropoffTime12() }}</strong>
+            </div>
+            <div class="sum-it-row">
+              <span>Duration</span>
+              <strong>{{ durationBillingSummary().actualText }} ({{ effectiveRentalDays() }}d billed)</strong>
+            </div>
+          </div>
+
+          <div class="summary-breakup-lines" aria-live="polite">
+            <div class="sum-line">
+              <span>Rental ({{ effectiveRentalDays() }} × {{ effectiveDailyRate() | inr }})</span>
+              <span>{{ baseRentalTotal() | inr }}</span>
+            </div>
+            <div class="sum-line">
+              <span>{{ selectedPlan()?.name || 'Standard Cover' }}</span>
+              <span>{{ protectionAmount() > 0 ? (protectionAmount() | inr) : '₹0' }}</span>
+            </div>
+            <div class="sum-line" *ngFor="let item of selectedAddonItems(); trackBy: trackById">
+              <span>{{ item.item_name }} × {{ item.quantity }}</span>
+              <span>{{ item.lineTotal | inr }}</span>
+            </div>
+            <div class="sum-line" *ngIf="deliveryFeeAmount() > 0">
+              <span>Doorstep Delivery</span>
+              <span>{{ deliveryFeeAmount() | inr }}</span>
+            </div>
+            <div class="sum-line">
+              <span>GST (18%)</span>
+              <span>{{ gstAmount() | inr }}</span>
+            </div>
+            <div class="sum-line sum-deposit-line">
+              <span>Refundable Deposit</span>
+              <span [class.text-forest]="refundableDeposit() === 0">
+                {{ refundableDeposit() > 0 ? (refundableDeposit() | inr) : '₹0 (Waived)' }}
               </span>
+            </div>
+          </div>
+
+          <div class="summary-total-row" aria-live="polite">
+            <div>
+              <span class="sum-total-lbl">Total Payable</span>
+              <span class="sum-quote-sync" *ngIf="isQuoting()">Updating quote...</span>
+            </div>
+            <strong class="sum-total-amt">{{ grandTotal() | inr }}</strong>
+          </div>
+
+          <div class="summary-cta-stack">
+            <button
+              type="button"
+              class="btn-summary-primary"
+              [disabled]="isSubmitting()"
+              (click)="currentStep() === 4 ? handleBookingSubmit(false) : nextStep()">
+              {{ isSubmitting() ? 'Processing...' : primaryStepActionLabel() }}
+            </button>
+            <button
+              type="button"
+              class="btn-summary-back"
+              *ngIf="currentStep() > 1"
+              (click)="prevStep()">
+              ← Back to previous step
             </button>
           </div>
         </div>
-
-        <div class="guarantee-pills-footer mt-3">
-          <span>🔒 Razorpay 256-Bit Encrypted</span>
-          <span>⚡ Instant Digital Receipt</span>
-        </div>
-      </div>
-    </aside>
+      </aside>
+    </div>
   </div>
 
-  <!-- STEP 5: DIGITAL BOOKING CONFIRMATION PASS MODAL -->
-  <div class="modal-backdrop animate-fade-in" *ngIf="showSuccessModal()" (click)="closeSuccessModal()">
-    <div class="modal-card booking-pass-modal" (click)="$event.stopPropagation()">
-      <!-- Pass Header -->
-      <div class="pass-header">
-        <div class="pass-brand">
-          <h2>DRIVEMATE</h2>
-          <span>OFFICIAL SELF-DRIVE EXPEDITION PASS</span>
-        </div>
-        <div class="pass-header-right">
-          <div class="pass-ref-badge">
-            <span class="ref-lbl">REFERENCE CODE</span>
-            <strong class="font-mono-style">{{ bookingReferenceNumber() }}</strong>
-          </div>
-          <button type="button" class="pass-close-btn" (click)="closeSuccessModal()" aria-label="Close Confirmation Modal" title="Close Pass">
-            &times;
-          </button>
-        </div>
+  <!-- MOBILE STICKY BOTTOM SUMMARY BAR (< 992px) -->
+  <div class="mobile-sticky-bar" role="region" aria-label="Booking summary bar">
+    <div class="mobile-drawer-panel" *ngIf="mobileSummaryExpanded()">
+      <div class="mobile-drawer-hdr">
+        <strong>Price Breakdown</strong>
+        <button type="button" class="btn-draft-dismiss" (click)="mobileSummaryExpanded.set(false)" aria-label="Close price breakdown">✕</button>
+      </div>
+      <div class="sum-line">
+        <span>Rental ({{ effectiveRentalDays() }}d)</span>
+        <span>{{ baseRentalTotal() | inr }}</span>
+      </div>
+      <div class="sum-line">
+        <span>{{ selectedPlan()?.name || 'Standard Cover' }}</span>
+        <span>{{ protectionAmount() | inr }}</span>
+      </div>
+      <div class="sum-line" *ngIf="addonsTotal() > 0">
+        <span>Add-ons Gear</span>
+        <span>{{ addonsTotal() | inr }}</span>
+      </div>
+      <div class="sum-line" *ngIf="deliveryFeeAmount() > 0">
+        <span>Doorstep Delivery</span>
+        <span>{{ deliveryFeeAmount() | inr }}</span>
+      </div>
+      <div class="sum-line">
+        <span>GST (18%)</span>
+        <span>{{ gstAmount() | inr }}</span>
+      </div>
+      <div class="sum-line sum-deposit-line">
+        <span>Refundable Deposit</span>
+        <span>{{ refundableDeposit() > 0 ? (refundableDeposit() | inr) : '₹0 (Waived)' }}</span>
+      </div>
+    </div>
+
+    <div class="mobile-bar-main">
+      <button type="button" class="mobile-total-trigger" (click)="mobileSummaryExpanded.set(!mobileSummaryExpanded())" aria-live="polite">
+        <span class="mob-lbl">Total {{ mobileSummaryExpanded() ? '▾' : '▴' }}</span>
+        <strong class="mob-amt">{{ grandTotal() | inr }}</strong>
+      </button>
+      <button
+        type="button"
+        class="mobile-cta-btn"
+        [disabled]="isSubmitting()"
+        (click)="currentStep() === 4 ? handleBookingSubmit(false) : nextStep()">
+        {{ isSubmitting() ? 'Wait...' : (currentStep() === 4 ? 'Pay Now' : 'Continue') }}
+      </button>
+    </div>
+  </div>
+
+  <!-- TIME PICKER MODAL / BOTTOM SHEET -->
+  <div class="dm-modal-backdrop" *ngIf="activeTimePicker()" (click)="closeTimePicker()">
+    <div class="dm-time-sheet" (click)="$event.stopPropagation()" role="dialog" aria-label="Select pick-up or return time">
+      <div class="sheet-hdr">
+        <strong>Select {{ activeTimePicker() === 'pickup' ? 'Pick-up' : 'Return' }} Time</strong>
+        <button type="button" class="btn-draft-dismiss" (click)="closeTimePicker()" aria-label="Close time selector">✕</button>
+      </div>
+      <div class="time-period-tabs">
+        <button type="button" [class.active]="activeTimePeriodTab() === 'all'" (click)="activeTimePeriodTab.set('all')">All</button>
+        <button type="button" [class.active]="activeTimePeriodTab() === 'morning'" (click)="activeTimePeriodTab.set('morning')">Morning</button>
+        <button type="button" [class.active]="activeTimePeriodTab() === 'afternoon'" (click)="activeTimePeriodTab.set('afternoon')">Afternoon</button>
+        <button type="button" [class.active]="activeTimePeriodTab() === 'evening'" (click)="activeTimePeriodTab.set('evening')">Evening</button>
+      </div>
+      <div class="time-slots-grid">
+        <button
+          *ngFor="let slot of filteredTimeSlots(); trackBy: trackByValue"
+          type="button"
+          class="time-slot-pill"
+          [class.selected]="(activeTimePicker() === 'pickup' ? pickupTime() : dropoffTime()) === slot"
+          [disabled]="isTimeSlotDisabled(slot, activeTimePicker())"
+          (click)="selectTimeSlot(slot)">
+          {{ formatTime12(slot) }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GALLERY LIGHTBOX MODAL -->
+  <div class="dm-modal-backdrop lightbox-backdrop" *ngIf="lightboxOpen()" (click)="closeLightbox()">
+    <div class="lightbox-dialog" (click)="$event.stopPropagation()" role="dialog" aria-label="Full screen vehicle gallery">
+      <button type="button" class="lightbox-close" (click)="closeLightbox()" aria-label="Close gallery">✕</button>
+      <img
+        [src]="activeImageUrl() || v.image"
+        [alt]="galleryImages()[activeImageIndex()]?.alt_text || v.name"
+        class="lightbox-main-img">
+      <div class="lightbox-nav-bar" *ngIf="galleryImages().length > 1">
+        <button type="button" class="btn-lb-nav" (click)="previousImage()">‹ Previous</button>
+        <span>{{ activeImageIndex() + 1 }} / {{ galleryImages().length }}</span>
+        <button type="button" class="btn-lb-nav" (click)="nextImage()">Next ›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 5: CONFIRMED BOOKING PASS MODAL -->
+  <div class="dm-modal-backdrop" *ngIf="showSuccessModal()">
+    <div class="pass-confirm-modal" role="dialog" aria-label="Booking confirmation pass">
+      <div class="pass-top-banner">
+        <span class="pass-check-circle" aria-hidden="true">✓</span>
+        <h2>Reservation Confirmed</h2>
+        <p class="pass-ref-code">Ref: <strong>{{ bookingReferenceNumber() }}</strong></p>
       </div>
 
       <div class="pass-body">
-        <div class="pass-hero-row">
-          <div class="pass-vehicle-info">
-            <h3>{{ vehicle()?.name }}</h3>
-            <span class="category-badge">{{ vehicle()?.categoryLabel }} &bull; {{ vehicle()?.specs?.drivetrain }} &bull; {{ vehicle()?.specs?.transmission }}</span>
-            <p class="pickup-hub-text mt-2">
-              📍 <strong>Pick-up Hub:</strong> {{ pickupHubName() }}<br>
-              📅 <strong>Schedule:</strong> {{ pickupDate() }} ({{ formatTime12(pickupTime()) }}) &rarr; {{ dropoffDate() }} ({{ formatTime12(dropoffTime()) }})
-            </p>
+        <div class="review-grid-2">
+          <div>
+            <span class="review-lbl">Vehicle</span>
+            <strong>{{ v.brand }} {{ v.model_name }}</strong>
           </div>
-
-          <!-- Digital QR Verification Badge -->
-          <div class="pass-qr-box">
-            <div class="qr-code-placeholder">
-              <svg width="90" height="90" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M2 2h8v8H2V2zm2 2v4h4V4H4zm10-2h8v8h-8V2zm2 2v4h4V4h-4zM2 14h8v8H2v-8zm2 2v4h4v-4H4zm14 2h2v2h-2v-2zm-4-4h2v2h-2v-2zm2 2h2v2h-2v-2zm2-2h2v2h-2v-2zm-2 4h2v2h-2v-2zm2 2h2v2h-2v-2zm0-8h2v2h-2V6zm-2 2h2v2h-2V8z"/>
-              </svg>
-            </div>
-            <small class="qr-label">Scan at Hub Gate</small>
+          <div>
+            <span class="review-lbl">Verified Licence</span>
+            <strong class="mono-text">{{ maskedDlDisplay() || 'Verified' }}</strong>
           </div>
-        </div>
-
-        <div class="pass-details-grid">
-          <div class="pass-detail-item">
-            <span class="pd-label">Rental Duration</span>
-            <strong class="pd-val">{{ confirmedBooking()?.rental_days || rentalDays() }} Day(s)</strong>
+          <div>
+            <span class="review-lbl">Pick-up &amp; Return Hub</span>
+            <strong>{{ pickupHubName() }}</strong>
           </div>
-          <div class="pass-detail-item">
-            <span class="pd-label">Kilometer Allowance</span>
-            <strong class="pd-val">Unlimited KM Quota</strong>
+          <div>
+            <span class="review-lbl">Yard Hours</span>
+            <strong>{{ pickupHubHoursLabel() }}</strong>
           </div>
-          <div class="pass-detail-item">
-            <span class="pd-label">Security Deposit</span>
-            <strong class="pd-val">&#8377;{{ (confirmedBooking()?.security_deposit_amount !== undefined ? confirmedBooking()?.security_deposit_amount : refundableDeposit()) | number }} (Refundable)</strong>
+          <div>
+            <span class="review-lbl">Schedule</span>
+            <strong>{{ pickupDate() }} {{ pickupTime12() }} → {{ dropoffDate() }} {{ dropoffTime12() }}</strong>
           </div>
-          <div class="pass-detail-item">
-            <span class="pd-label">Total Fare Paid</span>
-            <strong class="pd-val text-green font-weight-bold">&#8377;{{ (confirmedBooking()?.total_package_amount || grandTotal()) | number }}</strong>
+          <div>
+            <span class="review-lbl">Total Paid</span>
+            <strong>{{ grandTotal() | inr }}</strong>
           </div>
         </div>
 
-        <!-- Itemized Tax Invoice & Pricing Breakdown -->
-        <div class="pass-invoice-box mt-3">
-          <div class="pass-invoice-title">Tax Invoice &amp; Fare Summary</div>
-          <div class="pass-invoice-table">
-            <div class="pass-invoice-row">
-              <span>Base Vehicle Rental ({{ confirmedBooking()?.rental_days || rentalDays() }} Day(s) &times; &#8377;{{ (confirmedBooking()?.pricing?.daily_rate || vehicle()?.pricePerDay) | number }}):</span>
-              <strong>&#8377;{{ (confirmedBooking()?.pricing?.base_rental_total || baseRentalTotal()) | number }}</strong>
-            </div>
-            <div class="pass-invoice-row" *ngIf="(confirmedBooking()?.pricing?.addons_total || addonsTotal()) > 0">
-              <span>Expedition Gear &amp; Add-ons:</span>
-              <strong>&#8377;{{ (confirmedBooking()?.pricing?.addons_total || addonsTotal()) | number }}</strong>
-            </div>
-            <div class="pass-invoice-row" *ngIf="(confirmedBooking()?.pricing?.protection_total || protectionAmount()) > 0">
-              <span>Zero-Dep Protection (&#8377;499 &times; {{ confirmedBooking()?.rental_days || rentalDays() }} Day(s)):</span>
-              <strong>&#8377;{{ (confirmedBooking()?.pricing?.protection_total || protectionAmount()) | number }}</strong>
-            </div>
-            <div class="pass-invoice-row subtotal-row">
-              <span>Taxable Subtotal:</span>
-              <strong>&#8377;{{ (confirmedBooking()?.pricing?.taxable_amount || (baseRentalTotal() + addonsTotal() + protectionAmount())) | number }}</strong>
-            </div>
-            <div class="pass-invoice-row">
-              <span>Statutory GST (18% CGST + SGST):</span>
-              <strong>&#8377;{{ (confirmedBooking()?.pricing?.gst_amount || gstAmount()) | number }}</strong>
-            </div>
-            <div class="pass-invoice-row" *ngIf="(confirmedBooking()?.security_deposit_amount !== undefined ? confirmedBooking()?.security_deposit_amount : refundableDeposit()) > 0">
-              <span>Refundable Security Deposit:</span>
-              <strong>&#8377;{{ (confirmedBooking()?.security_deposit_amount !== undefined ? confirmedBooking()?.security_deposit_amount : refundableDeposit()) | number }}</strong>
-            </div>
-            <div class="pass-invoice-divider"></div>
-            <div class="pass-invoice-row grand-total-row">
-              <span>Total Amount Paid (via Razorpay):</span>
-              <strong class="text-green">&#8377;{{ (confirmedBooking()?.total_package_amount || grandTotal()) | number }}</strong>
-            </div>
-          </div>
+        <div class="pass-actions-grid">
+          <button type="button" class="btn-ics-download" (click)="downloadBookingCalendarIcs()">
+            📅 Add to Calendar (.ics)
+          </button>
+          <a
+            *ngIf="pickupHubMapsLink()"
+            [href]="pickupHubMapsLink()"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-maps-link">
+            📍 Hub Directions
+          </a>
+          <button type="button" class="btn-step-back" (click)="printReceipt()">Print Pass</button>
+          <a routerLink="/my-bookings" class="btn-summary-primary" (click)="closeSuccessModal()">View My Bookings</a>
         </div>
-
-        <!-- Included Add-ons & Protection Badges -->
-        <div class="pass-addons-row mt-3" *ngIf="addonRoofTent() || addonActionCam() || addonChildSeat() || addonHelmet() || protectionTier() === 'zero_dep'">
-          <span class="pd-label mb-1 d-block">⛺ INCLUDED ADD-ONS &amp; PROTECTION:</span>
-          <div class="pass-addons-list">
-            <span class="badge-addon-pill" *ngIf="addonRoofTent()">⛺ Roof-Top Tent (&#8377;700/day)</span>
-            <span class="badge-addon-pill" *ngIf="addonActionCam()">📷 GoPro 4K Camera (&#8377;450/day)</span>
-            <span class="badge-addon-pill" *ngIf="addonChildSeat()">💺 Child Booster Seat (&#8377;300/day)</span>
-            <span class="badge-addon-pill" *ngIf="addonHelmet()">🪖 Adventure Helmets (&#8377;200/day)</span>
-            <span class="badge-addon-pill protection" *ngIf="protectionTier() === 'zero_dep'">🛡️ Zero-Depreciation Protection (&#8377;499/day)</span>
-          </div>
-        </div>
-
-        <div class="pass-instructions-box mt-3">
-          <h6>🏁 PRE-DEPARTURE CHECKLIST</h6>
-          <ul>
-            <li>Please carry your original physical Driving License (<strong>{{ drivingLicenseNumber() }}</strong>) and Aadhaar/Passport at vehicle pickup.</li>
-            <li>Arrive at {{ pickupHubName() }} 15 minutes before {{ formatTime12(pickupTime()) }} for vehicle key handover &amp; pre-trip odometer inspection.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="modal-actions pass-actions mt-3">
-        <button type="button" class="btn btn-outline btn-sm" (click)="printReceipt()">
-          🖨️ Print Pass / Receipt
-        </button>
-        <button type="button" routerLink="/my-bookings" (click)="closeSuccessModal()" class="btn btn-primary btn-sm">
-          View in My Bookings
-        </button>
-        <button type="button" class="btn btn-secondary btn-sm" (click)="closeSuccessModal()">
-          Close
-        </button>
       </div>
     </div>
   </div>
 </div>
 
+<!-- SKELETON LOADER & ERROR RETRY FALLBACK -->
+<ng-template #loadingOrErrorState>
+  <div class="container py-5" *ngIf="isLoading()">
+    <div class="skeleton-grid">
+      <div class="skeleton-box skeleton-gallery"></div>
+      <div class="skeleton-box skeleton-sidebar"></div>
+    </div>
+  </div>
+  <div class="container py-5" *ngIf="!isLoading() && loadError()">
+    <div class="load-error-card" role="alert">
+      <h2>Unable to load vehicle details</h2>
+      <p>{{ loadError() }}</p>
+      <div class="load-error-actions">
+        <button type="button" class="btn-summary-primary" (click)="retryLoad()">Retry</button>
+        <a routerLink="/fleet" class="btn-step-back">Browse Fleet</a>
+      </div>
+    </div>
+  </div>
+</ng-template>

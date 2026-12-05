@@ -129,39 +129,47 @@ DriveMate/
 
    # Production build verification:
    npm --prefix client run build
+
+   # Clean build caches and create a source-only archive (excludes dist/, .angular/, node_modules/, .env):
+   npm run package:zip
    ```
 
 ---
 
 ## 🔑 Environment Variables
 
-Create `server/.env` with the following keys:
+Create `server/.env` based on `server/.env.example` with the following keys:
 
 ```env
-# MongoDB
-MONGO_URI=mongodb://localhost:27017/drivemate
+# Server & CORS
+PORT=5000
+NODE_ENV=development
+CLIENT_URL=http://localhost:4200
 
-# JWT
+# MongoDB
+MONGODB_URI=mongodb://127.0.0.1:27017/drivemate
+
+# JWT (required in all environments)
 JWT_SECRET=your_jwt_secret_here
+JWT_EXPIRES_IN=15m
 
 # ImageKit
 IMAGEKIT_PUBLIC_KEY=your_imagekit_public_key
 IMAGEKIT_PRIVATE_KEY=your_imagekit_private_key
 IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/your_id
 
-# Razorpay
+# Razorpay (required in all environments)
 RAZORPAY_KEY_ID=your_razorpay_key_id
 RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 
-# Nodemailer (Email)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
+# Nodemailer (Gmail SMTP)
 EMAIL_USER=your_email@gmail.com
 EMAIL_PASS=your_app_password
 
-# App
-CLIENT_URL=http://localhost:4200
-PORT=5000
+# Optional dev/sandbox flags (disabled by default)
+ALLOW_MOCK_PAYMENTS=false
+ALLOW_DIGILOCKER_SANDBOX=false
+ALLOW_IN_MEMORY_FALLBACK=false
 ```
 
 ---

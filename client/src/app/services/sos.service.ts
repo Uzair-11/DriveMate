@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
 
 export interface ActiveRentalResponse {
   success: boolean;
@@ -100,13 +101,11 @@ export interface SosDispatchData {
 })
 export class SosService {
   private http = inject(HttpClient);
+  private authService = inject(AuthService);
   private apiUrl = `${environment.apiUrl}/sos`;
 
   private getAuthHeaders() {
-    let token = '';
-    if (typeof window !== 'undefined') {
-      token = localStorage.getItem('drivemate_token') || '';
-    }
+    const token = this.authService.token() || '';
     return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
   }
 

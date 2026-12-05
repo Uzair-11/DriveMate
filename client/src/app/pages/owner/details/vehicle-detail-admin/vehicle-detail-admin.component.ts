@@ -30,6 +30,8 @@ export class VehicleDetailAdminComponent implements OnInit {
   isEditModalOpen = signal<boolean>(false);
   isSaving = signal<boolean>(false);
   editFormError = signal<string | null>(null);
+  originalBranchId = signal<string>('');
+  transferReason = signal<string>('');
   editFormData: UpdateVehiclePayload = {};
 
   // Delete Modal State
@@ -98,6 +100,9 @@ export class VehicleDetailAdminComponent implements OnInit {
     const v = this.vehicle();
     if (!v) return;
 
+    this.originalBranchId.set(v.branch_id || v.branch?.id || '');
+    this.transferReason.set('');
+
     this.editFormData = {
       license_plate_number: v.license_plate_number || v.registration_number,
       vin_number: v.vin_number || v.vin,
@@ -151,11 +156,28 @@ export class VehicleDetailAdminComponent implements OnInit {
       this.editFormError.set('Registration plate number is required.');
       return;
     }
+    if (!this.editFormData.branch_id) {
+      this.editFormError.set('Assigned Indian Hub / Base Yard is required.');
+      return;
+    }
+    if (
+      this.originalBranchId() &&
+      this.editFormData.branch_id !== this.originalBranchId() &&
+      !this.transferReason().trim()
+    ) {
+      this.editFormError.set('Please enter a reason for transferring this vehicle to a different Base Hub.');
+      return;
+    }
 
     this.isSaving.set(true);
     this.editFormError.set(null);
 
-    this.ownerService.updateVehicle(v.id, this.editFormData).subscribe({
+    const payload: UpdateVehiclePayload = {
+      ...this.editFormData,
+      ...(this.transferReason().trim() ? { transfer_reason: this.transferReason().trim() } : {})
+    };
+
+    this.ownerService.updateVehicle(v.id, payload).subscribe({
       next: (res) => {
         this.isSaving.set(false);
         this.isEditModalOpen.set(false);

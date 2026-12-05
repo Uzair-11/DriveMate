@@ -17,6 +17,7 @@ export class PackagesComponent implements OnInit {
 
   packageList = signal<PackageSummary[]>([]);
   isLoading = signal<boolean>(true);
+  loadError = signal<string>('');
 
   // Filters
   selectedRegion = signal<string>('all');
@@ -70,13 +71,17 @@ export class PackagesComponent implements OnInit {
 
   loadPackages(): void {
     this.isLoading.set(true);
+    this.loadError.set('');
     this.packageService.getPackages().subscribe({
       next: (pkgs) => {
         this.packageList.set(pkgs);
         this.isLoading.set(false);
       },
-      error: () => {
+      error: (err) => {
         this.isLoading.set(false);
+        this.loadError.set(
+          err?.error?.message || 'Unable to load curated road-trip packages right now. Please check your connection and try again.'
+        );
       }
     });
   }

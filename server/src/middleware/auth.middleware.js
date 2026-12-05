@@ -1,14 +1,51 @@
-const jwt = require('jsonwebtoken');
-const { User } = require('../models');
+const {
+  verifyAccessToken,
+  findUserById,
+  findActiveSessionById
+} = require('../services/token.service');
+const { isProduction } = require('../config/env');
 
-const isProduction = process.env.NODE_ENV === 'production';
-const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : 'drivemate_jwt_secret_dev_key_2026');
+function extractBearerToken(req) {
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
+    return req.headers.authorization.split(' ')[1];
+  }
+  return null;
+}
+
+async function resolveAuthenticatedUser(decoded) {
+  if (!decoded || !decoded.id) return { errorStatus: 401, message: 'Invalid authentication token.' };
+
+  // Check session revocation if session id claim is present, or require sid in production
+  if (!decoded.sid && isProduction()) {
+    return { errorStatus: 401, message: 'Session identifier missing from token.' };
+  }
+
+  if (decoded.sid) {
+    const activeSession = await findActiveSessionById(decoded.sid);
+    if (!activeSession || activeSession.user_id !== decoded.id) {
+      return { errorStatus: 401, message: 'Session has been revoked or expired. Please sign in again.' };
+    }
+  } else if (process.env.ALLOW_STATELESS_TEST_AUTH !== 'true') {
+    return { errorStatus: 401, message: 'Session identifier missing from token.' };
+  }
+
+  const user = await findUserById(decoded.id);
+  if (!user) {
+    return { errorStatus: 401, message: 'User account not found. Please sign in again.' };
+  }
+
+  if (user.account_status !== 'active') {
+    return {
+      errorStatus: 403,
+      message: `Account is ${user.account_status}. Please contact DriveMate support.`
+    };
+  }
+
+  return { user };
+}
 
 exports.protect = async (req, res, next) => {
-  let token;
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
-  }
+  const token = extractBearerToken(req);
 
   if (!token) {
     return res.status(401).json({
@@ -18,31 +55,16 @@ exports.protect = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    let user;
-    try {
-      user = await User.findOne({ id: decoded.id });
-    } catch (e) {
-      // Standalone mode fallback
-    }
-
+    const decoded = verifyAccessToken(token);
+    const { user, errorStatus, message } = await resolveAuthenticatedUser(decoded);
     if (!user) {
-      req.user = {
-        id: decoded.id,
-        email: decoded.email,
-        role: decoded.role || 'customer',
-        first_name: decoded.first_name || 'Driver',
-        last_name: decoded.last_name || ''
-      };
-    } else {
-      if (user.account_status !== 'active') {
-        return res.status(403).json({
-          success: false,
-          message: `Account is ${user.account_status}. Please contact DriveMate support.`
-        });
-      }
-      req.user = user;
+      return res.status(errorStatus || 401).json({
+        success: false,
+        message
+      });
     }
+    req.user = user;
+    req.sessionId = decoded.sid || null;
     next();
   } catch (err) {
     return res.status(401).json({
@@ -53,35 +75,20 @@ exports.protect = async (req, res, next) => {
 };
 
 exports.optionalAuth = async (req, res, next) => {
-  let token;
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    token = req.headers.authorization.split(' ')[1];
-  }
-
+  const token = extractBearerToken(req);
   if (!token) {
     return next();
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    let user;
-    try {
-      user = await User.findOne({ id: decoded.id });
-    } catch (e) {}
-
-    if (!user) {
-      req.user = {
-        id: decoded.id,
-        email: decoded.email,
-        role: decoded.role || 'customer',
-        first_name: decoded.first_name || 'Driver',
-        last_name: decoded.last_name || ''
-      };
-    } else {
+    const decoded = verifyAccessToken(token);
+    const { user } = await resolveAuthenticatedUser(decoded);
+    if (user) {
       req.user = user;
+      req.sessionId = decoded.sid || null;
     }
   } catch (err) {
-    // Ignore optional token expiry
+    // Ignore invalid/expired optional token
   }
   next();
 };

@@ -28,8 +28,14 @@ const PackageDepartureSlot = require('./package-departure-slot.model');
 const PackageBooking = require('./package-booking.model');
 const PackageGearAddOn = require('./package-gear-add-on.model');
 const PackageBookingAddOn = require('./package-booking-add-on.model');
+const ProtectionPlan = require('./protection-plan.model');
+const BranchAddOnStock = require('./branch-addon-stock.model');
+const BookingProtection = require('./booking-protection.model');
+const PricingAuditLog = require('./pricing-audit-log.model');
+const BillingSetting = require('./billing-setting.model');
+const FunnelEvent = require('./funnel-event.model');
 
-// 4. Support, Help Desk, Roadside Assistance & FAQ Models (9)
+// 4. Support, Help Desk, Roadside Assistance & FAQ Models (10)
 const SupportTicketCategory = require('./support-ticket-category.model');
 const SupportTicket = require('./support-ticket.model');
 const SupportTicketMessage = require('./support-ticket-message.model');
@@ -72,6 +78,12 @@ module.exports = {
   PackageBooking,
   PackageGearAddOn,
   PackageBookingAddOn,
+  ProtectionPlan,
+  BranchAddOnStock,
+  BookingProtection,
+  PricingAuditLog,
+  BillingSetting,
+  FunnelEvent,
 
   // Support & Help Desk
   SupportTicketCategory,

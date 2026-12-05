@@ -85,8 +85,23 @@
         </div>
       </div>
 
+      <!-- FAQ Loading Skeleton -->
+      <div *ngIf="isLoadingFaqs()" class="faq-accordion-list" aria-busy="true" aria-label="Loading FAQs">
+        <div class="ux-skeleton-block" style="height: 76px; margin-bottom: 12px;" *ngFor="let i of [1,2,3,4]"></div>
+      </div>
+
+      <!-- FAQ Error State -->
+      <div *ngIf="!isLoadingFaqs() && faqLoadError()" class="ux-state-card" role="alert">
+        <h3>Couldn't Load FAQ Knowledgebase</h3>
+        <p>{{ faqLoadError() }}</p>
+        <div class="d-flex justify-content-center gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm" (click)="loadFaqs()">Retry Loading FAQs</button>
+          <button type="button" class="btn btn-outline btn-sm" (click)="activeTab.set('new-ticket')">Submit a Ticket Instead</button>
+        </div>
+      </div>
+
       <!-- FAQ Accordion List -->
-      <div class="faq-accordion-list" *ngIf="!isLoadingFaqs() && filteredFaqArticles().length > 0">
+      <div class="faq-accordion-list" *ngIf="!isLoadingFaqs() && !faqLoadError() && filteredFaqArticles().length > 0">
         <div
           class="faq-item-card"
           *ngFor="let art of filteredFaqArticles(); trackBy: trackById"
@@ -97,7 +112,7 @@
               <span class="faq-cat-tag">{{ art.categoryName }}</span>
               <h3 class="faq-question">{{ art.question }}</h3>
             </div>
-            <button class="btn-faq-toggle" aria-label="Toggle answer">
+            <button type="button" class="btn-faq-toggle" aria-label="Toggle answer">
               {{ expandedFaqSlug() === art.slug ? '−' : '+' }}
             </button>
           </div>
@@ -112,13 +127,22 @@
       </div>
 
       <!-- Empty FAQs -->
-      <div *ngIf="!isLoadingFaqs() && filteredFaqArticles().length === 0" class="empty-faq-state">
+      <div *ngIf="!isLoadingFaqs() && !faqLoadError() && filteredFaqArticles().length === 0" class="empty-faq-state">
         <div class="empty-icon">&#128269;</div>
         <h3>No FAQs Match Your Search</h3>
         <p>Try searching for different keywords or submit a ticket directly to our support agents.</p>
-        <button class="btn btn-primary btn-sm" (click)="activeTab.set('new-ticket')">
-          Submit a Ticket Instead
-        </button>
+        <div class="d-flex justify-content-center gap-2 mt-2">
+          <button
+            *ngIf="faqSearch() || selectedFaqCategory() !== 'all'"
+            type="button"
+            class="btn btn-outline btn-sm"
+            (click)="resetFaqFilters()">
+            Clear Filters
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" (click)="activeTab.set('new-ticket')">
+            Submit a Ticket Instead
+          </button>
+        </div>
       </div>
     </div>
 
@@ -152,6 +176,10 @@
                 {{ c.name }}
               </option>
             </select>
+            <div *ngIf="categoriesLoadError()" class="ux-inline-alert ux-warning mt-2" role="alert">
+              <span>{{ categoriesLoadError() }}</span>
+              <button type="button" class="btn btn-outline btn-sm" (click)="loadCategories()">Retry</button>
+            </div>
           </div>
 
           <!-- Urgent / On-Road Issue Toggle (Select / Unselect) -->
@@ -192,6 +220,10 @@
               placeholder="Please provide full details (vehicle plate, booking reference, toll plaza location, or problem description)..."
               class="form-input textarea-input"
               required></textarea>
+          </div>
+
+          <div *ngIf="ticketFormError()" class="ux-inline-alert ux-error mb-3" role="alert">
+            <span>⚠️ {{ ticketFormError() }}</span>
           </div>
 
           <button type="submit" class="btn btn-primary btn-block" [disabled]="isSubmittingTicket()">
@@ -244,8 +276,23 @@
         </div>
       </div>
 
+      <!-- Loading Tickets Skeleton -->
+      <div *ngIf="isLoadingTickets()" class="tickets-list-grid" aria-busy="true" aria-label="Loading tickets">
+        <div class="ux-skeleton-block" style="height: 160px;" *ngFor="let i of [1,2,3]"></div>
+      </div>
+
+      <!-- Tickets Error State -->
+      <div *ngIf="!isLoadingTickets() && ticketsLoadError()" class="ux-state-card" role="alert">
+        <h3>Unable to Load Your Tickets</h3>
+        <p>{{ ticketsLoadError() }}</p>
+        <div class="d-flex justify-content-center gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm" (click)="loadMyTickets()">Retry</button>
+          <button type="button" class="btn btn-outline btn-sm" (click)="activeTab.set('new-ticket')">Create New Ticket</button>
+        </div>
+      </div>
+
       <!-- Tickets Grid -->
-      <div *ngIf="filteredTickets().length > 0" class="tickets-list-grid">
+      <div *ngIf="!isLoadingTickets() && !ticketsLoadError() && filteredTickets().length > 0" class="tickets-list-grid">
         <div class="ticket-card" *ngFor="let t of filteredTickets(); trackBy: trackById" (click)="openTicketDetails(t)">
           <div class="t-top-row">
             <span class="t-number">{{ t.ticket_number }}</span>
@@ -264,9 +311,20 @@
         </div>
       </div>
 
-      <!-- Empty Tickets -->
-      <div *ngIf="myTickets().length === 0 && !isLoadingTickets()" class="empty-tickets-box text-center">
-        <p>You have no active support tickets.</p>
+      <!-- Empty Tickets (None Created Yet) -->
+      <div *ngIf="!isLoadingTickets() && !ticketsLoadError() && myTickets().length === 0" class="empty-tickets-box text-center">
+        <p>You have no active support tickets yet.</p>
+        <button type="button" class="btn btn-primary btn-sm mt-2" (click)="activeTab.set('new-ticket')">
+          + Submit Support Request
+        </button>
+      </div>
+
+      <!-- Empty Tickets (Filtered Out) -->
+      <div *ngIf="!isLoadingTickets() && !ticketsLoadError() && myTickets().length > 0 && filteredTickets().length === 0" class="empty-tickets-box text-center">
+        <p>No tickets match your search or status filter.</p>
+        <button type="button" class="btn btn-outline btn-sm mt-2" (click)="resetTicketFilters()">
+          Reset Ticket Filters
+        </button>
       </div>
     </div>
   </div>
@@ -393,6 +451,10 @@
             class="form-input">
         </div>
 
+        <div *ngIf="sosFormError()" class="ux-inline-alert ux-error mb-3" role="alert">
+          <span>🚨 {{ sosFormError() }}</span>
+        </div>
+
         <button type="submit" class="btn btn-sos-submit btn-block" [disabled]="isDispatchingSos()">
           <span *ngIf="!isDispatchingSos()">🚨 CONFIRM &amp; DISPATCH EMERGENCY SOS</span>
           <span *ngIf="isDispatchingSos()">Analyzing Hub Distance &amp; Telemetry...</span>
@@ -440,12 +502,15 @@
 
       <!-- Reply Box -->
       <div class="thread-reply-box" *ngIf="selectedTicket()?.status !== 'closed'">
+        <div *ngIf="replyError()" class="ux-inline-alert ux-error mb-2" role="alert" style="width: 100%;">
+          <span>⚠️ {{ replyError() }}</span>
+        </div>
         <textarea
           [(ngModel)]="replyMessageText"
           rows="2"
           placeholder="Type your message reply to support staff..."
           class="form-input reply-input"></textarea>
-        <button class="btn btn-primary btn-sm" (click)="sendTicketReply()" [disabled]="isSendingReply()">
+        <button type="button" class="btn btn-primary btn-sm" (click)="sendTicketReply()" [disabled]="isSendingReply()">
           {{ isSendingReply() ? 'Sending...' : 'Send Reply' }}
         </button>
       </div>
@@ -456,6 +521,7 @@
           <h4>Rate Your Support Experience</h4>
           <div class="star-rating-row">
             <button
+              type="button"
               *ngFor="let star of [1,2,3,4,5]; trackBy: trackByIndex"
               class="star-btn"
               [class.active]="feedbackRating() >= star"
@@ -469,8 +535,11 @@
             placeholder="Optional comments for agent..."
             class="form-input"
             style="margin: 0.5rem 0;">
-          <button class="btn btn-primary btn-sm" (click)="submitRating()">
-            Submit Rating
+          <div *ngIf="ratingError()" class="ux-inline-alert ux-error mb-2" role="alert">
+            <span>⚠️ {{ ratingError() }}</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" (click)="submitRating()" [disabled]="isSubmittingRating()">
+            {{ isSubmittingRating() ? 'Submitting...' : 'Submit Rating' }}
           </button>
         </div>
         <div *ngIf="feedbackSubmitted()" class="text-center">

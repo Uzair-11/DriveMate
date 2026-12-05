@@ -378,15 +378,28 @@
               <td class="text-right">&#8377;{{ getBaseRentalTotal(selectedReceipt()) | number:'1.0-0' }}</td>
             </tr>
 
+            <!-- Protection Plan Line Item -->
+            <tr *ngIf="selectedReceipt()?.protection_plan">
+              <td>
+                <strong>🛡️ {{ selectedReceipt()?.protection_plan?.name_snapshot }}</strong>
+                <br>
+                <small class="text-muted">Protection coverage snapshot ({{ selectedReceipt()?.protection_plan?.price_per_day_snapshot ? '₹' + selectedReceipt()?.protection_plan?.price_per_day_snapshot + '/day' : 'Included Base Cover' }})</small>
+              </td>
+              <td class="text-center">{{ selectedReceipt()?.protection_plan?.days || getRentalDays(selectedReceipt()) }} Day(s)</td>
+              <td class="text-right">&#8377;{{ getProtectionTotal(selectedReceipt()) | number:'1.0-0' }}</td>
+            </tr>
+
             <!-- Add-ons Line Items -->
             <tr *ngFor="let g of selectedReceipt()?.add_ons; trackBy: trackById">
               <td>
-                <strong>{{ g.gear_name }}</strong>
+                <strong>{{ g.name_snapshot || g.gear_name }}</strong>
                 <br>
                 <small class="text-muted">{{ g.gear_description || 'Selected expedition add-on accessory' }}</small>
               </td>
-              <td class="text-center">{{ g.quantity }} &times; {{ getRentalDays(selectedReceipt()) }} Day(s)</td>
-              <td class="text-right">&#8377;{{ g.unit_price * g.quantity * getRentalDays(selectedReceipt()) | number:'1.0-0' }}</td>
+              <td class="text-center">
+                {{ g.quantity }} &times; {{ g.pricing_type === 'flat' ? 'Flat Fee' : (g.days || getRentalDays(selectedReceipt())) + ' Day(s)' }}
+              </td>
+              <td class="text-right">&#8377;{{ getAddonLineTotal(selectedReceipt(), g) | number:'1.0-0' }}</td>
             </tr>
 
             <!-- Subtotal -->

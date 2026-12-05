@@ -82,6 +82,26 @@ const branchSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
     index: true
+  },
+  maps_url: {
+    type: String,
+    trim: true,
+    default: null
+  },
+  open_time: {
+    type: String,
+    trim: true,
+    default: '08:00'
+  },
+  close_time: {
+    type: String,
+    trim: true,
+    default: '23:00'
+  },
+  delivery_fee: {
+    type: Number,
+    min: 0,
+    default: 0
   }
 }, {
   timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },

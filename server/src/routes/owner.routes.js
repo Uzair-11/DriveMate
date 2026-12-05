@@ -40,6 +40,7 @@ router.put('/fleet/:id/status', protect, adminOrOwner, ownerController.updateVeh
 // 3. Bookings Management (Restricted to Operations Admin and Executive Owner)
 router.get('/bookings', protect, adminOrOwner, ownerController.getBookings);
 router.get('/bookings/:id', protect, adminOrOwner, ownerController.getBookingById);
+router.put('/bookings/:id', protect, adminOrOwner, ownerController.updateBooking);
 router.put('/bookings/:id/status', protect, adminOrOwner, ownerController.updateBookingStatus);
 router.put('/bookings/:id/assign-vehicle', protect, adminOrOwner, ownerController.assignVehicleToBooking);
 router.put('/bookings/:id/dispatch', protect, adminOrOwner, ownerController.dispatchBooking);
@@ -80,11 +81,24 @@ router.put('/packages/:id', protect, adminOrOwner, ownerController.updatePackage
 router.put('/packages/:id/status', protect, adminOrOwner, ownerController.updatePackageStatus);
 router.delete('/packages/:id', protect, adminOrOwner, ownerController.deletePackage);
 
-// 8. Add-ons & Equipment Catalog Management (Full CRUD)
+// 8. Add-ons & Equipment Catalog Management (Full CRUD + Branch Stock + Reorder)
 router.get('/addons', protect, adminOrOwner, ownerController.getAddOns);
 router.post('/addons', protect, adminOrOwner, ownerController.createAddOn);
+router.put('/addons/reorder', protect, adminOrOwner, ownerController.reorderAddOns);
 router.put('/addons/:id', protect, adminOrOwner, ownerController.updateAddOn);
+router.patch('/addons/:id', protect, adminOrOwner, ownerController.updateAddOn);
 router.put('/addons/:id/status', protect, adminOrOwner, ownerController.toggleAddOnStatus);
+router.put('/addons/:id/stock/:branch_id', protect, adminOrOwner, ownerController.updateAddOnStock);
 router.delete('/addons/:id', protect, adminOrOwner, ownerController.deleteAddOn);
+
+// 9. Protection Plans & Pricing Audit Log
+router.get('/protection-plans', protect, adminOrOwner, ownerController.getProtectionPlans);
+router.post('/protection-plans', protect, adminOrOwner, ownerController.createProtectionPlan);
+router.put('/protection-plans/reorder', protect, adminOrOwner, ownerController.reorderProtectionPlans);
+router.put('/protection-plans/:id', protect, adminOrOwner, ownerController.updateProtectionPlan);
+router.patch('/protection-plans/:id', protect, adminOrOwner, ownerController.updateProtectionPlan);
+router.get('/pricing-audit-logs', protect, adminOrOwner, ownerController.getPricingAuditLogs);
+router.get('/settings/billing', protect, adminOrOwner, ownerController.getBillingSettings);
+router.put('/settings/billing', protect, adminOrOwner, ownerController.updateBillingSettings);
 
 module.exports = router;

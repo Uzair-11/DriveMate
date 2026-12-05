@@ -290,19 +290,52 @@
       <button class="btn-close" (click)="isRoleModalOpen.set(false)">✕</button>
     </div>
     <div class="modal-body">
+      <p class="role-target-summary">
+        Updating access privileges for <strong>{{ user()?.first_name }} {{ user()?.last_name }}</strong>
+        (<span class="font-mono">{{ user()?.email }}</span>)
+      </p>
+
+      <div class="modal-alert-error" *ngIf="roleError()">
+        {{ roleError() }}
+      </div>
+
       <div class="form-group">
-        <label>System Privilege Role</label>
-        <select [(ngModel)]="selectedRole">
-          <option value="customer">Customer / Self-Drive Explorer</option>
-          <option value="fleet_manager">Fleet Operations Yard Manager</option>
-          <option value="support_agent">Highway SOS &amp; Support Agent</option>
-          <option value="owner">Executive Root Owner</option>
+        <label for="system-privilege-role">System Privilege Role</label>
+        <select
+          id="system-privilege-role"
+          class="form-control"
+          name="selectedRole"
+          [ngModel]="selectedRole()"
+          (ngModelChange)="onRoleSelectionChange($event)">
+          <option value="customer">Customer (Self-Drive Driver)</option>
+          <option value="staff">Staff (Fleet Yard &amp; SOS Operations)</option>
+          <option value="admin">Admin (Operations &amp; Catalog Admin)</option>
+          <option value="owner">Owner (Executive Root Privileges)</option>
         </select>
+      </div>
+
+      <div class="form-group mt-3" *ngIf="selectedRole() === 'staff'">
+        <label for="role-assigned-hub">Assigned Transit Hub (Optional)</label>
+        <select
+          id="role-assigned-hub"
+          class="form-control"
+          name="selectedRoleHubId"
+          [ngModel]="selectedRoleHubId()"
+          (ngModelChange)="selectedRoleHubId.set($event)">
+          <option value="">-- No Hub Assigned (Assign Later) --</option>
+          <option *ngFor="let b of branches(); trackBy: trackById" [value]="b.id">
+            {{ b.branch_name }} ({{ b.city }}) - {{ b.branch_code }}
+          </option>
+        </select>
+        <small class="text-muted">Staff members require an assigned transit hub before performing dispatches or check-ins.</small>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" (click)="isRoleModalOpen.set(false)" [disabled]="isUpdatingRole()">Cancel</button>
-      <button class="btn btn-primary" (click)="confirmRoleUpdate()" [disabled]="isUpdatingRole()">
+      <button
+        class="btn btn-primary"
+        (click)="confirmRoleUpdate()"
+        [disabled]="isUpdatingRole() || isSelfDemotionSelected() || isRoleUnchanged()">
         {{ isUpdatingRole() ? 'Updating...' : 'Confirm Role' }}
       </button>
     </div>
@@ -321,7 +354,12 @@
         <p>Set a new password for <strong>{{ user()?.email }}</strong>, or leave empty to auto-generate a secure temporary password.</p>
         <div class="form-group mt-3">
           <label>New Password (Optional)</label>
-          <input type="password" [(ngModel)]="newPassword" placeholder="Minimum 6 characters">
+          <input
+            type="password"
+            name="newPassword"
+            [ngModel]="newPassword()"
+            (ngModelChange)="newPassword.set($event)"
+            placeholder="Minimum 8 characters">
         </div>
       </div>
 

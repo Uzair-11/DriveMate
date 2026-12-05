@@ -102,18 +102,19 @@
         <div class="filter-group">
           <div class="filter-group-header">
             <label class="filter-label">Max Daily Rate</label>
-            <strong class="filter-val-highlight">&#8377;{{ maxPrice() }}/day</strong>
+            <strong class="filter-val-highlight">&#8377;{{ maxPrice() | number:'1.0-0' }}/day</strong>
           </div>
           <input
             type="range"
             min="1200"
-            max="6000"
+            [max]="priceCeiling()"
             step="100"
-            [(ngModel)]="maxPrice"
+            [ngModel]="maxPrice()"
+            (ngModelChange)="onMaxPriceChange($event)"
             class="price-slider">
           <div class="slider-labels">
             <span>&#8377;1,200</span>
-            <span>&#8377;6,000+</span>
+            <span>&#8377;{{ priceCeiling() | number:'1.0-0' }}</span>
           </div>
         </div>
 
@@ -296,7 +297,7 @@
               <div class="vehicle-stock-row">
                 <span class="stock-dot" [class.in-stock]="vehicle.availableFleetCount > 0"></span>
                 <span class="stock-text">
-                  {{ vehicle.availableFleetCount > 0 ? vehicle.availableFleetCount + ' Available in Yards' : 'Currently Reserved' }}
+                  {{ getAvailabilityLabel(vehicle) }}
                 </span>
               </div>
 
@@ -311,7 +312,7 @@
                   </div>
                 </div>
 
-                <a [routerLink]="['/fleet', vehicle.id]" class="btn btn-primary btn-sm btn-book-vehicle">
+                <a [routerLink]="['/fleet', vehicle.id]" [queryParams]="getBookingQueryParams()" class="btn btn-primary btn-sm btn-book-vehicle">
                   View & Book
                 </a>
               </div>
@@ -322,11 +323,15 @@
         <!-- Empty State with Intentional Guidance (Good UX Rule 14 & 26) -->
         <div *ngIf="!isLoading() && filteredFleet().length === 0" class="empty-fleet-state animate-fade-in">
           <div class="empty-fleet-icon">🚗</div>
-          <h3>No Vehicles Found</h3>
-          <p *ngIf="searchQuery()">No self-drive vehicles matched your search query <strong>"{{ searchQuery() }}"</strong> with the selected filters.</p>
-          <p *ngIf="!searchQuery()">No vehicles currently match your selected price range or specifications.</p>
+          <h3>{{ loadError() ? 'Unable to Load Fleet' : 'No Vehicles Found' }}</h3>
+          <p *ngIf="loadError()">{{ loadError() }}</p>
+          <p *ngIf="!loadError() && searchQuery()">No self-drive vehicles matched your search query <strong>"{{ searchQuery() }}"</strong> with the selected filters.</p>
+          <p *ngIf="!loadError() && !searchQuery()">No vehicles currently match your selected price range or specifications.</p>
           <div class="empty-state-actions d-flex justify-content-center gap-2 mt-3">
-            <button class="btn btn-primary btn-sm" (click)="resetFilters()">
+            <button *ngIf="loadError()" class="btn btn-primary btn-sm" (click)="loadData()">
+              Retry Loading Fleet
+            </button>
+            <button *ngIf="!loadError()" class="btn btn-primary btn-sm" (click)="resetFilters()">
               Reset All Filters
             </button>
             <a routerLink="/packages" class="btn btn-outline btn-sm">

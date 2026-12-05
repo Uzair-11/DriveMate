@@ -1,43 +1,75 @@
 const crypto = require('crypto');
-const { User, UserDocument, DrivingLicense } = require('../models');
+const { User, UserDocument, DrivingLicense, UserVerificationToken } = require('../models');
+const { isDigiLockerSandboxEnabled } = require('../config/env');
+const {
+  inMemoryStore,
+  isMongoConnected,
+  canUseInMemoryStore,
+  hashSHA256,
+  generateOtpCode,
+  verifyAndConsumeOtpToken
+} = require('../services/token.service');
 
-// In-memory fallback store
-const inMemoryStore = {
-  sessions: new Map()
-};
-
-const isMongoConnected = () => {
-  const mongoose = require('mongoose');
-  return mongoose.connection.readyState === 1;
-};
+const DIGILOCKER_OTP_TTL_MS = 10 * 60 * 1000;
 
 /**
- * 1. Initiate DigiLocker Consent Flow
+ * 1. Initiate DigiLocker Consent Flow (Sandbox gated by ALLOW_DIGILOCKER_SANDBOX=true)
  * POST /api/digilocker/initiate
  */
 exports.initiate = async (req, res) => {
   try {
-    const userId = req.user.id;
-    const txnId = 'DL-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    if (!isDigiLockerSandboxEnabled()) {
+      return res.status(503).json({
+        success: false,
+        message: 'DigiLocker sandbox is disabled. Enable ALLOW_DIGILOCKER_SANDBOX=true in development or configure a live DigiLocker provider.'
+      });
+    }
 
-    const sessionData = {
-      txn_id: txnId,
+    const userId = req.user.id;
+    const txnId = 'DL-' + crypto.randomBytes(6).toString('hex').toUpperCase();
+    const generatedOtp = generateOtpCode();
+    const otpHash = hashSHA256(generatedOtp);
+    const expiresAt = new Date(Date.now() + DIGILOCKER_OTP_TTL_MS);
+
+    const tokenRecord = {
+      id: txnId,
       user_id: userId,
-      otp: generatedOtp,
-      status: 'initiated',
-      created_at: new Date(),
-      expires_at: new Date(Date.now() + 10 * 60 * 1000) // 10 mins
+      token_type: 'digilocker_otp',
+      token_hash: otpHash,
+      failed_attempts: 0,
+      metadata: { scopes: ['UIDAI_AADHAAR', 'MORTH_DRIVING_LICENSE'] },
+      expires_at: expiresAt,
+      used_at: null
     };
 
-    inMemoryStore.sessions.set(txnId, sessionData);
+    if (isMongoConnected()) {
+      // Invalidate any prior unused DigiLocker OTP sessions for this user
+      await UserVerificationToken.updateMany(
+        { user_id: userId, token_type: 'digilocker_otp', used_at: null },
+        { $set: { used_at: new Date() } }
+      );
+      await UserVerificationToken.create(tokenRecord);
+    } else if (canUseInMemoryStore()) {
+      for (const tok of inMemoryStore.tokens.values()) {
+        if (tok.user_id === userId && tok.token_type === 'digilocker_otp' && !tok.used_at) {
+          tok.used_at = new Date();
+        }
+      }
+      inMemoryStore.tokens.set(txnId, tokenRecord);
+    } else {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection unavailable for DigiLocker verification session.'
+      });
+    }
 
     return res.status(200).json({
       success: true,
+      sandbox: true,
       txn_id: txnId,
       otp: generatedOtp,
-      sms_preview: `VM-UIDAI: ${generatedOtp} is your DigiLocker OTP for DriveMate verification. Valid for 10 mins. Do not share with anyone.`,
-      message: 'DigiLocker authentication session initiated.',
+      sms_preview: `VM-UIDAI: ${generatedOtp} is your DigiLocker sandbox OTP for DriveMate verification. Valid for 10 mins.`,
+      message: 'DigiLocker sandbox authentication session initiated.',
       scopes: ['UIDAI_AADHAAR', 'MORTH_DRIVING_LICENSE'],
       consent_version: '2.0-DPDP-Act'
     });
@@ -51,34 +83,71 @@ exports.initiate = async (req, res) => {
 };
 
 /**
- * 2. Verify Aadhaar/DigiLocker OTP & Pull Authentic Documents
+ * 2. Verify Aadhaar/DigiLocker OTP & Pull Documents
  * POST /api/digilocker/verify-and-pull
  */
 exports.verifyAndPull = async (req, res) => {
   try {
-    const userId = req.user.id;
-    const { txn_id, aadhaar_number, otp, fetch_driving_license } = req.body;
+    if (!isDigiLockerSandboxEnabled()) {
+      return res.status(503).json({
+        success: false,
+        message: 'DigiLocker sandbox is disabled. Enable ALLOW_DIGILOCKER_SANDBOX=true in development or configure a live DigiLocker provider.'
+      });
+    }
 
-    if (!otp || otp.length < 4) {
+    const userId = req.user.id;
+    const { txn_id, aadhaar_number, otp } = req.body;
+
+    if (!txn_id || !otp) {
       return res.status(400).json({
         success: false,
-        message: 'Please enter the 6-digit DigiLocker / Aadhaar OTP sent to your registered mobile.'
+        message: 'Transaction ID (txn_id) and 6-digit DigiLocker OTP are required.'
+      });
+    }
+
+    const cleanOtp = String(otp).trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter the valid 6-digit DigiLocker / Aadhaar OTP.'
+      });
+    }
+
+    const cleanAadhaar = String(aadhaar_number || '').replace(/\D/g, '');
+    if (!/^\d{12}$/.test(cleanAadhaar)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid 12-digit Aadhaar number.'
+      });
+    }
+
+    const otpCheck = await verifyAndConsumeOtpToken({
+      tokenType: 'digilocker_otp',
+      candidateValue: cleanOtp,
+      userId,
+      txnId: String(txn_id).trim()
+    });
+
+    if (!otpCheck.valid) {
+      return res.status(otpCheck.locked ? 429 : 400).json({
+        success: false,
+        message: otpCheck.message || 'Invalid or expired DigiLocker OTP.'
       });
     }
 
     let user = null;
     if (isMongoConnected()) {
       user = await User.findOne({ id: userId });
+    } else if (canUseInMemoryStore()) {
+      user = inMemoryStore.users.get(userId) || req.user;
     }
 
     const userName = user ? `${user.first_name} ${user.last_name || ''}`.trim() : 'Verified Member';
-    const cleanAadhaar = (aadhaar_number || '548292018492').replace(/\D/g, '');
-    const maskedAadhaar = `XXXX-XXXX-${cleanAadhaar.slice(-4) || '8492'}`;
+    const maskedAadhaar = `XXXX-XXXX-${cleanAadhaar.slice(-4)}`;
 
     const digilockerAadhaarUri = `in.gov.uidai-aadhaar-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const digilockerDlUri = `in.gov.morth-drvlc-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
-    // 1. Create or Update Aadhaar KYC Document
     const aadhaarDocData = {
       id: crypto.randomUUID(),
       user_id: userId,
@@ -90,11 +159,11 @@ exports.verifyAndPull = async (req, res) => {
       digilocker_doc_id: 'UIDAI-' + crypto.randomBytes(6).toString('hex').toUpperCase(),
       issuer_name: 'Unique Identification Authority of India (UIDAI)',
       verified_at: new Date(),
-      verified_by: 'DigiLocker (Govt. of India)'
+      verified_by: 'DigiLocker Sandbox (Dev)'
     };
 
-    // 2. Create or Update MoRTH Driving Licence
-    const dlNumber = `MH14 2021${Math.floor(1000000 + Math.random() * 9000000)}`;
+    const dlSerial = crypto.randomInt(1000000, 10000000);
+    const dlNumber = `MH14 2021${dlSerial}`;
     const dlData = {
       id: crypto.randomUUID(),
       user_id: userId,
@@ -109,35 +178,39 @@ exports.verifyAndPull = async (req, res) => {
       digilocker_uri: digilockerDlUri,
       issuer_name: 'Ministry of Road Transport and Highways (MoRTH)',
       verified_at: new Date(),
-      verified_by: 'DigiLocker (Govt. of India)'
+      verified_by: 'DigiLocker Sandbox (Dev)'
     };
 
     if (isMongoConnected()) {
-      // Upsert Document
       await UserDocument.findOneAndUpdate(
         { user_id: userId, document_type: 'national_id' },
         { $set: aadhaarDocData },
         { upsert: true, new: true }
       );
 
-      // Upsert Driving Licence
       await DrivingLicense.findOneAndUpdate(
         { user_id: userId },
         { $set: dlData },
         { upsert: true, new: true }
       );
 
-      // Update User KYC status to verified
       await User.updateOne(
         { id: userId },
         { $set: { kyc_status: 'verified' } }
       );
+    } else if (canUseInMemoryStore()) {
+      inMemoryStore.documents.set(aadhaarDocData.id, aadhaarDocData);
+      inMemoryStore.licenses.set(dlData.id, dlData);
+      if (inMemoryStore.users.has(userId)) {
+        inMemoryStore.users.get(userId).kyc_status = 'verified';
+      }
     }
 
     return res.status(200).json({
       success: true,
-      message: 'DigiLocker identity and Driving Licence successfully verified!',
-      digilocker_badge: '🛡️ DigiLocker Verified by MeitY',
+      sandbox: true,
+      message: 'DigiLocker sandbox identity and Driving Licence verified!',
+      digilocker_badge: 'DigiLocker Sandbox Verified',
       aadhaar: {
         name: userName,
         masked_number: maskedAadhaar,
@@ -178,12 +251,20 @@ exports.getStatus = async (req, res) => {
         UserDocument.findOne({ user_id: userId, document_type: 'national_id', is_digilocker_verified: true }).lean(),
         DrivingLicense.findOne({ user_id: userId, is_digilocker_verified: true }).lean()
       ]);
+    } else if (canUseInMemoryStore()) {
+      aadhaarDoc = Array.from(inMemoryStore.documents.values()).find(
+        d => d.user_id === userId && d.document_type === 'national_id' && d.is_digilocker_verified
+      ) || null;
+      drivingLicense = Array.from(inMemoryStore.licenses.values()).find(
+        l => l.user_id === userId && l.is_digilocker_verified
+      ) || null;
     }
 
     const isFullyVerified = !!(aadhaarDoc && drivingLicense);
 
     return res.status(200).json({
       success: true,
+      sandbox_enabled: isDigiLockerSandboxEnabled(),
       is_digilocker_verified: isFullyVerified,
       aadhaar_verified: !!aadhaarDoc,
       driving_license_verified: !!drivingLicense,

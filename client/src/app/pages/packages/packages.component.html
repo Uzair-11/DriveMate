@@ -144,15 +144,33 @@
       </div>
     </div>
 
-    <!-- Empty State with Clear Guidance (Good UX Rules 14 & 26) -->
-    <div *ngIf="!isLoading() && filteredPackages().length === 0" class="empty-pkg-state animate-fade-in">
-      <div class="empty-icon">&#128506;</div>
-      <h3>No Expeditions Match Your Search</h3>
-      <p *ngIf="searchQuery()">No road trips found matching <strong>"{{ searchQuery() }}"</strong> with the selected filters.</p>
-      <p *ngIf="!searchQuery()">Try resetting your region or difficulty filters to discover more overland journeys.</p>
+    <!-- Load Error State -->
+    <div *ngIf="!isLoading() && loadError()" class="ux-state-card animate-fade-in" role="alert">
+      <h3>Couldn't Load Curated Road Trips</h3>
+      <p>{{ loadError() }}</p>
       <div class="empty-actions-row d-flex justify-content-center gap-2 mt-3">
-        <button class="btn btn-primary btn-sm" (click)="resetFilters()">
+        <button type="button" class="btn btn-primary btn-sm" (click)="loadPackages()">
+          Retry Loading Road Trips
+        </button>
+        <a routerLink="/fleet" class="btn btn-outline btn-sm">
+          Explore Self-Drive Fleet
+        </a>
+      </div>
+    </div>
+
+    <!-- Empty State with Clear Guidance (Good UX Rules 14 & 26) -->
+    <div *ngIf="!isLoading() && !loadError() && filteredPackages().length === 0" class="empty-pkg-state animate-fade-in">
+      <div class="empty-icon">&#128506;</div>
+      <h3>{{ packageList().length === 0 ? 'No Curated Road Trips Published Yet' : 'No Expeditions Match Your Search' }}</h3>
+      <p *ngIf="packageList().length === 0">Our expedition curators are preparing new routes. Browse our self-drive fleet or check back shortly.</p>
+      <p *ngIf="packageList().length > 0 && searchQuery()">No road trips found matching <strong>"{{ searchQuery() }}"</strong> with the selected filters.</p>
+      <p *ngIf="packageList().length > 0 && !searchQuery()">Try resetting your region or difficulty filters to discover more overland journeys.</p>
+      <div class="empty-actions-row d-flex justify-content-center gap-2 mt-3">
+        <button *ngIf="packageList().length > 0" type="button" class="btn btn-primary btn-sm" (click)="resetFilters()">
           Reset All Filters
+        </button>
+        <button *ngIf="packageList().length === 0" type="button" class="btn btn-primary btn-sm" (click)="loadPackages()">
+          Refresh Road Trips
         </button>
         <a routerLink="/fleet" class="btn btn-outline btn-sm">
           Explore Self-Drive Fleet

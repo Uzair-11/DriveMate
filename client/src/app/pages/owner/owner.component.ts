@@ -38,8 +38,39 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   bookings = signal<any[]>([]);
   packages = signal<any[]>([]);
   addons = signal<any[]>([]);
+  protectionPlans = signal<any[]>([]);
+  pricingAuditLogs = signal<any[]>([]);
   customers = signal<any[]>([]);
   dispatches = signal<any[]>([]);
+  originalVehicleBranchId = signal<string>('');
+  vehicleTransferReason = signal<string>('');
+
+  // Drag-and-drop state
+  draggingPlanId = signal<string | null>(null);
+  draggingAddonId = signal<string | null>(null);
+
+  // Protection Plan Modal State
+  protectionModalOpen = signal<boolean>(false);
+  isEditingProtection = signal<boolean>(false);
+  editingProtectionId = signal<string | null>(null);
+  editingPlanWasDefault = signal<boolean>(false);
+  isSavingProtection = signal<boolean>(false);
+  protectionFormError = signal<string | null>(null);
+
+  protectionFormData = {
+    name: '',
+    short_description: '',
+    description: '',
+    coverage_bullets_text: '',
+    price_per_day: 0 as any,
+    is_default: false,
+    is_popular: false,
+    is_active: true,
+    replacement_default_plan_id: ''
+  };
+
+  billingGraceMinutes = signal<number>(60);
+  isSavingBillingGrace = signal<boolean>(false);
 
   // Add-ons Catalog Filters & State
   addonSearch = signal<string>('');
@@ -50,15 +81,30 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   editingAddonId = signal<string | null>(null);
   isSavingAddon = signal<boolean>(false);
   addonFormError = signal<string | null>(null);
+  confirmingDeleteAddonId = signal<string | null>(null);
+  isDeletingAddonId = signal<string | null>(null);
 
   addonFormData = {
     item_name: '',
     category: 'outdoor',
+    pricing_type: 'per_day' as 'per_day' | 'flat',
     daily_rental_rate: null as any,
+    max_quantity_per_booking: 5 as any,
+    low_stock_threshold: 2 as any,
+    applicable_vehicle_types_text: '',
+    short_description: '',
     description: '',
+    image_url: '',
     icon_name: '⛺',
     is_available: true
   };
+
+  // Per-Hub Stock Editor Modal State
+  stockModalOpen = signal<boolean>(false);
+  stockEditingAddon = signal<any | null>(null);
+  stockBranchValues = signal<Record<string, number>>({});
+  isSavingStock = signal<boolean>(false);
+  stockFormError = signal<string | null>(null);
 
   // Fleet Control Filters & Metadata
   fleetMeta = signal<FleetMeta>({ models: [], branches: [], categories: [] });
@@ -137,6 +183,10 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     postal_code: '',
     contact_phone: '+91 7984622267',
     contact_email: '',
+    maps_url: '',
+    open_time: '08:00',
+    close_time: '23:00',
+    delivery_fee: 0,
     is_active: true
   };
 
@@ -655,7 +705,7 @@ export class OwnerComponent implements OnInit, AfterViewInit {
         else if (normalized === 'hubs' || normalized === 'branches') this.activeTab.set('branches');
         else if (normalized === 'bookings') this.activeTab.set('bookings');
         else if (normalized === 'expeditions' || normalized === 'packages') this.activeTab.set('packages');
-        else if (normalized === 'addons' || normalized === 'gear') this.activeTab.set('addons');
+        else if (normalized === 'addons' || normalized === 'gear' || normalized === 'protection') this.activeTab.set('addons');
         else if (normalized === 'users' || normalized === 'customers') this.activeTab.set('customers');
         else if (normalized === 'sos' || normalized === 'dispatches') this.activeTab.set('dispatches');
         else if (normalized === 'overview' && this.authService.isOwner()) this.activeTab.set('overview');
@@ -706,7 +756,10 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     this.loadBranches();
     this.loadBookings();
     this.loadPackages();
+    this.loadProtectionPlans();
+    this.loadBillingSettings();
     this.loadAddOns();
+    this.loadPricingAuditLogs();
     this.loadCustomers();
     this.loadDispatches();
   }
@@ -788,6 +841,8 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   openAddVehicleModal(): void {
     this.isEditingVehicle.set(false);
     this.editingVehicleId.set(null);
+    this.originalVehicleBranchId.set('');
+    this.vehicleTransferReason.set('');
     this.vehicleFormError.set(null);
     this.vehiclePhotos.set([]);
     this.photoUploadError.set(null);
@@ -870,6 +925,8 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   openEditVehicleModal(vehicle: any): void {
     this.isEditingVehicle.set(true);
     this.editingVehicleId.set(vehicle.id);
+    this.originalVehicleBranchId.set(vehicle.branch_id || vehicle.branch?.id || '');
+    this.vehicleTransferReason.set('');
     this.vehicleFormError.set(null);
     this.photoUploadError.set(null);
     this.photoLinkInput.set('');
@@ -1114,6 +1171,15 @@ export class OwnerComponent implements OnInit, AfterViewInit {
       this.vehicleFormError.set('Please select an assigned Indian hub / yard.');
       return;
     }
+    if (
+      this.isEditingVehicle() &&
+      this.originalVehicleBranchId() &&
+      this.vehicleFormData.branch_id !== this.originalVehicleBranchId() &&
+      !this.vehicleTransferReason().trim()
+    ) {
+      this.vehicleFormError.set('Please provide a reason for transferring this vehicle to a new Base Hub.');
+      return;
+    }
     if (!this.vehicleFormData.license_plate_number || !this.vehicleFormData.license_plate_number.trim()) {
       this.vehicleFormError.set('Please enter a registration license plate number (e.g. MH 14 AB 1234).');
       return;
@@ -1132,6 +1198,7 @@ export class OwnerComponent implements OnInit, AfterViewInit {
 
     const payload: CreateVehiclePayload = {
       ...this.vehicleFormData,
+      ...(this.vehicleTransferReason().trim() ? { transfer_reason: this.vehicleTransferReason().trim() } : {}),
       image_url: primaryPhoto ? primaryPhoto.url : (this.vehicleFormData.image_url || ''),
       images: photoUrls.length > 0 ? photoUrls : (this.vehicleFormData.image_url ? [this.vehicleFormData.image_url] : [])
     };
@@ -1217,6 +1284,10 @@ export class OwnerComponent implements OnInit, AfterViewInit {
       postal_code: '',
       contact_phone: '+91 7984622267',
       contact_email: '',
+      maps_url: '',
+      open_time: '08:00',
+      close_time: '23:00',
+      delivery_fee: 0,
       is_active: true
     };
 
@@ -1240,6 +1311,10 @@ export class OwnerComponent implements OnInit, AfterViewInit {
       contact_email: branch.contact_email || '',
       latitude: branch.latitude,
       longitude: branch.longitude,
+      maps_url: branch.maps_url || '',
+      open_time: branch.open_time || '08:00',
+      close_time: branch.close_time || '23:00',
+      delivery_fee: Number(branch.delivery_fee || 0),
       is_active: branch.is_active !== undefined ? branch.is_active : true
     };
 
@@ -1340,8 +1415,9 @@ export class OwnerComponent implements OnInit, AfterViewInit {
       next: () => {
         branch.is_active = newStatus;
         this.showToast('success', `Hub '${branch.branch_name}' marked as ${newStatus ? 'ACTIVE' : 'INACTIVE'}`);
+        this.loadFleetMeta();
       },
-      error: () => this.showToast('error', 'Failed to update hub status')
+      error: (err) => this.showToast('error', err.error?.message || 'Failed to update hub status')
     });
   }
 
@@ -1678,8 +1754,8 @@ export class OwnerComponent implements OnInit, AfterViewInit {
       this.userFormError.set('Please provide a valid email address.');
       return;
     }
-    if (!this.userFormData.password || this.userFormData.password.length < 6) {
-      this.userFormError.set('Password must be at least 6 characters.');
+    if (!this.userFormData.password || this.userFormData.password.length < 8) {
+      this.userFormError.set('Password must be at least 8 characters.');
       return;
     }
 
@@ -2336,10 +2412,268 @@ export class OwnerComponent implements OnInit, AfterViewInit {
   });
 
   // --- Add-on Management Methods ---
+  loadProtectionPlans(): void {
+    this.ownerService.getProtectionPlans().subscribe({
+      next: (data) => this.protectionPlans.set(data || []),
+      error: () => {}
+    });
+  }
+
+  loadPricingAuditLogs(): void {
+    this.ownerService.getPricingAuditLogs().subscribe({
+      next: (logs) => this.pricingAuditLogs.set(logs || []),
+      error: () => {}
+    });
+  }
+
+  loadBillingSettings(): void {
+    this.ownerService.getBillingSettings().subscribe({
+      next: (settings) => {
+        if (settings && settings.grace_minutes !== undefined) {
+          this.billingGraceMinutes.set(Number(settings.grace_minutes));
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  saveBillingGraceMinutes(): void {
+    const minutes = Math.max(0, Math.min(360, Math.round(Number(this.billingGraceMinutes()) || 0)));
+    this.isSavingBillingGrace.set(true);
+    this.ownerService.updateBillingSettings(minutes).subscribe({
+      next: (res) => {
+        this.isSavingBillingGrace.set(false);
+        this.billingGraceMinutes.set(minutes);
+        this.loadPricingAuditLogs();
+        this.showToast('success', res.message || `Grace period updated to ${minutes} minutes.`);
+      },
+      error: (err) => {
+        this.isSavingBillingGrace.set(false);
+        this.showToast('error', err.error?.message || 'Failed to save grace period setting.');
+      }
+    });
+  }
+
   loadAddOns(): void {
     this.ownerService.getAddOns().subscribe({
       next: (data) => this.addons.set(data),
       error: () => {}
+    });
+  }
+
+  openCreateProtectionModal(): void {
+    this.isEditingProtection.set(false);
+    this.editingProtectionId.set(null);
+    this.editingPlanWasDefault.set(false);
+    this.protectionFormError.set(null);
+    this.protectionFormData = {
+      name: '',
+      short_description: '',
+      description: '',
+      coverage_bullets_text: '',
+      price_per_day: 0,
+      is_default: this.protectionPlans().filter(p => p.is_active).length === 0,
+      is_popular: false,
+      is_active: true,
+      replacement_default_plan_id: ''
+    };
+    this.protectionModalOpen.set(true);
+  }
+
+  openEditProtectionModal(plan: any, requireReplacement = false): void {
+    this.isEditingProtection.set(true);
+    this.editingProtectionId.set(plan.id);
+    this.editingPlanWasDefault.set(Boolean(plan.is_default));
+    this.protectionFormError.set(requireReplacement ? 'Select a replacement default plan before deactivating or changing the default tier.' : null);
+    this.protectionFormData = {
+      name: plan.name || '',
+      short_description: plan.short_description || '',
+      description: plan.description || '',
+      coverage_bullets_text: Array.isArray(plan.coverage_bullets) ? plan.coverage_bullets.join('\n') : '',
+      price_per_day: Number(plan.price_per_day) || 0,
+      is_default: Boolean(plan.is_default),
+      is_popular: Boolean(plan.is_popular),
+      is_active: requireReplacement ? false : plan.is_active !== false,
+      replacement_default_plan_id: ''
+    };
+    this.protectionModalOpen.set(true);
+  }
+
+  closeProtectionModal(): void {
+    this.protectionModalOpen.set(false);
+    this.editingProtectionId.set(null);
+    this.protectionFormError.set(null);
+  }
+
+  getReplacementDefaultOptions(): any[] {
+    const editingId = this.editingProtectionId();
+    return this.protectionPlans().filter(p => p.is_active && p.id !== editingId);
+  }
+
+  needsReplacementDefault(): boolean {
+    return this.isEditingProtection() &&
+      this.editingPlanWasDefault() &&
+      (!this.protectionFormData.is_default || !this.protectionFormData.is_active);
+  }
+
+  saveProtectionPlan(): void {
+    if (!this.protectionFormData.name || !this.protectionFormData.name.trim()) {
+      this.protectionFormError.set('Protection plan name is required.');
+      return;
+    }
+    const price = Number(this.protectionFormData.price_per_day);
+    if (isNaN(price) || price < 0) {
+      this.protectionFormError.set('Price per day must be a valid non-negative number.');
+      return;
+    }
+    if (this.needsReplacementDefault() && !this.protectionFormData.replacement_default_plan_id) {
+      this.protectionFormError.set('Please select a replacement active default protection plan.');
+      return;
+    }
+
+    this.isSavingProtection.set(true);
+    this.protectionFormError.set(null);
+
+    const bullets = (this.protectionFormData.coverage_bullets_text || '')
+      .split(/\r?\n/)
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    const payload: any = {
+      name: this.protectionFormData.name.trim(),
+      short_description: (this.protectionFormData.short_description || '').trim(),
+      description: this.protectionFormData.description.trim(),
+      coverage_bullets: bullets,
+      price_per_day: price,
+      is_default: Boolean(this.protectionFormData.is_default),
+      is_popular: Boolean(this.protectionFormData.is_popular),
+      is_active: Boolean(this.protectionFormData.is_active)
+    };
+    if (this.protectionFormData.replacement_default_plan_id) {
+      payload.replacement_default_plan_id = this.protectionFormData.replacement_default_plan_id;
+    }
+
+    if (this.isEditingProtection() && this.editingProtectionId()) {
+      this.ownerService.updateProtectionPlan(this.editingProtectionId()!, payload).subscribe({
+        next: (res) => {
+          this.isSavingProtection.set(false);
+          this.closeProtectionModal();
+          this.loadProtectionPlans();
+          this.loadPricingAuditLogs();
+          this.showToast('success', res.message || 'Protection plan updated.');
+        },
+        error: (err) => {
+          this.isSavingProtection.set(false);
+          this.protectionFormError.set(err.error?.message || 'Failed to update protection plan.');
+        }
+      });
+    } else {
+      this.ownerService.createProtectionPlan(payload).subscribe({
+        next: (res) => {
+          this.isSavingProtection.set(false);
+          this.closeProtectionModal();
+          this.loadProtectionPlans();
+          this.loadPricingAuditLogs();
+          this.showToast('success', res.message || 'Protection plan created.');
+        },
+        error: (err) => {
+          this.isSavingProtection.set(false);
+          this.protectionFormError.set(err.error?.message || 'Failed to create protection plan.');
+        }
+      });
+    }
+  }
+
+  toggleProtectionPopular(plan: any): void {
+    this.ownerService.updateProtectionPlan(plan.id, { is_popular: !plan.is_popular }).subscribe({
+      next: (res) => {
+        this.loadProtectionPlans();
+        this.showToast('success', res.message || 'Popular badge updated.');
+      },
+      error: (err) => this.showToast('error', err.error?.message || 'Failed to update popular badge.')
+    });
+  }
+
+  toggleProtectionActive(plan: any): void {
+    if (plan.is_default && plan.is_active) {
+      this.openEditProtectionModal(plan, true);
+      return;
+    }
+    this.ownerService.updateProtectionPlan(plan.id, { is_active: !plan.is_active }).subscribe({
+      next: (res) => {
+        this.loadProtectionPlans();
+        this.loadPricingAuditLogs();
+        this.showToast('success', res.message || 'Protection plan status updated.');
+      },
+      error: (err) => this.showToast('error', err.error?.message || 'Failed to toggle protection plan status.')
+    });
+  }
+
+  onPlanDragStart(planId: string): void {
+    this.draggingPlanId.set(planId);
+  }
+
+  onPlanDrop(targetPlanId: string): void {
+    const draggedId = this.draggingPlanId();
+    this.draggingPlanId.set(null);
+    if (!draggedId || draggedId === targetPlanId) return;
+    const list = [...this.protectionPlans()];
+    const fromIdx = list.findIndex(p => p.id === draggedId);
+    const toIdx = list.findIndex(p => p.id === targetPlanId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    this.protectionPlans.set(list);
+    this.ownerService.reorderProtectionPlans(list.map(p => p.id)).subscribe({
+      next: () => this.showToast('success', 'Protection plan order saved.'),
+      error: () => this.loadProtectionPlans()
+    });
+  }
+
+  moveProtectionPlan(planId: string, delta: -1 | 1): void {
+    const list = [...this.protectionPlans()];
+    const idx = list.findIndex(p => p.id === planId);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= list.length) return;
+    [list[idx], list[target]] = [list[target], list[idx]];
+    this.protectionPlans.set(list);
+    this.ownerService.reorderProtectionPlans(list.map(p => p.id)).subscribe({
+      next: () => this.showToast('success', 'Protection plan order saved.'),
+      error: () => this.loadProtectionPlans()
+    });
+  }
+
+  onAddonDragStart(addonId: string): void {
+    this.draggingAddonId.set(addonId);
+  }
+
+  onAddonDrop(targetAddonId: string): void {
+    const draggedId = this.draggingAddonId();
+    this.draggingAddonId.set(null);
+    if (!draggedId || draggedId === targetAddonId) return;
+    const list = [...this.addons()];
+    const fromIdx = list.findIndex(a => a.id === draggedId);
+    const toIdx = list.findIndex(a => a.id === targetAddonId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    this.addons.set(list);
+    this.ownerService.reorderAddOns(list.map(a => a.id)).subscribe({
+      next: () => this.showToast('success', 'Add-on sort order updated.'),
+      error: () => this.loadAddOns()
+    });
+  }
+
+  moveAddon(addonId: string, delta: -1 | 1): void {
+    const list = [...this.addons()];
+    const idx = list.findIndex(a => a.id === addonId);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= list.length) return;
+    [list[idx], list[target]] = [list[target], list[idx]];
+    this.addons.set(list);
+    this.ownerService.reorderAddOns(list.map(a => a.id)).subscribe({
+      next: () => this.showToast('success', 'Add-on sort order updated.'),
+      error: () => this.loadAddOns()
     });
   }
 
@@ -2350,8 +2684,14 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     this.addonFormData = {
       item_name: '',
       category: 'outdoor',
+      pricing_type: 'per_day',
       daily_rental_rate: null as any,
+      max_quantity_per_booking: 5,
+      low_stock_threshold: 2,
+      applicable_vehicle_types_text: '',
+      short_description: '',
       description: '',
+      image_url: '',
       icon_name: '⛺',
       is_available: true
     };
@@ -2365,8 +2705,14 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     this.addonFormData = {
       item_name: addon.item_name || '',
       category: addon.category || 'outdoor',
+      pricing_type: addon.pricing_type === 'flat' ? 'flat' : 'per_day',
       daily_rental_rate: addon.daily_rental_rate,
+      max_quantity_per_booking: addon.max_quantity_per_booking || 5,
+      low_stock_threshold: addon.low_stock_threshold ?? 2,
+      applicable_vehicle_types_text: Array.isArray(addon.applicable_vehicle_types) ? addon.applicable_vehicle_types.join(', ') : '',
+      short_description: addon.short_description || '',
       description: addon.description || '',
+      image_url: addon.image_url || '',
       icon_name: addon.icon_name || '⛺',
       is_available: addon.is_available !== false
     };
@@ -2393,11 +2739,22 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     this.isSavingAddon.set(true);
     this.addonFormError.set(null);
 
+    const typesList = (this.addonFormData.applicable_vehicle_types_text || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+
     const payload = {
       item_name: this.addonFormData.item_name.trim(),
       category: this.addonFormData.category,
+      pricing_type: this.addonFormData.pricing_type || 'per_day',
       daily_rental_rate: Number(this.addonFormData.daily_rental_rate),
+      max_quantity_per_booking: Math.max(1, parseInt(String(this.addonFormData.max_quantity_per_booking || 5), 10) || 5),
+      low_stock_threshold: Math.max(0, parseInt(String(this.addonFormData.low_stock_threshold ?? 2), 10) || 0),
+      applicable_vehicle_types: typesList,
+      short_description: (this.addonFormData.short_description || '').trim(),
       description: this.addonFormData.description.trim(),
+      image_url: (this.addonFormData.image_url || '').trim() || null,
       icon_name: this.addonFormData.icon_name.trim() || '⛺',
       is_available: this.addonFormData.is_available
     };
@@ -2408,6 +2765,7 @@ export class OwnerComponent implements OnInit, AfterViewInit {
           this.isSavingAddon.set(false);
           this.closeAddonModal();
           this.loadAddOns();
+          this.loadPricingAuditLogs();
           this.showToast('success', res.message || 'Add-on updated successfully.');
         },
         error: (err) => {
@@ -2421,6 +2779,7 @@ export class OwnerComponent implements OnInit, AfterViewInit {
           this.isSavingAddon.set(false);
           this.closeAddonModal();
           this.loadAddOns();
+          this.loadPricingAuditLogs();
           this.showToast('success', res.message || 'New add-on added successfully.');
         },
         error: (err) => {
@@ -2431,11 +2790,87 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     }
   }
 
+  openStockModal(addon: any): void {
+    const map: Record<string, number> = {};
+    const existingStocks = Array.isArray(addon.branch_stocks) ? addon.branch_stocks : [];
+    for (const br of this.branches()) {
+      const matched = existingStocks.find((s: any) => s.branch_id === br.id);
+      map[br.id] = matched ? Number(matched.total_quantity) || 0 : 0;
+    }
+    this.stockEditingAddon.set(addon);
+    this.stockBranchValues.set(map);
+    this.stockFormError.set(null);
+    this.stockModalOpen.set(true);
+  }
+
+  closeStockModal(): void {
+    this.stockModalOpen.set(false);
+    this.stockEditingAddon.set(null);
+    this.stockFormError.set(null);
+  }
+
+  setBranchStockInput(branchId: string, val: any): void {
+    const qty = Math.max(0, Math.floor(Number(val) || 0));
+    this.stockBranchValues.update(prev => ({ ...prev, [branchId]: qty }));
+  }
+
+  getTotalHubStock(addon: any): number {
+    if (!addon) return 0;
+    if (addon.total_branch_stock !== undefined) return Number(addon.total_branch_stock) || 0;
+    if (Array.isArray(addon.branch_stocks)) {
+      return addon.branch_stocks.reduce((sum: number, s: any) => sum + (Number(s.total_quantity) || 0), 0);
+    }
+    return 0;
+  }
+
+  saveAllBranchStocks(): void {
+    const addon = this.stockEditingAddon();
+    if (!addon) return;
+    const values = this.stockBranchValues();
+    const branchList = this.branches();
+    if (branchList.length === 0) {
+      this.closeStockModal();
+      return;
+    }
+
+    this.isSavingStock.set(true);
+    this.stockFormError.set(null);
+    let pending = branchList.length;
+    let firstErr: string | null = null;
+
+    branchList.forEach(br => {
+      const qty = Math.max(0, Math.floor(Number(values[br.id]) || 0));
+      this.ownerService.updateAddOnStock(addon.id, br.id, qty).subscribe({
+        next: () => {
+          pending--;
+          if (pending === 0) {
+            this.isSavingStock.set(false);
+            if (!firstErr) {
+              this.closeStockModal();
+              this.loadAddOns();
+              this.loadPricingAuditLogs();
+              this.showToast('success', `Hub stock updated for "${addon.item_name}".`);
+            }
+          }
+        },
+        error: (err) => {
+          if (!firstErr) firstErr = err.error?.message || 'Failed to save hub stock.';
+          pending--;
+          if (pending === 0) {
+            this.isSavingStock.set(false);
+            this.stockFormError.set(firstErr);
+          }
+        }
+      });
+    });
+  }
+
   toggleAddonStatus(addon: any): void {
     const nextStatus = !addon.is_available;
     this.ownerService.toggleAddOnStatus(addon.id, nextStatus).subscribe({
       next: (res) => {
         this.loadAddOns();
+        this.loadPricingAuditLogs();
         this.showToast('success', res.message || `Add-on status changed to ${nextStatus ? 'Available' : 'Unavailable'}.`);
       },
       error: (err) => {
@@ -2444,17 +2879,28 @@ export class OwnerComponent implements OnInit, AfterViewInit {
     });
   }
 
+  requestDeleteAddon(addon: any): void {
+    this.confirmingDeleteAddonId.set(addon?.id || null);
+  }
+
+  cancelDeleteAddon(): void {
+    if (this.isDeletingAddonId()) return;
+    this.confirmingDeleteAddonId.set(null);
+  }
+
   deleteAddon(addon: any): void {
-    if (!confirm(`Are you sure you want to delete add-on "${addon.item_name}"?`)) {
-      return;
-    }
+    if (!addon?.id) return;
+    this.isDeletingAddonId.set(addon.id);
 
     this.ownerService.deleteAddOn(addon.id).subscribe({
       next: (res) => {
+        this.isDeletingAddonId.set(null);
+        this.confirmingDeleteAddonId.set(null);
         this.loadAddOns();
         this.showToast('success', res.message || 'Add-on deleted successfully.');
       },
       error: (err) => {
+        this.isDeletingAddonId.set(null);
         this.showToast('error', err.error?.message || 'Failed to delete add-on.');
       }
     });

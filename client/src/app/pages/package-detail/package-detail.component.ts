@@ -28,6 +28,8 @@ export class PackageDetailComponent implements OnInit {
   packageData = signal<PackageDetailData | null>(null);
   gearAddOnsList = signal<PackageGearAddOnItem[]>([]);
   isLoading = signal<boolean>(true);
+  loadError = signal<string>('');
+  activePackageId = signal<string>('');
   isDraftRestored = signal<boolean>(false);
   private isInitialized = false;
 
@@ -74,6 +76,9 @@ export class PackageDetailComponent implements OnInit {
   paymentMethod = signal<string>('upi');
   isSubmitting = signal<boolean>(false);
   bookingError = signal<string | null>(null);
+  mockPaymentsEnabled = signal<boolean>(false);
+  paymentMode = signal<'test' | 'live'>('test');
+  showSandboxBadge = computed(() => this.paymentMode() !== 'live' || this.mockPaymentsEnabled());
 
   // Step 5: Confirmed Boarding Pass
   bookingSuccess = signal<boolean>(false);
@@ -286,20 +291,36 @@ export class PackageDetailComponent implements OnInit {
 
     this.route.paramMap.subscribe(params => {
       const id = params.get('id') || '';
-      if (id) this.loadPackageDetails(id);
+      if (id) {
+        this.loadPackageDetails(id);
+      } else {
+        this.isLoading.set(false);
+        this.loadError.set('No road-trip package ID was provided in the link.');
+      }
     });
 
     this.packageService.getGearAddOns().subscribe({
       next: (gear) => this.gearAddOnsList.set(gear),
       error: () => {}
     });
+
+    this.paymentService.getPublicKey().subscribe({
+      next: (res) => {
+        this.mockPaymentsEnabled.set(Boolean(res?.mock_payments_enabled));
+        this.paymentMode.set(res?.mode || (res?.key_id?.startsWith('rzp_live_') && !res?.mock_payments_enabled ? 'live' : 'test'));
+      },
+      error: () => {}
+    });
   }
 
   loadPackageDetails(id: string): void {
+    this.activePackageId.set(id);
+    this.loadError.set('');
     this.isLoading.set(true);
     this.packageService.getPackageById(id).subscribe({
       next: (data) => {
         this.packageData.set(data);
+        this.loadError.set('');
         this.isLoading.set(false);
 
         if (data.media && data.media.length > 0) {
@@ -323,10 +344,23 @@ export class PackageDetailComponent implements OnInit {
         }
         this.isInitialized = true;
       },
-      error: () => {
+      error: (err) => {
         this.isLoading.set(false);
+        this.packageData.set(null);
+        this.loadError.set(
+          err?.status === 404
+            ? 'This curated road-trip package could not be found or has been archived.'
+            : (err?.error?.message || 'Unable to load road-trip details right now. Please try again.')
+        );
       }
     });
+  }
+
+  retryLoad(): void {
+    const id = this.activePackageId();
+    if (id) {
+      this.loadPackageDetails(id);
+    }
   }
 
   setActiveMedia(url: string): void {
@@ -469,38 +503,51 @@ export class PackageDetailComponent implements OnInit {
 
     const pkgTitle = this.packageData()?.title || 'Overland Expedition';
     const totalInr = this.grandTotal();
+    const gearArray = Object.keys(this.selectedGearQuantities()).map(id => ({
+      add_on_id: id,
+      quantity: this.selectedGearQuantities()[id]
+    }));
 
     try {
-      // 1. Create Razorpay Order on Backend
+      // 1. Create Authoritative Server-Computed Razorpay Order on Backend
       let orderId = '';
+      let serverAmountInr = totalInr;
       try {
         const orderRes = await firstValueFrom(
-          this.paymentService.createOrder(totalInr, 'package', {
+          this.paymentService.createOrder({
+            booking_type: 'package',
             package_id: this.packageData()?.id,
-            package_title: pkgTitle,
             slot_id: this.selectedSlotId(),
-            travelers: this.numTravelers()
+            origin_branch_id: this.selectedOriginBranchId(),
+            number_of_travelers: this.numTravelers(),
+            gear_add_ons: gearArray,
+            deposit_option: 'standard'
           })
         );
         if (orderRes && orderRes.order_id) {
           orderId = orderRes.order_id;
+          if (orderRes.amount) {
+            serverAmountInr = Math.round(orderRes.amount / 100);
+          }
         }
       } catch (err: any) {
-        console.warn('[DriveMate] Package order creation note:', err);
+        this.isSubmitting.set(false);
+        this.bookingError.set(err.error?.message || 'Unable to initialize payment order from server.');
+        return;
       }
 
       // 2. Launch Razorpay Standard Checkout Popup, or Instant Sandbox Simulator
       let paymentResponse: any;
       if (useSandbox) {
         paymentResponse = await this.paymentService.simulateTestPayment({
-          amount: totalInr,
+          amount: serverAmountInr,
           order_id: orderId || undefined,
           description: `Expedition: ${pkgTitle}`
         });
       } else {
         try {
           paymentResponse = await this.paymentService.launchRazorpayCheckout({
-            amount: totalInr,
+            amount: serverAmountInr,
             description: `Expedition: ${pkgTitle}`,
             order_id: orderId || undefined,
             prefill: {
@@ -526,18 +573,13 @@ export class PackageDetailComponent implements OnInit {
       }
 
       // 3. Confirm Expedition Booking in Database with verified Razorpay receipt
-      const gearArray = Object.keys(this.selectedGearQuantities()).map(id => ({
-        add_on_id: id,
-        quantity: this.selectedGearQuantities()[id]
-      }));
-
       const payload = {
         package_id: this.packageData()!.id,
         slot_id: this.selectedSlotId(),
         origin_branch_id: this.selectedOriginBranchId(),
         number_of_travelers: this.numTravelers(),
         gear_add_ons: gearArray,
-        security_deposit_amount: this.refundableDeposit(),
+        deposit_option: 'standard',
         driving_license: {
           license_number: this.drivingLicenseNumber(),
           issuing_state: this.drivingLicenseState(),

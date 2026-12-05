@@ -246,8 +246,8 @@ export class ForgotPasswordComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (newPass.length < 6) {
-      this.errorMessage.set('New password must be at least 6 characters long.');
+    if (newPass.length < 8) {
+      this.errorMessage.set('New password must be at least 8 characters long.');
       return;
     }
 

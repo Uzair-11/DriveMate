@@ -336,6 +336,11 @@
           required></textarea>
       </div>
 
+      <div *ngIf="assignError()" class="ux-inline-alert ux-error" role="alert">
+        <span>⚠️</span>
+        <span>{{ assignError() }}</span>
+      </div>
+
       <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
         <button type="button" class="btn btn-outline" (click)="isBufferModalOpen.set(false)" [disabled]="isSubmittingBuffer()">
           Cancel
@@ -419,6 +424,11 @@
           required>
       </div>
 
+      <div *ngIf="assignError()" class="ux-inline-alert ux-error" role="alert">
+        <span>⚠️</span>
+        <span>{{ assignError() }}</span>
+      </div>
+
       <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
         <button type="button" class="btn btn-outline" (click)="isAssignModalOpen.set(false)" [disabled]="isSubmittingAssign()">
           Cancel
@@ -486,6 +496,11 @@
           [(ngModel)]="handoverNotes"
           name="hNotes"
           placeholder="Customer inspected replacement car. Keys exchanged on highway shoulder."></textarea>
+      </div>
+
+      <div *ngIf="assignError()" class="ux-inline-alert ux-error" role="alert">
+        <span>⚠️</span>
+        <span>{{ assignError() }}</span>
       </div>
 
       <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
@@ -558,6 +573,11 @@
           name="cNotes"
           placeholder="Summary of phone call with customer detailing the refund calculation and payment reference."
           required></textarea>
+      </div>
+
+      <div *ngIf="assignError()" class="ux-inline-alert ux-error" role="alert">
+        <span>⚠️</span>
+        <span>{{ assignError() }}</span>
       </div>
 
       <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">

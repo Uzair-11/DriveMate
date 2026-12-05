@@ -182,8 +182,36 @@
         </button>
       </div>
 
+      <!-- Fleet Loading Skeleton -->
+      <div class="fleet-grid" *ngIf="isLoading()" aria-busy="true" aria-label="Loading self-drive vehicles">
+        <div class="ux-skeleton-block" style="height: 380px;" *ngFor="let i of [1,2,3]"></div>
+      </div>
+
+      <!-- Fleet Error State -->
+      <div *ngIf="!isLoading() && fleetError()" class="ux-state-card" role="alert">
+        <h3>Couldn't Load Fleet Vehicles</h3>
+        <p>{{ fleetError() }}</p>
+        <div class="d-flex justify-content-center gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm" (click)="retryFleet()">Retry Loading Fleet</button>
+          <a routerLink="/fleet" class="btn btn-outline btn-sm">Open Fleet Directory</a>
+        </div>
+      </div>
+
+      <!-- Fleet Empty Filter State -->
+      <div *ngIf="!isLoading() && !fleetError() && filteredFleet().length === 0" class="ux-state-card">
+        <h3>{{ selectedCategory() === 'all' ? 'No Vehicles Available Right Now' : 'No Vehicles in This Category' }}</h3>
+        <p *ngIf="selectedCategory() !== 'all'">Try viewing all vehicles or explore the full fleet with date availability.</p>
+        <p *ngIf="selectedCategory() === 'all'">Check live availability across all hubs in our full fleet directory.</p>
+        <div class="d-flex justify-content-center gap-2 mt-3">
+          <button *ngIf="selectedCategory() !== 'all'" type="button" class="btn btn-primary btn-sm" (click)="setCategory('all')">
+            Show All Vehicles
+          </button>
+          <a routerLink="/fleet" class="btn btn-outline btn-sm">Browse Full Fleet</a>
+        </div>
+      </div>
+
       <!-- Fleet Vehicle Cards Grid -->
-      <div class="fleet-grid">
+      <div class="fleet-grid" *ngIf="!isLoading() && !fleetError() && filteredFleet().length > 0">
         <div class="vehicle-card" *ngFor="let rig of filteredFleet(); trackBy: trackById">
           <!-- Vehicle Image Container -->
           <a [routerLink]="['/fleet', rig.id]" [queryParams]="{ pickupDate: pickupDate(), dropoffDate: returnDate(), hub: searchLocation() }" class="vehicle-image-wrapper d-block" style="text-decoration: none;">
@@ -274,8 +302,33 @@
         </p>
       </div>
 
+      <!-- Packages Loading Skeleton -->
+      <div class="routes-grid" *ngIf="isPackagesLoading()" aria-busy="true" aria-label="Loading curated road trips">
+        <div class="ux-skeleton-block" style="height: 360px;" *ngFor="let i of [1,2,3]"></div>
+      </div>
+
+      <!-- Packages Error State -->
+      <div *ngIf="!isPackagesLoading() && packagesError()" class="ux-state-card" role="alert">
+        <h3>Couldn't Load Curated Expeditions</h3>
+        <p>{{ packagesError() }}</p>
+        <div class="d-flex justify-content-center gap-2 mt-3">
+          <button type="button" class="btn btn-primary btn-sm" (click)="retryPackages()">Retry Loading Expeditions</button>
+          <a routerLink="/packages" class="btn btn-outline btn-sm">Go to Road Trips</a>
+        </div>
+      </div>
+
+      <!-- Packages Empty State -->
+      <div *ngIf="!isPackagesLoading() && !packagesError() && packages().length === 0" class="ux-state-card">
+        <h3>No Curated Road Trips Featured Yet</h3>
+        <p>Browse our full expeditions catalog or customize your own self-drive trip.</p>
+        <div class="d-flex justify-content-center gap-2 mt-3">
+          <a routerLink="/packages" class="btn btn-primary btn-sm">Browse Expeditions</a>
+          <a routerLink="/fleet" class="btn btn-outline btn-sm">Explore Self-Drive Fleet</a>
+        </div>
+      </div>
+
       <!-- Packages Grid from MongoDB -->
-      <div class="routes-grid">
+      <div class="routes-grid" *ngIf="!isPackagesLoading() && !packagesError() && packages().length > 0">
         <div class="route-card" *ngFor="let pkg of packages(); trackBy: trackById">
           <div class="route-image-container">
             <img [src]="pkg.cover_image_url || '/images/placeholder-expedition.svg'" [alt]="pkg.title" class="route-image" loading="lazy" decoding="async" width="400" height="250">

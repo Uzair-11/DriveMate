@@ -36,6 +36,9 @@ export class HomeComponent implements OnInit {
   branches = signal<any[]>([]);
   hubs = signal<HubLocation[]>([]);
   isLoading = signal<boolean>(true);
+  isPackagesLoading = signal<boolean>(true);
+  fleetError = signal<string>('');
+  packagesError = signal<string>('');
 
   // Interactive Filter States
   selectedCategory = signal<string>('all');
@@ -178,29 +181,8 @@ export class HomeComponent implements OnInit {
   }
 
   loadDatabaseData(): void {
-    this.isLoading.set(true);
-
-    // 1. Fetch Fleet from MongoDB
-    this.fleetService.getFleet().subscribe({
-      next: (vehicles) => {
-        this.fleet.set(vehicles);
-        if (vehicles.length > 0 && !this.calcVehicleId()) {
-          this.calcVehicleId.set(vehicles[0].id);
-        }
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.isLoading.set(false);
-      }
-    });
-
-    // 2. Fetch Curated Road-Trip Packages from MongoDB
-    this.packageService.getPackages().subscribe({
-      next: (pkgs) => {
-        this.packages.set(pkgs);
-      },
-      error: () => {}
-    });
+    this.retryFleet();
+    this.retryPackages();
 
     // 3. Fetch Branches from MongoDB
     this.packageService.getBranches().subscribe({
@@ -225,24 +207,59 @@ export class HomeComponent implements OnInit {
     });
   }
 
+  retryFleet(): void {
+    this.isLoading.set(true);
+    this.fleetError.set('');
+    this.fleetService.getFleet().subscribe({
+      next: (vehicles) => {
+        this.fleet.set(vehicles);
+        if (vehicles.length > 0 && !this.calcVehicleId()) {
+          this.calcVehicleId.set(vehicles[0].id);
+        }
+        this.isLoading.set(false);
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        this.fleetError.set(
+          err?.error?.message || 'Unable to load the self-drive fleet right now. Please try again.'
+        );
+      }
+    });
+  }
+
+  retryPackages(): void {
+    this.isPackagesLoading.set(true);
+    this.packagesError.set('');
+    this.packageService.getPackages().subscribe({
+      next: (pkgs) => {
+        this.packages.set(pkgs);
+        this.isPackagesLoading.set(false);
+      },
+      error: (err) => {
+        this.isPackagesLoading.set(false);
+        this.packagesError.set(
+          err?.error?.message || 'Unable to load curated road-trip packages right now. Please try again.'
+        );
+      }
+    });
+  }
+
   setCategory(category: string): void {
     this.selectedCategory.set(category);
   }
 
   executeSearch(): void {
     this.isSearching.set(true);
-    const targetVehicle = this.fleet()[0];
-    const vId = targetVehicle ? targetVehicle.id : 'cb30ff30-0b30-44be-82b0-6c76ecd1552f';
-    
+
     setTimeout(() => {
       this.isSearching.set(false);
-      this.router.navigate(['/fleet', vId], {
+      this.router.navigate(['/fleet'], {
         queryParams: {
+          hub: this.searchLocation() || 'all',
           pickupDate: this.pickupDate(),
           dropoffDate: this.returnDate(),
           pickupTime: this.pickupTime(),
-          dropoffTime: this.returnTime(),
-          pickupHub: this.searchLocation() || 'a2166e77-40cd-4759-84ab-d3db769136ea'
+          dropoffTime: this.returnTime()
         }
       });
     }, 300);

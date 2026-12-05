@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const {
   User,
   Branch,
@@ -5,8 +6,21 @@ const {
   Package,
   PackageDepartureSlot,
   Vehicle,
-  VehicleModel
+  VehicleModel,
+  VehicleInspection
 } = require('../models');
+const { signVehicleComplianceDocs } = require('../config/imagekit');
+const { releaseBookingAddOnStock } = require('../services/addon-inventory.service');
+const { getInspectionFactory } = require('../patterns/inspection.factory');
+const {
+  BookingStateContext,
+  IllegalBookingStateTransitionError
+} = require('../patterns/booking.state');
+
+const IMMUTABLE_BOOKING_FIELDS = ['origin_branch_id', 'pickup_hub', 'pickupHub', 'drop_branch_id', 'drop_hub', 'dropHub', 'drop_hub_id', 'dropHubId', 'return_branch_id', 'assigned_vehicle_id'];
+function hasImmutableBookingMutation(body = {}) {
+  return IMMUTABLE_BOOKING_FIELDS.some(field => Object.prototype.hasOwnProperty.call(body, field));
+}
 
 /**
  * 1. GET /api/staff/hub - Get current staff member's assigned transit hub
@@ -147,7 +161,7 @@ exports.getStaffBookings = async (req, res) => {
       if (veh) {
         const mod = models.find(m => m.id === veh.model_id) || null;
         enrichedVeh = {
-          ...veh,
+          ...signVehicleComplianceDocs(veh),
           model: mod ? { brand_name: mod.brand_name, model_name: mod.model_name } : null
         };
       }
@@ -193,6 +207,13 @@ exports.dispatchStaffBooking = async (req, res) => {
       operator_notes
     } = req.body;
 
+    if (hasImmutableBookingMutation(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Booking hub and assigned vehicle cannot be modified during dispatch.'
+      });
+    }
+
     const booking = await PackageBooking.findOne({ id });
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found.' });
@@ -215,59 +236,49 @@ exports.dispatchStaffBooking = async (req, res) => {
       }
     }
 
-    // Requirement 7: Preserve booking status transitions and validation
-    if (booking.booking_status !== 'confirmed') {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot dispatch booking with status "${booking.booking_status}". Only confirmed bookings can be dispatched.`
-      });
-    }
-
-    if (dispatch_odometer === undefined || isNaN(Number(dispatch_odometer)) || Number(dispatch_odometer) < 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Valid non-negative dispatch odometer reading is required.'
-      });
-    }
-
-    if (
-      dispatch_fuel_percentage === undefined ||
-      isNaN(Number(dispatch_fuel_percentage)) ||
-      Number(dispatch_fuel_percentage) < 0 ||
-      Number(dispatch_fuel_percentage) > 100
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Valid dispatch fuel percentage between 0 and 100 is required.'
-      });
+    // Requirement 7: Enforce legal booking transitions via State Pattern (without mutating yet)
+    const stateCtx = new BookingStateContext(booking);
+    if (stateCtx.getStateName() !== 'confirmed') {
+      stateCtx.dispatch();
     }
 
     let vehicle = null;
     if (booking.assigned_vehicle_id) {
       vehicle = await Vehicle.findOne({ id: booking.assigned_vehicle_id });
-      if (vehicle && vehicle.current_odometer_reading > Number(dispatch_odometer)) {
-        return res.status(400).json({
-          success: false,
-          message: `Dispatch odometer (${dispatch_odometer} km) cannot be less than vehicle's current odometer (${vehicle.current_odometer_reading} km).`
-        });
-      }
     }
 
-    booking.booking_status = 'in_progress';
-    booking.dispatch_at = new Date();
-    booking.dispatch_odometer = Number(dispatch_odometer);
-    booking.dispatch_fuel_percentage = Number(dispatch_fuel_percentage);
-    if (dispatch_remarks) booking.dispatch_remarks = dispatch_remarks.trim();
-    if (operator_notes) booking.operator_notes = operator_notes.trim();
+    // Creational Pattern (Factory Method): polymorphic PreRentalInspection validation & prep
+    const inspectionFactory = getInspectionFactory('pre_rental');
+    const audit = inspectionFactory.executeInspectionAudit(
+      {
+        dispatch_odometer,
+        dispatch_fuel_percentage,
+        dispatch_remarks,
+        operator_notes
+      },
+      { booking, vehicle, staffUserId: req.user?.id }
+    );
+
+    stateCtx.dispatch();
+    Object.assign(booking, audit.bookingFields);
 
     if (vehicle) {
-      vehicle.operational_status = 'rented';
-      vehicle.current_odometer_reading = Number(dispatch_odometer);
-      vehicle.fuel_level_percentage = Number(dispatch_fuel_percentage);
+      Object.assign(vehicle, audit.vehicleFields);
       await vehicle.save();
     }
 
     await booking.save();
+
+    if (
+      audit.inspectionRecord &&
+      mongoose.connection?.readyState === 1 &&
+      VehicleInspection &&
+      typeof VehicleInspection.create === 'function'
+    ) {
+      await VehicleInspection.create(audit.inspectionRecord).catch(err => {
+        console.warn('[StaffController] Non-blocking pre-rental VehicleInspection log skipped:', err.message);
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -275,6 +286,12 @@ exports.dispatchStaffBooking = async (req, res) => {
       booking
     });
   } catch (error) {
+    if (error instanceof IllegalBookingStateTransitionError || error?.statusCode === 400) {
+      return res.status(error.statusCode || 400).json({
+        success: false,
+        message: error.message
+      });
+    }
     console.error('[StaffController] dispatchStaffBooking error:', error);
     return res.status(500).json({
       success: false,
@@ -300,6 +317,13 @@ exports.returnStaffBooking = async (req, res) => {
       operator_notes
     } = req.body;
 
+    if (hasImmutableBookingMutation(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Booking hub and assigned vehicle cannot be modified during return check-in.'
+      });
+    }
+
     const booking = await PackageBooking.findOne({ id });
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found.' });
@@ -322,65 +346,51 @@ exports.returnStaffBooking = async (req, res) => {
       }
     }
 
-    // Requirement 7: Preserve booking status transitions and validation
-    if (booking.booking_status !== 'in_progress') {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot check in booking with status "${booking.booking_status}". Only in-progress bookings can be returned.`
-      });
+    // Requirement 7: Enforce legal booking transitions via State Pattern (without mutating yet)
+    const stateCtx = new BookingStateContext(booking);
+    if (stateCtx.getStateName() !== 'in_progress') {
+      stateCtx.completeReturn();
     }
 
-    if (return_odometer === undefined || isNaN(Number(return_odometer)) || Number(return_odometer) < 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Valid non-negative return odometer reading is required.'
-      });
-    }
+    // Creational Pattern (Factory Method): polymorphic PostRentalInspection validation & prep
+    const inspectionFactory = getInspectionFactory('post_rental');
+    const audit = inspectionFactory.executeInspectionAudit(
+      {
+        return_odometer,
+        return_fuel_percentage,
+        return_remarks,
+        vehicle_operational_status,
+        operator_notes
+      },
+      { booking, staffUserId: req.user?.id }
+    );
 
-    if (booking.dispatch_odometer != null && Number(return_odometer) < booking.dispatch_odometer) {
-      return res.status(400).json({
-        success: false,
-        message: `Return odometer (${return_odometer} km) cannot be less than dispatch odometer (${booking.dispatch_odometer} km).`
-      });
-    }
-
-    if (
-      return_fuel_percentage === undefined ||
-      isNaN(Number(return_fuel_percentage)) ||
-      Number(return_fuel_percentage) < 0 ||
-      Number(return_fuel_percentage) > 100
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Valid return fuel percentage between 0 and 100 is required.'
-      });
-    }
-
-    const targetStatus = ['available', 'inspection', 'maintenance'].includes(vehicle_operational_status)
-      ? vehicle_operational_status
-      : 'available';
-
-    booking.booking_status = 'completed';
-    booking.returned_at = new Date();
-    booking.return_odometer = Number(return_odometer);
-    booking.return_fuel_percentage = Number(return_fuel_percentage);
-    if (return_remarks) booking.return_remarks = return_remarks.trim();
-    if (operator_notes) booking.operator_notes = operator_notes.trim();
+    const targetStatus = audit.vehicleFields.operational_status;
+    stateCtx.completeReturn();
+    Object.assign(booking, audit.bookingFields);
 
     if (booking.assigned_vehicle_id) {
       await Vehicle.findOneAndUpdate(
         { id: booking.assigned_vehicle_id },
         {
-          $set: {
-            operational_status: targetStatus,
-            current_odometer_reading: Number(return_odometer),
-            fuel_level_percentage: Number(return_fuel_percentage)
-          }
+          $set: audit.vehicleFields
         }
       );
     }
 
     await booking.save();
+    await releaseBookingAddOnStock(booking.id);
+
+    if (
+      audit.inspectionRecord &&
+      mongoose.connection?.readyState === 1 &&
+      VehicleInspection &&
+      typeof VehicleInspection.create === 'function'
+    ) {
+      await VehicleInspection.create(audit.inspectionRecord).catch(err => {
+        console.warn('[StaffController] Non-blocking post-rental VehicleInspection log skipped:', err.message);
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -388,6 +398,12 @@ exports.returnStaffBooking = async (req, res) => {
       booking
     });
   } catch (error) {
+    if (error instanceof IllegalBookingStateTransitionError || error?.statusCode === 400) {
+      return res.status(error.statusCode || 400).json({
+        success: false,
+        message: error.message
+      });
+    }
     console.error('[StaffController] returnStaffBooking error:', error);
     return res.status(500).json({
       success: false,

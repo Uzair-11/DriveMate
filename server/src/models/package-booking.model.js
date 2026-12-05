@@ -39,6 +39,35 @@ const packageBookingSchema = new mongoose.Schema({
     type: String,
     ref: 'Branch',
     required: [true, 'Origin Branch ID is required'],
+    immutable: true,
+    index: true
+  },
+  drop_branch_id: {
+    type: String,
+    ref: 'Branch',
+    immutable: true,
+    default: null,
+    index: true
+  },
+  delivery_city: {
+    type: String,
+    trim: true,
+    default: null
+  },
+  delivery_pincode: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  delivery_address: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  legacy_hub_status: {
+    type: String,
+    enum: ['verified', 'backfilled', 'legacy'],
+    default: 'verified',
     index: true
   },
   assigned_vehicle_id: {
@@ -84,7 +113,8 @@ const packageBookingSchema = new mongoose.Schema({
       'in_progress',
       'completed',
       'cancelled',
-      'no_show'
+      'no_show',
+      'pending_reconciliation'
     ],
     default: 'pending',
     index: true
@@ -92,7 +122,8 @@ const packageBookingSchema = new mongoose.Schema({
   payment_id: {
     type: String,
     trim: true,
-    default: null
+    default: null,
+    set: (v) => (typeof v === 'string' && v.trim() ? v.trim() : null)
   },
   razorpay_order_id: {
     type: String,
@@ -110,6 +141,38 @@ const packageBookingSchema = new mongoose.Schema({
     index: true
   },
   special_requests: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  co_driver_name: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  co_driver_phone: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  delivery_fee: {
+    type: Number,
+    min: 0,
+    default: 0
+  },
+  actual_hours: {
+    type: Number,
+    default: null
+  },
+  billable_days: {
+    type: Number,
+    default: null
+  },
+  grace_minutes: {
+    type: Number,
+    default: null
+  },
+  billing_reason: {
     type: String,
     trim: true,
     default: ''
@@ -215,6 +278,31 @@ const packageBookingSchema = new mongoose.Schema({
       return ret;
     }
   }
+});
+
+packageBookingSchema.index(
+  { payment_id: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      payment_id: { $type: 'string', $gt: '' }
+    }
+  }
+);
+
+packageBookingSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], function enforceImmutablePickupHub(next) {
+  const update = this.getUpdate() || {};
+  const setObj = update.$set || {};
+  const hasOriginBranchUpdate =
+    Object.prototype.hasOwnProperty.call(update, 'origin_branch_id') ||
+    Object.prototype.hasOwnProperty.call(setObj, 'origin_branch_id');
+
+  if (hasOriginBranchUpdate) {
+    const err = new Error('Pick-up hub (origin_branch_id) is immutable once a booking is created.');
+    err.statusCode = 400;
+    return next(err);
+  }
+  return next();
 });
 
 module.exports = mongoose.model('PackageBooking', packageBookingSchema, 'package_bookings');

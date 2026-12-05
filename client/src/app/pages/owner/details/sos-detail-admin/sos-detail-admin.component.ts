@@ -43,6 +43,7 @@ export class SosDetailAdminComponent implements OnInit {
   employeePhone = signal<string>('');
   etaMinutes = signal<number>(45);
   isSubmittingAssign = signal<boolean>(false);
+  assignError = signal<string | null>(null);
 
   // Modal 3: Vehicle Handover & Broken Vehicle Recovery
   isHandoverModalOpen = signal<boolean>(false);
@@ -155,12 +156,13 @@ export class SosDetailAdminComponent implements OnInit {
   confirmAssignReplacement(): void {
     const d = this.dispatch();
     if (!d) return;
+    this.assignError.set(null);
     if (!this.selectedVehicleId()) {
-      alert('Please select an available replacement vehicle from the fleet inventory.');
+      this.assignError.set('Please select an available replacement vehicle from the fleet inventory.');
       return;
     }
     if (!this.employeeName().trim()) {
-      alert('Please provide the employee or patrol driver name.');
+      this.assignError.set('Please provide the employee or patrol driver name.');
       return;
     }
 

@@ -18,7 +18,7 @@ const vehicleSchema = new mongoose.Schema({
   branch_id: {
     type: String,
     ref: 'Branch',
-    default: null,
+    required: [true, 'Assigned Indian Hub / Base Yard (branch_id) is required'],
     index: true
   },
   license_plate_number: {
@@ -68,6 +68,10 @@ const vehicleSchema = new mongoose.Schema({
     ],
     default: 'available',
     index: true
+  },
+  booking_lock_expires_at: {
+    type: Date,
+    default: null
   },
   current_yard_location: {
     type: String,

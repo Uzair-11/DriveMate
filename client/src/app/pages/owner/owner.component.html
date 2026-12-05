@@ -103,9 +103,9 @@
           class="owner-tab-btn"
           [class.active]="activeTab() === 'addons'"
           (click)="switchTab('addons')">
-          <span class="tab-icon">⛺</span>
-          <span class="tab-label">Add-ons &amp; Gear</span>
-          <span class="tab-count-badge">{{ addons().length }}</span>
+          <span class="tab-icon">🛡️</span>
+          <span class="tab-label">Protection &amp; Add-ons</span>
+          <span class="tab-count-badge">{{ protectionPlans().length + addons().length }}</span>
         </button>
 
         <button
@@ -984,13 +984,123 @@
       </div>
     </div>
 
-    <!-- TAB: ADD-ONS & EXPEDITION GEAR CATALOG -->
+    <!-- TAB: PROTECTION PLANS & ADD-ONS CATALOG -->
     <div *ngIf="activeTab() === 'addons'" class="tab-pane animate-fade-in">
-      <div class="dashboard-panel">
+      <!-- GLOBAL BILLING GRACE PERIOD SETTING -->
+      <div class="dashboard-panel mb-4">
         <div class="panel-header">
           <div>
-            <h3>⛺ Curated Booking Add-ons &amp; Gear Catalog</h3>
-            <p class="panel-sub">Manage expedition gear, rooftop tents, camping equipment, and safety add-ons dynamically available during customer booking.</p>
+            <h3>⏱️ Rental Billing Grace Period</h3>
+            <p class="panel-sub">Return overrun up to this threshold is waived before charging an extra rental day (default 60 minutes).</p>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <label for="billingGraceInput" class="fw-semibold small mb-0">Grace Period (mins):</label>
+            <input
+              id="billingGraceInput"
+              type="number"
+              min="0"
+              max="360"
+              class="modal-form-input"
+              style="width: 110px;"
+              [ngModel]="billingGraceMinutes()"
+              (ngModelChange)="billingGraceMinutes.set($event)"
+              name="billingGraceMinutes">
+            <button type="button" class="btn btn-primary btn-sm" (click)="saveBillingGraceMinutes()" [disabled]="isSavingBillingGrace()">
+              {{ isSavingBillingGrace() ? 'Saving...' : 'Save Grace Rule' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION A: DYNAMIC PROTECTION PLANS -->
+      <div class="dashboard-panel mb-4">
+        <div class="panel-header">
+          <div>
+            <h3>🛡️ Protection Plans &amp; Coverage Tiers</h3>
+            <p class="panel-sub">Configure default and optional coverage tiers. Historical bookings preserve their price snapshots.</p>
+          </div>
+          <button class="btn btn-primary" (click)="openCreateProtectionModal()">
+            <span>+</span> Add Protection Plan
+          </button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th style="width: 78px;">Order</th>
+                <th>Plan Name &amp; Coverage</th>
+                <th>Rate / Day</th>
+                <th>Badges</th>
+                <th>Status</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="let plan of protectionPlans(); let idx = index; trackBy: trackById"
+                draggable="true"
+                (dragstart)="onPlanDragStart(plan.id)"
+                (dragover)="$event.preventDefault()"
+                (drop)="onPlanDrop(plan.id)">
+                <td>
+                  <div class="reorder-controls">
+                    <span class="drag-handle" title="Drag row to reorder">⋮⋮</span>
+                    <button type="button" class="btn-order-step" [disabled]="idx === 0" (click)="moveProtectionPlan(plan.id, -1)" title="Move Up">↑</button>
+                    <button type="button" class="btn-order-step" [disabled]="idx === protectionPlans().length - 1" (click)="moveProtectionPlan(plan.id, 1)" title="Move Down">↓</button>
+                  </div>
+                </td>
+                <td>
+                  <strong>{{ plan.name }}</strong>
+                  <p class="addon-item-desc">{{ plan.description || 'No description provided' }}</p>
+                </td>
+                <td>
+                  <strong class="text-green font-mono-style">{{ plan.price_per_day > 0 ? '₹' + (plan.price_per_day | number) + '/day' : '₹0 (Included)' }}</strong>
+                </td>
+                <td>
+                  <div class="d-flex flex-wrap gap-1 align-items-center">
+                    <span *ngIf="plan.is_default" class="badge badge-info">DEFAULT</span>
+                    <button
+                      type="button"
+                      class="badge btn-status-toggle"
+                      [class.badge-warning]="plan.is_popular"
+                      [class.badge-secondary]="!plan.is_popular"
+                      (click)="toggleProtectionPopular(plan)">
+                      {{ plan.is_popular ? '★ POPULAR' : '☆ Mark Popular' }}
+                    </button>
+                  </div>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="badge btn-status-toggle"
+                    [class.badge-success]="plan.is_active"
+                    [class.badge-secondary]="!plan.is_active"
+                    (click)="toggleProtectionActive(plan)">
+                    {{ plan.is_active ? '● ACTIVE' : '○ INACTIVE' }}
+                  </button>
+                </td>
+                <td class="text-right">
+                  <button class="btn-action-icon btn-edit" (click)="openEditProtectionModal(plan)">
+                    ✏️ Edit
+                  </button>
+                </td>
+              </tr>
+
+              <tr *ngIf="protectionPlans().length === 0">
+                <td colspan="6" class="text-center py-4 text-muted">No protection plans configured yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SECTION B: ADD-ONS & PER-HUB INVENTORY -->
+      <div class="dashboard-panel mb-4">
+        <div class="panel-header">
+          <div>
+            <h3>⛺ Booking Add-ons &amp; Per-Hub Gear Stock</h3>
+            <p class="panel-sub">Manage pricing (per-day or flat), booking quantity caps, reorder priority, and live hub stock.</p>
           </div>
           <button class="btn btn-primary" (click)="openCreateAddonModal()">
             <span>+</span> Add New Add-on
@@ -1071,23 +1181,39 @@
           <table class="owner-table">
             <thead>
               <tr>
+                <th style="width: 78px;">Order</th>
                 <th>Add-on &amp; Specifications</th>
                 <th>Category</th>
-                <th>Daily Rental Rate</th>
+                <th>Pricing &amp; Cap</th>
+                <th>Hub Stock</th>
                 <th>Availability</th>
-                <th>Usage &amp; Demand</th>
-                <th>Revenue Generated</th>
+                <th>Revenue / Bookings</th>
                 <th class="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let item of filteredAddons(); trackBy: trackById">
+              <tr
+                *ngFor="let item of filteredAddons(); let idx = index; trackBy: trackById"
+                draggable="true"
+                (dragstart)="onAddonDragStart(item.id)"
+                (dragover)="$event.preventDefault()"
+                (drop)="onAddonDrop(item.id)">
+                <td>
+                  <div class="reorder-controls">
+                    <span class="drag-handle" title="Drag row to reorder">⋮⋮</span>
+                    <button type="button" class="btn-order-step" [disabled]="idx === 0" (click)="moveAddon(item.id, -1)" title="Move Up">↑</button>
+                    <button type="button" class="btn-order-step" [disabled]="idx === addons().length - 1" (click)="moveAddon(item.id, 1)" title="Move Down">↓</button>
+                  </div>
+                </td>
                 <td>
                   <div class="addon-cell-wrap">
                     <span class="addon-cell-icon">{{ item.icon_name || '⛺' }}</span>
                     <div class="addon-cell-text">
                       <strong class="addon-item-name">{{ item.item_name }}</strong>
                       <p class="addon-item-desc">{{ item.description || 'No description provided' }}</p>
+                      <small class="text-muted" *ngIf="item.applicable_vehicle_types?.length">
+                        Types: {{ item.applicable_vehicle_types.join(', ') }}
+                      </small>
                     </div>
                   </div>
                 </td>
@@ -1099,8 +1225,18 @@
                 <td>
                   <div class="addon-rate-cell">
                     <strong class="text-green font-mono-style">₹{{ item.daily_rental_rate | number }}</strong>
-                    <span class="text-muted small"> / day</span>
+                    <span class="text-muted small">{{ item.pricing_type === 'flat' ? ' flat / booking' : ' / day' }}</span>
                   </div>
+                  <small class="text-muted d-block">Max {{ item.max_quantity_per_booking || 5 }} / booking</small>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="btn-stock-pill"
+                    (click)="openStockModal(item)"
+                    title="Edit per-hub stock quantities">
+                    📦 {{ getTotalHubStock(item) }} units ({{ item.branch_stocks?.length || 0 }} hubs)
+                  </button>
                 </td>
                 <td>
                   <button
@@ -1110,38 +1246,61 @@
                     [class.badge-secondary]="!item.is_available"
                     (click)="toggleAddonStatus(item)"
                     title="Click to toggle customer booking availability">
-                    {{ item.is_available ? '● AVAILABLE' : '○ HIDDEN' }}
+                    {{ item.is_available ? '● ACTIVE' : '○ INACTIVE' }}
                   </button>
                 </td>
                 <td>
-                  <div class="addon-usage-cell">
-                    <span class="addon-usage-count">{{ item.times_booked || 0 }}</span>
-                    <span class="text-muted small"> bookings ({{ item.total_units_rented || 0 }} units)</span>
-                  </div>
-                </td>
-                <td>
-                  <strong class="text-ochre font-mono-style">₹{{ (item.total_revenue_generated || 0) | number }}</strong>
+                  <strong class="text-ochre font-mono-style d-block">₹{{ (item.total_revenue_generated || 0) | number }}</strong>
+                  <span class="text-muted small">{{ item.times_booked || 0 }} bookings ({{ item.total_units_rented || 0 }} units)</span>
                 </td>
                 <td class="text-right">
                   <div class="fleet-actions-row justify-content-end">
                     <button
+                      class="btn-action-icon"
+                      title="Edit Per-Hub Stock"
+                      (click)="openStockModal(item)">
+                      📦 Stock
+                    </button>
+                    <button
+                      type="button"
                       class="btn-action-icon btn-edit"
                       title="Edit Add-on Details"
                       (click)="openEditAddonModal(item)">
                       ✏️ Edit
                     </button>
-                    <button
-                      class="btn-action-icon btn-delete"
-                      title="Delete Add-on"
-                      (click)="deleteAddon(item)">
-                      🗑️
-                    </button>
+                    <ng-container *ngIf="confirmingDeleteAddonId() !== item.id; else confirmAddonDeleteTpl">
+                      <button
+                        type="button"
+                        class="btn-action-icon btn-delete"
+                        title="Archive or Delete Add-on"
+                        (click)="requestDeleteAddon(item)">
+                        🗑️
+                      </button>
+                    </ng-container>
+                    <ng-template #confirmAddonDeleteTpl>
+                      <button
+                        type="button"
+                        class="btn-action-icon btn-delete"
+                        [disabled]="isDeletingAddonId() === item.id"
+                        [title]="'Confirm deleting ' + item.item_name"
+                        (click)="deleteAddon(item)">
+                        {{ isDeletingAddonId() === item.id ? 'Deleting…' : 'Confirm Delete' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-action-icon btn-edit"
+                        [disabled]="isDeletingAddonId() === item.id"
+                        title="Cancel delete"
+                        (click)="cancelDeleteAddon()">
+                        Cancel
+                      </button>
+                    </ng-template>
                   </div>
                 </td>
               </tr>
 
               <tr *ngIf="filteredAddons().length === 0">
-                <td colspan="7" class="text-center py-5">
+                <td colspan="8" class="text-center py-5">
                   <div class="empty-fleet-state">
                     <span>⛺</span>
                     <p class="text-muted mb-2">No add-on equipment found matching your criteria.</p>
@@ -1154,6 +1313,48 @@
             </tbody>
           </table>
         </div>
+      </div>
+
+      <!-- SECTION C: PRICING & STOCK AUDIT LOG -->
+      <div class="dashboard-panel">
+        <div class="panel-header">
+          <div>
+            <h3>📜 Price &amp; Inventory Audit Log</h3>
+            <p class="panel-sub">Immutable record of protection plan and add-on price or hub stock modifications.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" (click)="loadPricingAuditLogs()">↻ Refresh Log</button>
+        </div>
+
+        <div class="table-responsive" *ngIf="pricingAuditLogs().length > 0">
+          <table class="owner-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Changed By</th>
+                <th>Entity &amp; Field</th>
+                <th>Old Value &rarr; New Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let log of pricingAuditLogs() | slice:0:15; trackBy: trackById">
+                <td class="text-muted small">{{ log.changed_at | date:'short' }}</td>
+                <td>
+                  <strong>{{ log.changed_by_email || 'System' }}</strong>
+                  <span class="text-muted small d-block">{{ log.changed_by_role | uppercase }}</span>
+                </td>
+                <td>
+                  <span class="badge badge-secondary">{{ log.entity_type }}</span>
+                  <strong class="ms-1">{{ log.field_changed }}</strong>
+                  <small class="text-muted d-block" *ngIf="log.branch_id">Hub: {{ log.branch_id }}</small>
+                </td>
+                <td class="font-mono-style small">
+                  <span class="text-muted">{{ log.old_value }}</span> &rarr; <strong class="text-green">{{ log.new_value }}</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p *ngIf="pricingAuditLogs().length === 0" class="text-muted small mb-0">No price or stock modifications logged yet.</p>
       </div>
     </div>
 
@@ -1938,6 +2139,20 @@
               </select>
             </div>
 
+            <div class="form-group-modal full-width" *ngIf="isEditingVehicle() && originalVehicleBranchId() && vehicleFormData.branch_id !== originalVehicleBranchId()">
+              <label class="modal-form-label">
+                Base Hub Transfer Reason <span class="required-star">*</span>
+              </label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [ngModel]="vehicleTransferReason()"
+                (ngModelChange)="vehicleTransferReason.set($event)"
+                name="vehicleTransferReason"
+                placeholder="Reason for relocating unit to another Base Hub (logged in audit trail)"
+                required>
+            </div>
+
             <!-- License Plate Number -->
             <div class="form-group-modal">
               <label class="modal-form-label">
@@ -2615,6 +2830,47 @@
                 [(ngModel)]="branchFormData.contact_email"
                 name="contact_email"
                 placeholder="hub.pune@drivemate.in">
+            </div>
+
+            <!-- 10. Yard Open / Close Hours -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Yard Opens (IST 24h)</label>
+              <input
+                type="time"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.open_time"
+                name="open_time">
+            </div>
+
+            <div class="form-group-modal">
+              <label class="modal-form-label">Yard Closes (IST 24h)</label>
+              <input
+                type="time"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.close_time"
+                name="close_time">
+            </div>
+
+            <!-- 11. Doorstep Delivery Fee & Maps URL -->
+            <div class="form-group-modal">
+              <label class="modal-form-label">Flat Doorstep Delivery Fee (₹)</label>
+              <input
+                type="number"
+                min="0"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.delivery_fee"
+                name="delivery_fee"
+                placeholder="0">
+            </div>
+
+            <div class="form-group-modal">
+              <label class="modal-form-label">Google Maps Link (optional)</label>
+              <input
+                type="url"
+                class="modal-form-input"
+                [(ngModel)]="branchFormData.maps_url"
+                name="maps_url"
+                placeholder="https://maps.google.com/?q=...">
             </div>
           </div>
 
@@ -3497,7 +3753,7 @@
             <input
               type="text"
               class="form-control"
-              placeholder="Minimum 6 characters"
+              placeholder="Minimum 8 characters"
               [(ngModel)]="userFormData.password"
               name="createUserPassword"
               required>
@@ -4402,7 +4658,20 @@
             </div>
 
             <div class="form-group">
-              <label class="modal-form-label">Daily Rental Rate (₹/day) *</label>
+              <label class="modal-form-label">Pricing Model *</label>
+              <select
+                class="modal-form-select"
+                [(ngModel)]="addonFormData.pricing_type"
+                name="pricing_type">
+                <option value="per_day">Per Day (rate &times; days &times; qty)</option>
+                <option value="flat">Flat per Booking (rate &times; qty)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-form-grid mb-3">
+            <div class="form-group">
+              <label class="modal-form-label">{{ addonFormData.pricing_type === 'flat' ? 'Flat Fee (₹/booking) *' : 'Daily Rental Rate (₹/day) *' }}</label>
               <input
                 type="number"
                 min="0"
@@ -4410,6 +4679,18 @@
                 [(ngModel)]="addonFormData.daily_rental_rate"
                 name="daily_rental_rate"
                 placeholder="e.g. 700"
+                required>
+            </div>
+
+            <div class="form-group">
+              <label class="modal-form-label">Max Qty / Booking *</label>
+              <input
+                type="number"
+                min="1"
+                class="modal-form-input"
+                [(ngModel)]="addonFormData.max_quantity_per_booking"
+                name="max_quantity_per_booking"
+                placeholder="e.g. 5"
                 required>
             </div>
           </div>
@@ -4437,6 +4718,49 @@
             </div>
           </div>
 
+          <div class="modal-form-grid mb-3">
+            <div class="form-group">
+              <label class="modal-form-label">Low Stock Badge Threshold</label>
+              <input
+                type="number"
+                min="0"
+                class="modal-form-input"
+                [(ngModel)]="addonFormData.low_stock_threshold"
+                name="low_stock_threshold"
+                placeholder="e.g. 2">
+            </div>
+
+            <div class="form-group">
+              <label class="modal-form-label">Short Tagline / Subtitle</label>
+              <input
+                type="text"
+                class="modal-form-input"
+                [(ngModel)]="addonFormData.short_description"
+                name="addon_short_description"
+                placeholder="e.g. 2-person hard-shell roof tent">
+            </div>
+          </div>
+
+          <div class="form-group mb-3">
+            <label class="modal-form-label">Image URL (optional thumbnail)</label>
+            <input
+              type="url"
+              class="modal-form-input"
+              [(ngModel)]="addonFormData.image_url"
+              name="addon_image_url"
+              placeholder="https://ik.imagekit.io/...">
+          </div>
+
+          <div class="form-group mb-3">
+            <label class="modal-form-label">Applicable Vehicle Categories (optional comma-separated)</label>
+            <input
+              type="text"
+              class="modal-form-input"
+              [(ngModel)]="addonFormData.applicable_vehicle_types_text"
+              name="applicable_vehicle_types_text"
+              placeholder="Leave blank for all vehicles, or e.g. suv, campervan">
+          </div>
+
           <div class="form-group mb-3">
             <label class="modal-form-label">Description / Specifications</label>
             <textarea
@@ -4454,6 +4778,169 @@
             <button type="submit" class="btn btn-primary" [disabled]="isSavingAddon()">
               <span *ngIf="!isSavingAddon()">{{ isEditingAddon() ? 'Save Add-on Changes' : 'Create Add-on' }}</span>
               <span *ngIf="isSavingAddon()">Saving Add-on...</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- PROTECTION PLAN CREATE / EDIT MODAL DIALOG -->
+    <!-- ========================================================================= -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="protectionModalOpen()" (click)="closeProtectionModal()">
+      <div class="modal-card-custom addon-modal-dialog" (click)="$event.stopPropagation()" style="max-width: 560px;">
+        <div class="modal-header-custom">
+          <div>
+            <h2 class="modal-title">{{ isEditingProtection() ? 'Edit Protection Plan' : 'Create Protection Plan' }}</h2>
+            <p class="modal-subtitle">Server-enforced coverage tiers for customer checkout.</p>
+          </div>
+          <button type="button" class="btn-close-modal" (click)="closeProtectionModal()">✕</button>
+        </div>
+
+        <form (ngSubmit)="saveProtectionPlan()" class="modal-body-custom">
+          <div class="alert alert-danger mb-3" *ngIf="protectionFormError()">
+            {{ protectionFormError() }}
+          </div>
+
+          <div class="form-group mb-3">
+            <label class="modal-form-label">Plan Name *</label>
+            <input
+              type="text"
+              class="modal-form-input"
+              [(ngModel)]="protectionFormData.name"
+              name="prot_name"
+              placeholder="e.g. Zero-Dep Adventure"
+              required>
+          </div>
+
+          <div class="modal-form-grid mb-3">
+            <div class="form-group">
+              <label class="modal-form-label">Price Per Day (₹/day) *</label>
+              <input
+                type="number"
+                min="0"
+                class="modal-form-input"
+                [(ngModel)]="protectionFormData.price_per_day"
+                name="prot_price_per_day"
+                required>
+            </div>
+            <div class="form-group">
+              <label class="modal-form-label">Status</label>
+              <select class="modal-form-select" [(ngModel)]="protectionFormData.is_active" name="prot_is_active">
+                <option [ngValue]="true">Active</option>
+                <option [ngValue]="false">Inactive</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-form-grid mb-3">
+            <label class="d-flex align-items-center gap-2">
+              <input type="checkbox" [(ngModel)]="protectionFormData.is_default" name="prot_is_default">
+              <span>Default Cover Tier</span>
+            </label>
+            <label class="d-flex align-items-center gap-2">
+              <input type="checkbox" [(ngModel)]="protectionFormData.is_popular" name="prot_is_popular">
+              <span>Highlight as POPULAR</span>
+            </label>
+          </div>
+
+          <div class="form-group mb-3" *ngIf="needsReplacementDefault()">
+            <label class="modal-form-label">Replacement Default Plan *</label>
+            <select
+              class="modal-form-select"
+              [(ngModel)]="protectionFormData.replacement_default_plan_id"
+              name="replacement_default_plan_id"
+              required>
+              <option value="">-- Choose another active plan as default --</option>
+              <option *ngFor="let p of getReplacementDefaultOptions(); trackBy: trackById" [value]="p.id">
+                {{ p.name }} (₹{{ p.price_per_day }}/day)
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group mb-3">
+            <label class="modal-form-label">Short Summary (1-line card subtitle)</label>
+            <input
+              type="text"
+              class="modal-form-input"
+              [(ngModel)]="protectionFormData.short_description"
+              name="prot_short_description"
+              placeholder="e.g. Zero deductible on body &amp; glass damage">
+          </div>
+
+          <div class="form-group mb-3">
+            <label class="modal-form-label">Coverage Description</label>
+            <textarea
+              class="modal-form-textarea"
+              rows="2"
+              [(ngModel)]="protectionFormData.description"
+              name="prot_description"
+              placeholder="Summarize deductible coverage and inclusions..."></textarea>
+          </div>
+
+          <div class="form-group mb-3">
+            <label class="modal-form-label">Coverage Bullets (one per line)</label>
+            <textarea
+              class="modal-form-textarea"
+              rows="3"
+              [(ngModel)]="protectionFormData.coverage_bullets_text"
+              name="prot_coverage_bullets"
+              placeholder="Zero excess on bodywork &amp; alloy rims&#10;24x7 priority flatbed roadside recovery"></textarea>
+          </div>
+
+          <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline" (click)="closeProtectionModal()" [disabled]="isSavingProtection()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="isSavingProtection()">
+              {{ isSavingProtection() ? 'Saving...' : (isEditingProtection() ? 'Save Plan' : 'Create Plan') }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- PER-HUB ADD-ON STOCK EDITOR MODAL DIALOG -->
+    <!-- ========================================================================= -->
+    <div class="modal-backdrop-custom animate-fade-in" *ngIf="stockModalOpen()" (click)="closeStockModal()">
+      <div class="modal-card-custom addon-modal-dialog" (click)="$event.stopPropagation()" style="max-width: 560px;">
+        <div class="modal-header-custom">
+          <div>
+            <h2 class="modal-title">📦 Per-Hub Inventory: {{ stockEditingAddon()?.item_name }}</h2>
+            <p class="modal-subtitle">Set total physical gear units stocked at each yard.</p>
+          </div>
+          <button type="button" class="btn-close-modal" (click)="closeStockModal()">✕</button>
+        </div>
+
+        <form (ngSubmit)="saveAllBranchStocks()" class="modal-body-custom">
+          <div class="alert alert-danger mb-3" *ngIf="stockFormError()">
+            {{ stockFormError() }}
+          </div>
+
+          <div class="stock-hub-list">
+            <div class="stock-hub-row" *ngFor="let br of branches(); trackBy: trackById">
+              <div>
+                <strong>{{ br.branch_name }}</strong>
+                <small class="text-muted d-block">{{ br.city }}, {{ br.state }}</small>
+              </div>
+              <input
+                type="number"
+                min="0"
+                class="modal-form-input"
+                style="width: 110px; text-align: right;"
+                [ngModel]="stockBranchValues()[br.id] ?? 0"
+                (ngModelChange)="setBranchStockInput(br.id, $event)"
+                [name]="'stock_' + br.id">
+            </div>
+          </div>
+
+          <div class="modal-actions-custom mt-4 d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline" (click)="closeStockModal()" [disabled]="isSavingStock()">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary" [disabled]="isSavingStock()">
+              {{ isSavingStock() ? 'Saving Hub Stock...' : 'Save Hub Stock' }}
             </button>
           </div>
         </form>

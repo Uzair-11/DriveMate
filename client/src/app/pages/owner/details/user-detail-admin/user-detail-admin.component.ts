@@ -29,6 +29,8 @@ export class UserDetailAdminComponent implements OnInit {
   isRoleModalOpen = signal<boolean>(false);
   isUpdatingRole = signal<boolean>(false);
   selectedRole = signal<string>('customer');
+  selectedRoleHubId = signal<string>('');
+  roleError = signal<string | null>(null);
 
   // Reset Password Modal State
   isResetPassModalOpen = signal<boolean>(false);
@@ -148,24 +150,67 @@ export class UserDetailAdminComponent implements OnInit {
     const u = this.user();
     if (!u) return;
     this.selectedRole.set(u.role || 'customer');
+    this.selectedRoleHubId.set(u.assigned_branch_id || '');
+    this.roleError.set(null);
     this.isRoleModalOpen.set(true);
+  }
+
+  onRoleSelectionChange(nextRole: string): void {
+    this.selectedRole.set(nextRole);
+    const u = this.user();
+    if (u && this.authService.currentUser()?.id === u.id && nextRole !== 'owner') {
+      this.roleError.set('Executive Security Protection: You cannot demote yourself from the Owner role.');
+      return;
+    }
+    this.roleError.set(null);
+  }
+
+  isSelfDemotionSelected(): boolean {
+    const u = this.user();
+    return Boolean(u && this.authService.currentUser()?.id === u.id && this.selectedRole() !== 'owner');
+  }
+
+  isRoleUnchanged(): boolean {
+    const u = this.user();
+    if (!u) return true;
+    const roleMatches = this.selectedRole() === u.role;
+    if (!roleMatches) return false;
+    if (this.selectedRole() === 'staff') {
+      return (this.selectedRoleHubId() || '') === (u.assigned_branch_id || '');
+    }
+    return true;
   }
 
   confirmRoleUpdate(): void {
     const u = this.user();
     if (!u) return;
 
+    const targetRole = this.selectedRole();
+    if (this.isSelfDemotionSelected()) {
+      const msg = 'Executive Security Protection: You cannot demote yourself from the Owner role.';
+      this.roleError.set(msg);
+      this.showToast('error', msg);
+      return;
+    }
+
+    const payloadBranchId = targetRole === 'staff'
+      ? (this.selectedRoleHubId() || null)
+      : undefined;
+
     this.isUpdatingRole.set(true);
-    this.ownerService.updateUserRole(u.id, this.selectedRole()).subscribe({
-      next: () => {
+    this.roleError.set(null);
+    this.ownerService.updateUserRole(u.id, targetRole, payloadBranchId).subscribe({
+      next: (res) => {
         this.isUpdatingRole.set(false);
         this.isRoleModalOpen.set(false);
-        this.showToast('success', `Role changed to ${this.selectedRole().toUpperCase()}`);
+        this.showToast('success', res?.message || `Role changed to ${targetRole.toUpperCase()}`);
         this.loadUserData(u.id);
       },
       error: (err) => {
         this.isUpdatingRole.set(false);
-        this.showToast('error', err.error?.message || 'Failed to change role.');
+        const msg = err.error?.message || 'Failed to change role.';
+        this.roleError.set(msg);
+        this.showToast('error', msg);
       }
     });
   }
@@ -206,8 +251,14 @@ export class UserDetailAdminComponent implements OnInit {
     const u = this.user();
     if (!u) return;
 
+    const candidate = this.newPassword().trim();
+    if (candidate && candidate.length < 8) {
+      this.showToast('error', 'New password must be at least 8 characters.');
+      return;
+    }
+
     this.isResettingPass.set(true);
-    this.ownerService.resetUserPassword(u.id, this.newPassword() || undefined).subscribe({
+    this.ownerService.resetUserPassword(u.id, candidate || undefined).subscribe({
       next: (res) => {
         this.isResettingPass.set(false);
         if (res.temporary_password) {

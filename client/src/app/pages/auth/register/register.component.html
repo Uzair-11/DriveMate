@@ -92,7 +92,8 @@
               id="regPassword"
               name="password"
               [(ngModel)]="password"
-              placeholder="Min. 6 characters"
+              placeholder="Min. 8 characters"
+              minlength="8"
               required
               class="form-input password-input">
             <button
@@ -112,6 +113,9 @@
               </svg>
             </button>
           </div>
+          <small *ngIf="password() && password().length < 8" style="color: #B91C1C; font-size: 0.78rem; margin-top: 0.25rem; display: block;">
+            Use at least 8 characters ({{ password().length }}/8).
+          </small>
         </div>
 
         <div class="form-group">
@@ -123,6 +127,7 @@
               name="confirmPassword"
               [(ngModel)]="confirmPassword"
               placeholder="Re-enter password"
+              minlength="8"
               required
               class="form-input password-input">
             <button
@@ -142,6 +147,9 @@
               </svg>
             </button>
           </div>
+          <small *ngIf="confirmPassword() && password() !== confirmPassword()" style="color: #B91C1C; font-size: 0.78rem; margin-top: 0.25rem; display: block;">
+            Passwords do not match yet.
+          </small>
         </div>
       </div>
 
